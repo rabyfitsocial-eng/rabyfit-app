@@ -1,0 +1,70 @@
+# MOTRIQ (Arbeitsname)
+
+KI-Fitness-App für iOS und Android mit Fokus auf Athletik für American Football und Kampfsport.
+Gebaut mit Expo (SDK 58), React Native, TypeScript und Expo Router.
+
+## Was schon drin ist
+
+- **Onboarding** in 9 Schritten: Ziel, Level, Trainingstage, Ort und Equipment, Körperdaten, Sportart, Einwilligung nach Art. 9 DSGVO, Plan-Vorschau
+- **Trainingsplan** aus geprüften Bausteinen (`src/lib/planGenerator.ts`, `src/lib/exercises.ts`), inklusive Athletik-Tag für Football oder Kampfsport
+- **Heute**: Training des Tages, Wochenübersicht, Serie, Ernährungsziele, Coach-Tipp
+- **Training**: Plan, aktives Workout mit Satz-Logger (letzte Werte vorausgefüllt) und Pausentimer
+- **Neu (+)**: Gewicht und Wasser eintragen; Foto-Scan und Barcode als Platzhalter
+- **Ernährung**: Tagesziele (Kalorien, Makros, Wasser)
+- **Fortschritt**: Gewichtskurve, Anzahl Trainings, Volumen, Bestleistungen, Verlauf
+- **KI-Coach**: Chat mit Vorschlägen; läuft im Demo-Modus, bis Supabase verbunden ist
+- **Profil**: Sprache (DE/EN), Hell/Dunkel/System, Daten löschen
+- Design: Graphit mit Neon-Lime (#C6FF3D), Dark und Light Mode
+
+Alle Daten liegen vorerst nur auf dem Gerät (AsyncStorage).
+
+## Starten
+
+```bash
+npm install
+npx expo start
+```
+
+Dann den QR-Code mit der App **Expo Go** (iPhone/Android) scannen. Im Browser: `npx expo start --web`.
+
+## Prüfen
+
+```bash
+npx tsc --noEmit
+```
+
+## Backend (später, kostenlos startbar)
+
+1. Supabase-Projekt anlegen, **Region EU (Frankfurt)**.
+2. `supabase/migrations/0001_init.sql` ausführen (Tabellen mit Row Level Security).
+3. `.env.example` nach `.env` kopieren und URL und Anon-Key eintragen.
+4. Claude-API-Schlüssel nur als Server-Secret hinterlegen und Coach-Funktion deployen:
+   ```bash
+   supabase secrets set ANTHROPIC_API_KEY=...
+   supabase functions deploy coach
+   ```
+   Das Modell lässt sich über das Secret `CLAUDE_MODEL` wechseln.
+
+## Ordnerstruktur
+
+```
+src/app/            Screens (Expo Router: jede Datei ist ein Screen)
+src/app/(tabs)/     Heute, Training, Neu, Ernährung, Fortschritt
+src/components/     UI-Bausteine (Karten, Buttons, Ringe, Diagramm)
+src/i18n/           Texte Deutsch und Englisch
+src/lib/            Planer, Übungen, Statistiken, Coach, Supabase
+src/state/          App-Zustand, Theme, Sprache
+src/theme/          Farben, Abstände, Schrift
+supabase/           Datenbank-Schema und Edge Function für den KI-Coach
+```
+
+## Nächste Schritte
+
+- Supabase verbinden (Login mit Apple/Google/E-Mail, Daten synchronisieren)
+- Foto-Scan und Barcode (Open Food Facts) für die Ernährung
+- Übungsvideos und Muskelkarte
+- Abo mit RevenueCat und 7 Tage gratis
+- App-Icon und Splashscreen im eigenen Markenlook
+- Builds für TestFlight und Google Play über EAS
+
+Hinweis: MOTRIQ ist kein Medizinprodukt.
