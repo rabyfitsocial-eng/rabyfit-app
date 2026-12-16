@@ -1,42 +1,53 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { View } from 'react-native';
 
-import { Card, Ring, Screen, Stat, T } from '@/components/ui';
+import { Card, Divider, Metric, ProgressBar, Screen, Section, T } from '@/components/ui';
 import { nutritionTargets } from '@/lib/planGenerator';
 import { todayKey, useApp } from '@/state/AppState';
-import { spacing } from '@/theme/colors';
+import { radius, spacing } from '@/theme/colors';
 
 export default function Nutrition() {
-  const { t, colors, profile, water } = useApp();
+  const { t, lang, colors, profile, water } = useApp();
   if (!profile) return null;
   const n = nutritionTargets(profile);
   const waterMl = water.date === todayKey() ? water.ml : 0;
+  const locale = lang === 'de' ? 'de-DE' : 'en-GB';
 
   return (
-    <Screen title={t('nutrition.title')}>
+    <Screen eyebrow={t('nutrition.targets')} title={t('nutrition.title')}>
       <Card>
-        <T variant="label" muted>
-          {t('nutrition.targets')}
-        </T>
-        <T variant="h1">{n.kcal} kcal</T>
-        <View style={{ flexDirection: 'row' }}>
-          <Stat label={t('nutrition.protein')} value={`${n.protein} g`} />
-          <Stat label={t('nutrition.carbs')} value={`${n.carbs} g`} />
-          <Stat label={t('nutrition.fat')} value={`${n.fat} g`} />
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }}>
+          <T variant="hero">{n.kcal.toLocaleString(locale)}</T>
+          <T muted>kcal</T>
         </View>
-        <T variant="small" muted>
+        <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
+          <Metric small label={t('nutrition.protein')} value={String(n.protein)} unit="g" />
+          <Divider vertical />
+          <Metric small label={t('nutrition.carbs')} value={String(n.carbs)} unit="g" />
+          <Divider vertical />
+          <Metric small label={t('nutrition.fat')} value={String(n.fat)} unit="g" />
+        </View>
+        <T variant="small" faint>
           {t('nutrition.estimate')}
         </T>
       </Card>
-      <Card style={{ alignItems: 'center' }}>
-        <Ring size={110} stroke={10} progress={waterMl / n.waterMl} label={t('nutrition.water')} value={`${waterMl} / ${n.waterMl} ml`} />
-      </Card>
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <Ionicons name="camera-outline" size={28} color={colors.accentText} />
+
+      <Section title={t('nutrition.water')}>
+        <Card style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }}>
+            <T variant="number">{(waterMl / 1000).toLocaleString(locale, { maximumFractionDigits: 2 })}</T>
+            <T muted>/ {(n.waterMl / 1000).toLocaleString(locale, { maximumFractionDigits: 2 })} l</T>
+          </View>
+          <ProgressBar progress={waterMl / n.waterMl} />
+        </Card>
+      </Section>
+
+      <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center', padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed' }}>
+        <Ionicons name="scan-outline" size={26} color={colors.accentText} />
         <T muted style={{ flex: 1 }}>
           {t('nutrition.soon')}
         </T>
-      </Card>
+      </View>
     </Screen>
   );
 }

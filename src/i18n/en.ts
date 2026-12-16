@@ -80,6 +80,15 @@ export const en: Dictionary = {
   sex: { male: 'Male', female: 'Female', diverse: 'Diverse' },
   sports: { none: 'None', football: 'American football', combat: 'Combat sports' },
   today: {
+    morning: 'Good morning',
+    afternoon: 'Good afternoon',
+    evening: 'Good evening',
+    session: 'Session {{n}} of {{total}}',
+    duration: 'approx. {{min}} min',
+    sets: '{{n}} sets',
+    nextUp: 'Up next',
+    completed: 'Done for today',
+    viewWorkout: 'View',
     hello: 'Hi there!',
     todayWorkout: "Today's workout",
     restDay: 'Rest day',
@@ -93,6 +102,7 @@ export const en: Dictionary = {
     nutritionTargets: 'Daily nutrition target',
   },
   training: {
+    perWeek: '{{n}} sessions per week',
     yourPlan: 'Your plan',
     week: 'Week {{n}}',
     day: 'Day {{n}}',
@@ -102,6 +112,8 @@ export const en: Dictionary = {
     library: 'Exercise library',
   },
   workout: {
+    progress: '{{done}} of {{total}} sets',
+    exerciseOf: 'Exercise {{n}} / {{total}}',
     set: 'Set',
     reps: 'Reps',
     weight: 'kg',

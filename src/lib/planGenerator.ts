@@ -135,3 +135,9 @@ export function trainingWeekdays(n: number): number[] {
   };
   return map[Math.min(6, Math.max(2, n))];
 }
+
+/** Grobe Dauer einer Einheit in Minuten (Arbeit ca. 40 s pro Satz plus Pausen, plus Aufwärmen). */
+export function estimateMinutes(day: PlanDay) {
+  const sec = day.exercises.reduce((s, e) => s + e.sets * (40 + e.restSec), 0);
+  return Math.round((sec / 60 + 8) / 5) * 5;
+}

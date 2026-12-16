@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, Screen, T } from '@/components/ui';
+import { Button, IconButton, ProgressBar, Screen, T } from '@/components/ui';
 import { exerciseById } from '@/lib/exercises';
+import { estimateMinutes } from '@/lib/planGenerator';
 import { lastSetsFor } from '@/lib/stats';
 import type { LoggedSet } from '@/lib/types';
 import { useApp } from '@/state/AppState';
@@ -13,6 +15,7 @@ import { font, radius, spacing } from '@/theme/colors';
 export default function Workout() {
   const { day: dayId } = useLocalSearchParams<{ day: string }>();
   const { t, lang, colors, plan, logs, addLog } = useApp();
+  const insets = useSafeAreaInsets();
   const day = plan?.days.find((d) => d.id === dayId);
   const startedAt = useRef(Date.now());
 
@@ -44,6 +47,9 @@ export default function Workout() {
     );
   }
 
+  const all = Object.values(sets).flat();
+  const doneCount = all.filter((s) => s.done).length;
+
   const update = (exId: string, i: number, patch: Partial<LoggedSet>) =>
     setSets((prev) => ({ ...prev, [exId]: prev[exId].map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
 
@@ -59,77 +65,96 @@ export default function Workout() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <Screen title={day.title[lang]} showHeaderActions={false} onBack={() => router.back()}>
-        {day.exercises.map((e) => {
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={[styles.top, { paddingTop: insets.top + spacing.md, backgroundColor: colors.bg }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <IconButton icon="close" label={t('common.cancel')} onPress={() => router.back()} />
+          <View style={{ flex: 1 }}>
+            <T variant="h1" numberOfLines={1}>
+              {day.title[lang]}
+            </T>
+            <T variant="label" muted>
+              {t('workout.progress', { done: doneCount, total: all.length })} · {t('today.duration', { min: estimateMinutes(day) })}
+            </T>
+          </View>
+        </View>
+        <ProgressBar progress={all.length ? doneCount / all.length : 0} height={4} />
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingBottom: 180, gap: spacing.xxl }} keyboardShouldPersistTaps="handled">
+        {day.exercises.map((e, idx) => {
           const ex = exerciseById(e.exerciseId);
           const timed = !!ex?.timed;
           return (
-            <Card key={e.exerciseId}>
-              <View style={{ gap: 2 }}>
-                <T variant="h3">{ex?.name[lang]}</T>
+            <View key={e.exerciseId} style={{ gap: spacing.md }}>
+              <View style={{ gap: 4 }}>
+                <T variant="label" faint>
+                  {t('workout.exerciseOf', { n: idx + 1, total: day.exercises.length })}
+                </T>
+                <T variant="h2">{ex?.name[lang]}</T>
                 <T variant="small" muted>
                   {t('workout.target', { sets: e.sets, reps: timed ? `${e.reps} s` : e.reps })} · {t('workout.rest')} {e.restSec} s
                 </T>
               </View>
-              <View style={styles.row}>
-                <T variant="label" muted style={styles.colSet}>
-                  {t('workout.set')}
-                </T>
-                {!timed && (
-                  <T variant="label" muted style={styles.col}>
-                    {t('workout.weight')}
-                  </T>
-                )}
-                <T variant="label" muted style={styles.col}>
-                  {timed ? t('workout.seconds') : t('workout.reps')}
-                </T>
-                <View style={styles.colCheck} />
-              </View>
-              {sets[e.exerciseId]?.map((s, i) => (
-                <View key={i} style={[styles.row, { opacity: s.done ? 0.6 : 1 }]}>
-                  <T variant="h3" style={styles.colSet}>
-                    {i + 1}
+              <View style={[styles.table, { backgroundColor: colors.surface }]}>
+                <View style={styles.row}>
+                  <T variant="label" faint style={[styles.colSet, { letterSpacing: 0 }]}>
+                    #
                   </T>
                   {!timed && (
-                    <NumberInput value={s.weight} onChange={(n) => update(e.exerciseId, i, { weight: n })} label={`${t('workout.weight')} ${i + 1}`} />
+                    <T variant="label" faint style={styles.col}>
+                      {t('workout.weight')}
+                    </T>
                   )}
-                  <NumberInput value={s.reps} onChange={(n) => update(e.exerciseId, i, { reps: n })} label={`${t('workout.reps')} ${i + 1}`} />
-                  <Pressable
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: s.done }}
-                    hitSlop={8}
-                    onPress={() => {
-                      update(e.exerciseId, i, { done: !s.done });
-                      if (!s.done) setRestLeft(e.restSec);
-                    }}
-                    style={[
-                      styles.check,
-                      { backgroundColor: s.done ? colors.accent : colors.surfaceAlt, borderColor: s.done ? colors.accent : colors.border },
-                    ]}
-                  >
-                    <Ionicons name="checkmark" size={22} color={s.done ? colors.onAccent : colors.textMuted} />
-                  </Pressable>
+                  <T variant="label" faint style={styles.col}>
+                    {timed ? t('workout.seconds') : t('workout.reps')}
+                  </T>
+                  <View style={styles.colCheck} />
                 </View>
-              ))}
-            </Card>
+                {sets[e.exerciseId]?.map((s, i) => (
+                  <View key={i} style={[styles.row, styles.setRow, s.done && { backgroundColor: colors.accentSoft }]}>
+                    <T variant="numberSm" style={[styles.colSet, { color: s.done ? colors.accentText : colors.textMuted }]}>
+                      {i + 1}
+                    </T>
+                    {!timed && (
+                      <NumberInput value={s.weight} onChange={(n) => update(e.exerciseId, i, { weight: n })} label={`${t('workout.weight')} ${i + 1}`} />
+                    )}
+                    <NumberInput value={s.reps} onChange={(n) => update(e.exerciseId, i, { reps: n })} label={`${t('workout.reps')} ${i + 1}`} />
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: s.done }}
+                      hitSlop={8}
+                      onPress={() => {
+                        update(e.exerciseId, i, { done: !s.done });
+                        if (!s.done) setRestLeft(e.restSec);
+                      }}
+                      style={[styles.check, { backgroundColor: s.done ? colors.accent : colors.surfaceAlt }]}
+                    >
+                      <Ionicons name="checkmark" size={22} color={s.done ? colors.onAccent : colors.textFaint} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            </View>
           );
         })}
-        <Button title={t('workout.finish')} icon="flag" onPress={finish} />
-      </Screen>
-      {restLeft > 0 && (
-        <Pressable
-          onPress={() => setRestLeft(0)}
-          style={[styles.restBar, { backgroundColor: colors.accent }]}
-          accessibilityRole="button"
-        >
-          <Ionicons name="timer-outline" size={20} color={colors.onAccent} />
-          <T variant="h3" style={{ color: colors.onAccent }}>
-            {t('workout.restRunning', { s: restLeft })}
-          </T>
-          <Ionicons name="close" size={20} color={colors.onAccent} />
-        </Pressable>
-      )}
+      </ScrollView>
+
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.lg, backgroundColor: colors.bg }]}>
+        {restLeft > 0 && (
+          <Pressable onPress={() => setRestLeft(0)} accessibilityRole="button" style={[styles.rest, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <Ionicons name="timer-outline" size={18} color={colors.accentText} />
+            <T variant="label" muted style={{ flex: 1 }}>
+              {t('workout.rest')}
+            </T>
+            <T variant="numberSm" accent>
+              {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, '0')}
+            </T>
+            <Ionicons name="close" size={18} color={colors.textMuted} />
+          </Pressable>
+        )}
+        <Button title={t('workout.finish')} icon="flag" onPress={finish} variant={doneCount ? 'primary' : 'secondary'} />
+      </View>
     </View>
   );
 }
@@ -142,31 +167,24 @@ function NumberInput({ value, onChange, label }: { value: number; onChange: (n: 
       keyboardType="numeric"
       selectTextOnFocus
       value={value ? String(value) : ''}
-      placeholder="0"
-      placeholderTextColor={colors.textMuted}
+      placeholder="–"
+      placeholderTextColor={colors.textFaint}
       onChangeText={(s) => onChange(Number(s.replace(',', '.')) || 0)}
-      style={[font.h3, styles.col, styles.input, { color: colors.text, backgroundColor: colors.surfaceAlt }]}
+      style={[font.numberSm, styles.col, styles.input, { color: colors.text, backgroundColor: colors.surfaceAlt }]}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  top: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md, gap: spacing.md },
+  table: { borderRadius: radius.lg, padding: spacing.sm, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
+  setRow: { paddingVertical: 6, borderRadius: radius.md },
   colSet: { width: 36, textAlign: 'center' },
   col: { flex: 1, flexBasis: 0, minWidth: 0, textAlign: 'center' },
-  colCheck: { width: 44 },
-  input: { height: 44, borderRadius: radius.sm },
-  check: { width: 44, height: 44, borderRadius: radius.sm, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  restBar: {
-    position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: spacing.xxl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    padding: spacing.lg,
-    borderRadius: radius.pill,
-  },
+  colCheck: { width: 48 },
+  input: { height: 48, borderRadius: radius.sm },
+  check: { width: 48, height: 48, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.xl, paddingTop: spacing.md, gap: spacing.md },
+  rest: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, borderWidth: 1 },
 });

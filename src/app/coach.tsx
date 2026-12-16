@@ -3,7 +3,9 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, T } from '@/components/ui';
+import { router } from 'expo-router';
+
+import { Chip, IconButton, T } from '@/components/ui';
 import { askCoach, coachIsLive } from '@/lib/coach';
 import type { ChatMessage } from '@/lib/types';
 import { useApp } from '@/state/AppState';
@@ -41,11 +43,23 @@ export default function Coach() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      keyboardVerticalOffset={0}
       style={{ flex: 1, backgroundColor: colors.bg }}
     >
+      <View style={[styles.header, { paddingTop: insets.top + spacing.md, borderBottomColor: colors.line }]}>
+        <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
+          <Ionicons name="sparkles" size={18} color={colors.onAccent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T variant="h1">{t('coach.title')}</T>
+          <T variant="label" muted>
+            {coachIsLive() ? 'Online' : 'Demo'}
+          </T>
+        </View>
+        <IconButton icon="close" label={t('common.done')} onPress={() => router.back()} />
+      </View>
       {!coachIsLive() && (
-        <View style={[styles.banner, { backgroundColor: colors.surfaceAlt }]}>
+        <View style={[styles.banner, { backgroundColor: colors.surface }]}>
           <T variant="small" muted>
             {t('coach.demoNote')}
           </T>
@@ -55,7 +69,7 @@ export default function Coach() {
         ref={listRef}
         data={messages}
         keyExtractor={(m) => m.id}
-        contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
+        contentContainerStyle={{ padding: spacing.xl, gap: spacing.xl }}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         renderItem={({ item }) => {
           const mine = item.role === 'user';
@@ -64,11 +78,11 @@ export default function Coach() {
               style={[
                 styles.bubble,
                 mine
-                  ? { alignSelf: 'flex-end', backgroundColor: colors.accent }
-                  : { alignSelf: 'flex-start', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
+                  ? { alignSelf: 'flex-end', backgroundColor: colors.surfaceAlt, borderBottomRightRadius: 6 }
+                  : { alignSelf: 'flex-start', paddingHorizontal: 0, maxWidth: '92%' },
               ]}
             >
-              <T style={mine ? { color: colors.onAccent } : undefined}>{item.text}</T>
+              <T style={!mine ? { fontSize: 16, lineHeight: 24 } : undefined}>{item.text}</T>
             </View>
           );
         }}
@@ -91,7 +105,7 @@ export default function Coach() {
           )
         }
       />
-      <View style={[styles.inputRow, { paddingBottom: insets.bottom + spacing.sm, borderTopColor: colors.border, backgroundColor: colors.surface }]}>
+      <View style={[styles.inputRow, { paddingBottom: insets.bottom + spacing.md, borderTopColor: colors.line, backgroundColor: colors.bg }]}>
         <TextInput
           value={input}
           onChangeText={setInput}
@@ -100,7 +114,7 @@ export default function Coach() {
           onSubmitEditing={() => send(input)}
           returnKeyType="send"
           multiline
-          style={[font.body, styles.input, { color: colors.text, backgroundColor: colors.surfaceAlt }]}
+          style={[font.body, styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.line }]}
         />
         <Pressable
           accessibilityRole="button"
@@ -117,9 +131,11 @@ export default function Coach() {
 }
 
 const styles = StyleSheet.create({
-  banner: { padding: spacing.md, paddingHorizontal: spacing.lg },
-  bubble: { maxWidth: '85%', padding: spacing.md, borderRadius: radius.md },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, padding: spacing.sm, borderTopWidth: 1 },
-  input: { flex: 1, maxHeight: 120, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  send: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  banner: { paddingVertical: spacing.sm, paddingHorizontal: spacing.xl },
+  bubble: { maxWidth: '82%', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.lg },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  input: { flex: 1, maxHeight: 120, minHeight: 48, borderRadius: 24, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: 13 },
+  send: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

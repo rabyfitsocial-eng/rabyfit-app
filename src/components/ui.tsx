@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Polyline } from 'react-native-svg';
+import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
 import { useApp } from '@/state/AppState';
 import { font, radius, spacing } from '@/theme/colors';
@@ -14,6 +14,7 @@ export function T({
   children,
   variant = 'body',
   muted,
+  faint,
   accent,
   style,
   numberOfLines,
@@ -21,62 +22,69 @@ export function T({
   children: ReactNode;
   variant?: keyof typeof font;
   muted?: boolean;
+  faint?: boolean;
   accent?: boolean;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
 }) {
   const { colors } = useApp();
+  const color = accent ? colors.accentText : faint ? colors.textFaint : muted ? colors.textMuted : colors.text;
   return (
-    <Text
-      numberOfLines={numberOfLines}
-      style={[font[variant], { color: accent ? colors.accentText : muted ? colors.textMuted : colors.text }, style]}
-    >
+    <Text numberOfLines={numberOfLines} style={[font[variant], { color }, style]}>
       {children}
     </Text>
   );
 }
 
-/** Bildschirm mit Kopfzeile: Titel links, KI-Coach und Profil rechts (wie im Konzept). */
+/** Bildschirm mit großem Titel. Rechts KI-Coach und Profil, wie im Konzept. */
 export function Screen({
   title,
+  eyebrow,
   children,
   showHeaderActions = true,
-  scroll = true,
   onBack,
+  contentStyle,
 }: {
   title?: string;
+  eyebrow?: string;
   children: ReactNode;
   showHeaderActions?: boolean;
-  scroll?: boolean;
-  /** Zeigt links einen Zurück-Button */
   onBack?: () => void;
+  contentStyle?: StyleProp<ViewStyle>;
 }) {
-  const { colors } = useApp();
+  const { colors, t } = useApp();
   const insets = useSafeAreaInsets();
-  const header = (
-    <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-      {onBack && <IconButton icon="chevron-back" label="Zurück" onPress={onBack} />}
-      <T variant={onBack ? 'h2' : 'h1'} style={{ flex: 1 }} numberOfLines={1}>
-        {title ?? ''}
-      </T>
-      {showHeaderActions && (
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <IconButton icon="sparkles" label="KI-Coach" onPress={() => router.push('/coach')} highlight />
-          <IconButton icon="person-circle-outline" label="Profil" onPress={() => router.push('/profile')} />
-        </View>
-      )}
-    </View>
-  );
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {header}
-      {scroll ? (
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl * 2, gap: spacing.lg }}>
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={{ flex: 1 }}>{children}</View>
-      )}
+      <ScrollView
+        contentContainerStyle={[
+          { paddingTop: insets.top + spacing.md, paddingHorizontal: spacing.xl, paddingBottom: 140, gap: spacing.xl },
+          contentStyle,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
+          {onBack && <IconButton icon="arrow-back" label={t('common.back')} onPress={onBack} />}
+          <View style={{ flex: 1 }} />
+          {showHeaderActions && (
+            <>
+              <IconButton icon="sparkles" label={t('coach.title')} onPress={() => router.push('/coach')} accent />
+              <IconButton icon="person-outline" label={t('profile.title')} onPress={() => router.push('/profile')} />
+            </>
+          )}
+        </View>
+        {(title || eyebrow) && (
+          <View style={{ gap: spacing.xs, marginTop: -spacing.sm }}>
+            {eyebrow ? (
+              <T variant="label" muted>
+                {eyebrow}
+              </T>
+            ) : null}
+            {title ? <T variant="display">{title}</T> : null}
+          </View>
+        )}
+        {children}
+      </ScrollView>
     </View>
   );
 }
@@ -85,12 +93,12 @@ export function IconButton({
   icon,
   label,
   onPress,
-  highlight,
+  accent,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
-  highlight?: boolean;
+  accent?: boolean;
 }) {
   const { colors } = useApp();
   return (
@@ -101,18 +109,43 @@ export function IconButton({
       hitSlop={8}
       style={({ pressed }) => [
         styles.iconBtn,
-        { backgroundColor: highlight ? colors.accent : colors.surfaceAlt, opacity: pressed ? 0.7 : 1 },
+        { backgroundColor: colors.surface, borderColor: accent ? colors.accent : colors.line, opacity: pressed ? 0.6 : 1 },
       ]}
     >
-      <Ionicons name={icon} size={20} color={highlight ? colors.onAccent : colors.text} />
+      <Ionicons name={icon} size={18} color={accent ? colors.accentText : colors.text} />
     </Pressable>
   );
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { colors } = useApp();
+  return <View style={[styles.card, { backgroundColor: colors.surface }, style]}>{children}</View>;
+}
+
+export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, style]}>{children}</View>
+    <View style={{ gap: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T variant="label" muted>
+          {title}
+        </T>
+        {action}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export function Divider({ vertical }: { vertical?: boolean }) {
+  const { colors } = useApp();
+  return (
+    <View
+      style={
+        vertical
+          ? { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.line }
+          : { height: StyleSheet.hairlineWidth, backgroundColor: colors.line }
+      }
+    />
   );
 }
 
@@ -132,10 +165,8 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useApp();
-  const bg =
-    variant === 'primary' ? colors.accent : variant === 'secondary' ? colors.surfaceAlt : 'transparent';
-  const fg =
-    variant === 'primary' ? colors.onAccent : variant === 'danger' ? colors.danger : colors.text;
+  const bg = variant === 'primary' ? colors.accent : variant === 'secondary' ? colors.surfaceAlt : 'transparent';
+  const fg = variant === 'primary' ? colors.onAccent : variant === 'danger' ? colors.danger : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -143,18 +174,18 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
-        variant === 'ghost' && { borderWidth: 1, borderColor: colors.border },
+        { backgroundColor: bg, opacity: disabled ? 0.35 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        (variant === 'ghost' || variant === 'danger') && { borderWidth: 1, borderColor: colors.line },
         style,
       ]}
     >
+      <Text style={[font.button, { color: fg }]}>{title}</Text>
       {icon && <Ionicons name={icon} size={18} color={fg} />}
-      <Text style={[font.h3, { color: fg }]}>{title}</Text>
     </Pressable>
   );
 }
 
-/** Auswahlkachel für Onboarding und Einstellungen */
+/** Auswahlzeile für Onboarding und Einstellungen */
 export function Option({
   label,
   hint,
@@ -171,27 +202,34 @@ export function Option({
   const { colors } = useApp();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="radio"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.option,
         {
-          backgroundColor: selected ? colors.surfaceAlt : colors.surface,
-          borderColor: selected ? colors.accent : colors.border,
+          backgroundColor: selected ? colors.accentSoft : colors.surface,
+          borderColor: selected ? colors.accent : 'transparent',
+          opacity: pressed ? 0.85 : 1,
         },
       ]}
     >
-      {icon && <Ionicons name={icon} size={22} color={selected ? colors.accentText : colors.textMuted} />}
-      <View style={{ flex: 1 }}>
+      {icon && (
+        <View style={[styles.optionIcon, { backgroundColor: selected ? colors.accent : colors.surfaceAlt }]}>
+          <Ionicons name={icon} size={18} color={selected ? colors.onAccent : colors.textMuted} />
+        </View>
+      )}
+      <View style={{ flex: 1, gap: 2 }}>
         <T variant="h3">{label}</T>
-        {hint ? <T variant="small" muted>{hint}</T> : null}
+        {hint ? (
+          <T variant="small" muted>
+            {hint}
+          </T>
+        ) : null}
       </View>
-      <Ionicons
-        name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-        size={22}
-        color={selected ? colors.accentText : colors.border}
-      />
+      <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textFaint }]}>
+        {selected && <View style={[styles.radioDot, { backgroundColor: colors.accent }]} />}
+      </View>
     </Pressable>
   );
 }
@@ -201,95 +239,85 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={[
         styles.chip,
-        { backgroundColor: selected ? colors.accent : colors.surfaceAlt, borderColor: selected ? colors.accent : colors.border },
+        { backgroundColor: selected ? colors.text : colors.surface, borderColor: selected ? colors.text : colors.line },
       ]}
     >
-      <Text style={[font.small, { color: selected ? colors.onAccent : colors.text }]}>{label}</Text>
+      <Text style={[font.small, { color: selected ? colors.bg : colors.text }]}>{label}</Text>
     </Pressable>
   );
 }
 
-export function Ring({
-  progress,
-  size = 72,
-  stroke = 8,
-  label,
-  value,
-}: {
-  progress: number;
-  size?: number;
-  stroke?: number;
-  label: string;
-  value: string;
-}) {
+export function Tag({ label }: { label: string }) {
   const { colors } = useApp();
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
+  return (
+    <View style={{ alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+      <Text style={[font.label, { color: colors.onAccent, fontSize: 10 }]}>{label}</Text>
+    </View>
+  );
+}
+
+export function ProgressBar({ progress, height = 6 }: { progress: number; height?: number }) {
+  const { colors } = useApp();
   const p = Math.max(0, Math.min(1, progress));
   return (
-    <View style={{ alignItems: 'center', gap: spacing.xs }}>
-      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-        <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-          <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surfaceAlt} strokeWidth={stroke} fill="none" />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            stroke={colors.accent}
-            strokeWidth={stroke}
-            fill="none"
-            strokeDasharray={`${c} ${c}`}
-            strokeDashoffset={c * (1 - p)}
-            strokeLinecap="round"
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        </Svg>
-        <T variant="small">{value}</T>
+    <View style={{ height, borderRadius: height, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
+      <View style={{ width: `${p * 100}%`, height: '100%', backgroundColor: colors.accent, borderRadius: height }} />
+    </View>
+  );
+}
+
+/** Kennzahl mit großer Zahl in Condensed-Schrift */
+export function Metric({ label, value, unit, small }: { label: string; value: string; unit?: string; small?: boolean }) {
+  return (
+    <View style={{ flex: 1, gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
+        <T variant={small ? 'numberSm' : 'number'}>{value}</T>
+        {unit ? (
+          <T variant="small" muted>
+            {unit}
+          </T>
+        ) : null}
       </View>
-      <T variant="small" muted>
+      <T variant="label" muted>
         {label}
       </T>
     </View>
   );
 }
 
-export function LineChart({ values, height = 120 }: { values: number[]; height?: number }) {
+export function AreaChart({ values, height = 140 }: { values: number[]; height?: number }) {
   const { colors } = useApp();
-  const width = 300;
+  const width = 320;
   if (values.length < 2) return null;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const min = Math.min(...values) - 0.5;
+  const max = Math.max(...values) + 0.5;
   const span = max - min || 1;
-  const pts = values
-    .map((v, i) => `${(i / (values.length - 1)) * (width - 16) + 8},${height - 8 - ((v - min) / span) * (height - 16)}`)
-    .join(' ');
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * width, height - ((v - min) / span) * (height - 12) - 6]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const area = `${line} L${width},${height} L0,${height} Z`;
   return (
     <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
-      <Polyline points={pts} fill="none" stroke={colors.accent} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+      <Defs>
+        <SvgGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={colors.accent} stopOpacity={0.28} />
+          <Stop offset="1" stopColor={colors.accent} stopOpacity={0} />
+        </SvgGradient>
+      </Defs>
+      <Path d={area} fill="url(#fill)" />
+      <Path d={line} fill="none" stroke={colors.accent} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
     </Svg>
   );
 }
 
-export function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <T variant="label" muted>
-        {label}
-      </T>
-      <T variant="h2">{value}</T>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: radius.lg, borderWidth: 1, padding: spacing.lg, gap: spacing.md },
+  iconBtn: { width: 42, height: 42, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: radius.lg, padding: spacing.xl, gap: spacing.lg },
   button: {
-    minHeight: 52,
+    height: 56,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.xl,
     flexDirection: 'row',
@@ -300,10 +328,14 @@ const styles = StyleSheet.create({
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
+    gap: spacing.lg,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1.5,
   },
-  chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1 },
+  optionIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
+  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1 },
 });

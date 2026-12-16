@@ -1,57 +1,64 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Screen, T } from '@/components/ui';
+import { Button, Screen, T, Tag } from '@/components/ui';
 import { exerciseById } from '@/lib/exercises';
+import { estimateMinutes, todayPlanDay } from '@/lib/planGenerator';
 import { useApp } from '@/state/AppState';
-import { spacing } from '@/theme/colors';
+import { radius, spacing } from '@/theme/colors';
 
 export default function Training() {
-  const { t, lang, colors, plan, regeneratePlan } = useApp();
-  if (!plan) return null;
+  const { t, lang, colors, plan, profile, regeneratePlan } = useApp();
+  if (!plan || !profile) return null;
+  const today = todayPlanDay(plan);
 
   return (
-    <Screen title={t('tabs.training')}>
-      <T variant="label" muted>
-        {t('training.yourPlan')}
-      </T>
-      {plan.days.map((day, i) => (
-        <Pressable
-          key={day.id}
-          accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/workout/[day]', params: { day: day.id } })}
-        >
-          <Card style={day.focus === 'athletic' ? { borderColor: colors.accent } : undefined}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T variant="small" muted>
-                  {t('training.day', { n: i + 1 })}
-                  {day.focus === 'athletic' ? ` · ${t('training.athletics')}` : ''}
+    <Screen eyebrow={t('training.perWeek', { n: plan.days.length })} title={t('training.yourPlan')}>
+      <View style={{ gap: spacing.md }}>
+        {plan.days.map((day, i) => {
+          const isToday = today?.id === day.id;
+          return (
+            <Pressable
+              key={day.id}
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/workout/[day]', params: { day: day.id } })}
+              style={({ pressed }) => [
+                styles.row,
+                { backgroundColor: colors.surface, borderColor: isToday ? colors.accent : 'transparent', opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <T variant="display" faint={!isToday} accent={isToday} style={{ width: 56 }}>
+                {String(i + 1).padStart(2, '0')}
+              </T>
+              <View style={{ flex: 1, gap: 6 }}>
+                {day.focus === 'athletic' && <Tag label={t('training.athletics')} />}
+                <T variant="h2">{day.title[lang]}</T>
+                <T variant="small" muted numberOfLines={2}>
+                  {day.exercises.map((e) => exerciseById(e.exerciseId)?.name[lang]).join(' · ')}
                 </T>
-                <T variant="h3">{day.title[lang]}</T>
+                <T variant="label" faint style={{ marginTop: 2 }}>
+                  {t('today.exercises', { count: day.exercises.length })} · {t('today.duration', { min: estimateMinutes(day) })}
+                </T>
               </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-            </View>
-            <View style={{ gap: spacing.xs }}>
-              {day.exercises.map((e) => {
-                const ex = exerciseById(e.exerciseId);
-                return (
-                  <View key={e.exerciseId} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <T variant="small" style={{ flex: 1 }}>
-                      {ex?.name[lang]}
-                    </T>
-                    <T variant="small" muted>
-                      {e.sets} × {ex?.timed ? `${e.reps} s` : e.reps}
-                    </T>
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
-        </Pressable>
-      ))}
+              <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+            </Pressable>
+          );
+        })}
+      </View>
       <Button title={t('training.regenerate')} variant="ghost" icon="refresh" onPress={regeneratePlan} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.xl,
+    paddingLeft: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+  },
+});

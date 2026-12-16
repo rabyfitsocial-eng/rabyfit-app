@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { Button, Card, Chip, Option, T, type IconName } from '@/components/ui';
 import { exerciseById, type Equipment } from '@/lib/exercises';
@@ -81,7 +82,7 @@ export default function Onboarding() {
           keyboardType="numeric"
           value={String(value || '')}
           onChangeText={(s) => onChange(Number(s.replace(',', '.')) || 0)}
-          style={[font.h2, { color: colors.text, flex: 1, paddingVertical: spacing.md }]}
+          style={[font.number, { color: colors.text, flex: 1, paddingVertical: spacing.md }]}
         />
         <T muted>{unit}</T>
       </View>
@@ -92,12 +93,15 @@ export default function Onboarding() {
   switch (step) {
     case 0:
       content = (
-        <View style={{ gap: spacing.xl, paddingTop: spacing.xxl }}>
-          <T variant="h1" accent style={{ fontSize: 44 }}>
+        <View style={{ gap: spacing.xl, paddingTop: spacing.xl, flex: 1 }}>
+          <SpeedLines color={colors.accent} />
+          <T variant="hero" accent style={{ fontSize: 72, lineHeight: 70 }}>
             MOTRIQ
           </T>
-          <T variant="h1">{t('onboarding.welcomeTitle')}</T>
-          <T muted>{t('onboarding.welcomeText')}</T>
+          <T variant="display">{t('onboarding.welcomeTitle')}</T>
+          <T muted style={{ fontSize: 16, lineHeight: 24 }}>
+            {t('onboarding.welcomeText')}
+          </T>
           <View style={{ gap: spacing.sm }}>
             <T variant="label" muted>
               {t('onboarding.language')}
@@ -131,7 +135,7 @@ export default function Onboarding() {
     case 3:
       content = (
         <Step title={t('onboarding.daysTitle')}>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             {[2, 3, 4, 5, 6].map((d) => (
               <Pressable
                 key={d}
@@ -146,7 +150,7 @@ export default function Onboarding() {
                   },
                 ]}
               >
-                <T variant="h1" style={{ color: p.daysPerWeek === d ? colors.onAccent : colors.text }}>
+                <T variant="display" style={{ color: p.daysPerWeek === d ? colors.onAccent : colors.text }}>
                   {d}
                 </T>
               </Pressable>
@@ -284,7 +288,7 @@ export default function Onboarding() {
 function Step({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <View style={{ gap: spacing.md }}>
-      <T variant="h1">{title}</T>
+      <T variant="display">{title}</T>
       {hint ? <T muted>{hint}</T> : null}
       <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>{children}</View>
     </View>
@@ -292,8 +296,19 @@ function Step({ title, hint, children }: { title: string; hint?: string; childre
 }
 
 const styles = StyleSheet.create({
-  progressTrack: { height: 6, marginHorizontal: spacing.xl, borderRadius: radius.pill, overflow: 'hidden' },
+  progressTrack: { height: 3, marginHorizontal: spacing.xl, borderRadius: radius.pill, overflow: 'hidden' },
   footer: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.xl, paddingTop: spacing.md },
-  dayBox: { width: 60, height: 72, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg },
+  dayBox: { flex: 1, height: 88, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, borderColor: 'transparent' },
 });
+
+/** Dezente Speed-Lines als Markengrafik */
+function SpeedLines({ color }: { color: string }) {
+  return (
+    <Svg width="100%" height={90} viewBox="0 0 320 90" preserveAspectRatio="xMinYMid meet">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Path key={i} d={`M${10 + i * 18},${80 - i * 4} L${120 + i * 40},${10 + i * 6}`} stroke={color} strokeOpacity={0.9 - i * 0.17} strokeWidth={6 - i} strokeLinecap="round" />
+      ))}
+    </Svg>
+  );
+}
