@@ -1,4 +1,5 @@
 import { exerciseById } from './exercises';
+import { sportKind } from './planGenerator';
 import { supabase } from './supabase';
 import type { ChatMessage, Lang, Plan, Profile } from './types';
 
@@ -13,11 +14,9 @@ function contextSummary({ profile, plan, lang }: CoachContext) {
     daysPerWeek: profile.daysPerWeek,
     location: profile.location,
     equipment: profile.equipment,
-    age: profile.age,
-    weightKg: profile.weightKg,
-    heightCm: profile.heightCm,
-    sport: profile.sport,
-    position: profile.position,
+    lifestyle: profile.lifestyle,
+    sessionMinutes: profile.sessionMinutes,
+    sport: profile.sportDetail ?? profile.sportCategory,
     plan: plan?.days.map((d) => ({
       title: d.title[lang],
       exercises: d.exercises.map((e) => `${exerciseById(e.exerciseId)?.name[lang]} ${e.sets}x${e.reps}`),
@@ -61,8 +60,8 @@ function demoReply(question: string, { profile, lang }: CoachContext): string {
   }
   if (/explosiv|explosive|schnell|speed|sprint|power/.test(q)) {
     return de
-      ? `Explosivität kommt aus Kraft plus schneller Ausführung. Behalte deine Grundübungen schwer und mach vorher 3 bis 5 Sätze Sprünge oder Würfe mit voller Intensität und langer Pause.${profile.sport === 'football' ? ' Für Football zusätzlich kurze Sprints über 10 Yards aus dem Stand.' : profile.sport === 'combat' ? ' Für Kampfsport besonders Rotationswürfe mit dem Medizinball.' : ''}`
-      : `Explosiveness comes from strength plus fast execution. Keep your main lifts heavy and do 3 to 5 sets of jumps or throws at full intensity with long rest first.${profile.sport === 'football' ? ' For football, add short 10-yard sprints from a stance.' : profile.sport === 'combat' ? ' For combat sports, focus on rotational med ball throws.' : ''}`;
+      ? `Explosivität kommt aus Kraft plus schneller Ausführung. Behalte deine Grundübungen schwer und mach vorher 3 bis 5 Sätze Sprünge oder Würfe mit voller Intensität und langer Pause.${sportKind(profile) === 'football' ? ' Für Football zusätzlich kurze Sprints über 10 Yards aus dem Stand.' : sportKind(profile) === 'combat' ? ' Für Kampfsport besonders Rotationswürfe mit dem Medizinball.' : ''}`
+      : `Explosiveness comes from strength plus fast execution. Keep your main lifts heavy and do 3 to 5 sets of jumps or throws at full intensity with long rest first.${sportKind(profile) === 'football' ? ' For football, add short 10-yard sprints from a stance.' : sportKind(profile) === 'combat' ? ' For combat sports, focus on rotational med ball throws.' : ''}`;
   }
   return de
     ? 'Gute Frage. Im Demo-Modus kann ich nur einfache Antworten geben. Sobald die KI verbunden ist, beantworte ich das passend zu deinem Plan und deinen Daten.'

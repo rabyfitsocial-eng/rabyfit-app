@@ -1,3 +1,4 @@
+import { sportKind } from './planGenerator';
 import type { Lang, Profile } from './types';
 
 type Tip = { de: string; en: string };
@@ -20,7 +21,8 @@ const SPORT: Record<'football' | 'combat', Tip[]> = {
 };
 
 export function dailyTip(profile: Profile, lang: Lang, date = new Date()) {
-  const pool = [...GENERAL, ...(profile.sport !== 'none' ? SPORT[profile.sport] : [])];
+  const kind = sportKind(profile);
+  const pool = [...GENERAL, ...(kind === 'football' || kind === 'combat' ? SPORT[kind] : [])];
   const day = Math.floor(date.getTime() / 86_400_000);
   return pool[day % pool.length][lang];
 }

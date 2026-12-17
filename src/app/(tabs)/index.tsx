@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Divider, Metric, ProgressBar, Screen, Section, T } from '@/components/ui';
 import { FEATURES } from '@/config/features';
 import { exerciseById } from '@/lib/exercises';
-import { estimateMinutes, nutritionTargets, todayPlanDay, trainingWeekdays } from '@/lib/planGenerator';
+import { isDeloadWeek, nextPlanDay, nutritionTargets } from '@/lib/planGenerator';
 import { logsThisWeek, weekStreak } from '@/lib/stats';
 import { dailyTip } from '@/lib/tips';
 import { todayKey, useApp } from '@/state/AppState';
@@ -19,76 +19,81 @@ export default function Today() {
   if (!plan || !profile) return null;
 
   const now = new Date();
-  const day = todayPlanDay(plan);
-  const dayIndex = day ? plan.days.findIndex((d) => d.id === day.id) : -1;
+  // Der Plan ist eine Reihenfolge: verpasste Tage verschieben ihn einfach.
+  const day = nextPlanDay(plan, logs);
   const doneToday = logs.some((l) => l.date.slice(0, 10) === todayKey());
   const week = logsThisWeek(logs);
-  const slots = trainingWeekdays(plan.days.length);
+  const weekGoal = plan.days.length;
   const todayIdx = (now.getDay() + 6) % 7;
   const targets = nutritionTargets(profile);
   const waterMl = water.date === todayKey() ? water.ml : 0;
   const hour = now.getHours();
   const greeting = t(hour < 11 ? 'today.morning' : hour < 18 ? 'today.afternoon' : 'today.evening');
   const dateLabel = now.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  const nextDay = plan.days[slots.findIndex((s) => s > todayIdx)] ?? plan.days[0];
+  const deload = isDeloadWeek(plan, profile, now);
+  const freshWeek = week.length === 0 && logs.length > 0;
 
   const heroGradient: [string, string] = scheme === 'dark' ? ['#1D2609', '#141618'] : ['#EEF9D2', '#FFFFFF'];
+  const openDay = () => router.push({ pathname: '/workout/[day]', params: { day: day.id } });
 
   return (
     <Screen eyebrow={dateLabel} title={greeting}>
-      {/* Heutiges Training */}
+      {/* Nächstes Training */}
       <LinearGradient colors={heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        {day && <T style={[styles.ghostNumber, { color: colors.text }]}>{String(dayIndex + 1).padStart(2, '0')}</T>}
         <View style={{ gap: spacing.sm }}>
           <T variant="label" accent>
-            {day ? t('today.session', { n: dayIndex + 1, total: plan.days.length }) : t('today.todayWorkout')}
+            {doneToday ? t('today.doneToday') : t('today.nextWorkout')}
           </T>
           <T variant="display" style={{ maxWidth: '85%' }}>
-            {day ? day.title[lang] : t('today.restDay')}
+            {day.title[lang]}
           </T>
+          {freshWeek && !doneToday && <T muted>{t('today.newWeek')}</T>}
+          {day.note && (
+            <T variant="small" muted>
+              {day.note[lang]}
+            </T>
+          )}
         </View>
-        {day ? (
-          <>
-            <View style={{ flexDirection: 'row', gap: spacing.lg }}>
-              <MetaItem icon="time-outline" text={t('today.duration', { min: estimateMinutes(day) })} />
-              <MetaItem icon="layers-outline" text={t('today.exercises', { count: day.exercises.length })} />
-            </View>
-            <View style={{ gap: 6 }}>
-              {day.exercises.slice(0, 3).map((e) => (
-                <T key={e.exerciseId} variant="small" muted numberOfLines={1}>
-                  {exerciseById(e.exerciseId)?.name[lang]}
-                </T>
-              ))}
-            </View>
-            <Button
-              title={doneToday ? t('today.completed') : t('today.start')}
-              icon={doneToday ? 'checkmark' : 'arrow-forward'}
-              variant={doneToday ? 'secondary' : 'primary'}
-              onPress={() => router.push({ pathname: '/workout/[day]', params: { day: day.id } })}
-            />
-          </>
-        ) : (
-          <>
-            <T muted>{t('today.restDayText')}</T>
-            <Pressable
-              onPress={() => router.push({ pathname: '/workout/[day]', params: { day: nextDay.id } })}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}
-            >
-              <T variant="label" muted>
-                {t('today.nextUp')}
-              </T>
-              <T variant="h3">{nextDay.title[lang]}</T>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </Pressable>
-          </>
+        <View style={{ flexDirection: 'row', gap: spacing.lg }}>
+          <MetaItem icon="time-outline" text={t('today.duration', { min: day.minutes })} />
+          <MetaItem icon="layers-outline" text={t('today.exercises', { count: day.exercises.length })} />
+        </View>
+        <View style={{ gap: 6 }}>
+          {day.exercises.slice(0, 3).map((e) => (
+            <T key={e.exerciseId} variant="small" muted numberOfLines={1}>
+              {exerciseById(e.exerciseId)?.name[lang]}
+            </T>
+          ))}
+        </View>
+        {deload && (
+          <T variant="small" accent>
+            {t('today.deload')}
+          </T>
         )}
+        <Button title={t('today.start')} icon="arrow-forward" variant={doneToday ? 'secondary' : 'primary'} onPress={openDay} />
       </LinearGradient>
 
-      {/* Woche */}
-      <Section title={t('today.thisWeek')}>
+      {/* Büro-Pause für Alltag „Viel im Sitzen“ */}
+      {profile.lifestyle === 'sitting' && (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/office-break')}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <Ionicons name="cafe-outline" size={22} color={colors.accent} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <T variant="h3">{t('today.officeBreak')}</T>
+              <T variant="small" muted>
+                {t('today.officeBreakText')}
+              </T>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Card>
+        </Pressable>
+      )}
+
+      {/* Woche: Zielzahl statt Pflicht-Tage */}
+      <Section title={t('today.weekGoal', { done: week.length, total: weekGoal })}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           {WEEKDAYS[lang].map((d, i) => {
-            const planned = slots.includes(i);
+            const suggested = plan.suggestedWeekdays.includes(i);
             const trained = week.some((l) => (new Date(l.date).getDay() + 6) % 7 === i);
             const isToday = i === todayIdx;
             return (
@@ -97,8 +102,8 @@ export default function Today() {
                   style={[
                     styles.weekBar,
                     {
-                      backgroundColor: trained ? colors.accent : planned ? colors.surfaceAlt : 'transparent',
-                      borderColor: isToday ? colors.text : planned || trained ? 'transparent' : colors.line,
+                      backgroundColor: trained ? colors.accent : suggested ? colors.surfaceAlt : 'transparent',
+                      borderColor: isToday ? colors.text : suggested || trained ? 'transparent' : colors.line,
                     },
                   ]}
                 >
@@ -111,16 +116,21 @@ export default function Today() {
             );
           })}
         </View>
+        {plan.hints.map((h) => (
+          <T key={h.de} variant="small" muted>
+            {h[lang]}
+          </T>
+        ))}
       </Section>
 
       <Card style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
         <Metric label={t('today.streak')} value={String(weekStreak(logs))} unit={t('today.weeks')} />
         <Divider vertical />
-        <Metric label={t('progress.workouts')} value={`${week.length}/${plan.days.length}`} />
+        <Metric label={t('progress.workouts')} value={`${week.length}/${weekGoal}`} />
       </Card>
 
       {/* Ernährung */}
-      {FEATURES.nutrition && (
+      {FEATURES.nutrition && targets && (
         <Section title={t('today.nutritionTargets')}>
           <Card style={{ gap: spacing.lg }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>

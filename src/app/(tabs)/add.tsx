@@ -7,8 +7,8 @@ import { todayKey, useApp } from '@/state/AppState';
 import { font, radius, spacing } from '@/theme/colors';
 
 export default function Add() {
-  const { t, colors, profile, addWeight, addWater, water } = useApp();
-  const [weight, setWeight] = useState(String(profile?.weightKg ?? ''));
+  const { t, colors, weights, addWeight, addWater, water } = useApp();
+  const [weight, setWeight] = useState(String(weights[weights.length - 1]?.kg ?? ''));
   const [saved, setSaved] = useState(false);
   const waterMl = water.date === todayKey() ? water.ml : 0;
 

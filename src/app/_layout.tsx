@@ -50,6 +50,7 @@ function RootNavigator() {
         />
         <Stack.Screen name="profile" />
         <Stack.Screen name="workout/[day]" />
+        <Stack.Screen name="office-break" />
       </Stack>
     </ThemeProvider>
   );

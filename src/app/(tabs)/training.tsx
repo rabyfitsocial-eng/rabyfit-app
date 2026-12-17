@@ -4,14 +4,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Screen, T, Tag } from '@/components/ui';
 import { exerciseById } from '@/lib/exercises';
-import { estimateMinutes, todayPlanDay } from '@/lib/planGenerator';
+import { estimateMinutes, nextPlanDay } from '@/lib/planGenerator';
 import { useApp } from '@/state/AppState';
 import { radius, spacing } from '@/theme/colors';
 
 export default function Training() {
-  const { t, lang, colors, plan, profile, regeneratePlan } = useApp();
+  const { t, lang, colors, plan, profile, logs, regeneratePlan } = useApp();
   if (!plan || !profile) return null;
-  const today = todayPlanDay(plan);
+  const today = nextPlanDay(plan, logs);
 
   return (
     <Screen eyebrow={t('training.perWeek', { n: plan.days.length })} title={t('training.yourPlan')}>
@@ -34,6 +34,11 @@ export default function Training() {
               <View style={{ flex: 1, gap: 6 }}>
                 {day.focus === 'athletic' && <Tag label={t('training.athletics')} />}
                 <T variant="h2">{day.title[lang]}</T>
+                {day.note && (
+                  <T variant="small" faint>
+                    {day.note[lang]}
+                  </T>
+                )}
                 <T variant="small" muted numberOfLines={2}>
                   {day.exercises.map((e) => exerciseById(e.exerciseId)?.name[lang]).join(' · ')}
                 </T>

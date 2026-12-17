@@ -17,18 +17,16 @@ export default function Profile() {
       {profile && (
         <Card>
           <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
-            <Metric small label={t('onboarding.weight')} value={String(profile.weightKg)} unit="kg" />
+            <Metric small label={t('profile.perWeek')} value={`${profile.daysPerWeek}×`} />
             <Divider vertical />
-            <Metric small label={t('onboarding.height')} value={String(profile.heightCm)} unit="cm" />
-            <Divider vertical />
-            <Metric small label={t('onboarding.daysUnit')} value={`${profile.daysPerWeek}×`} />
+            <Metric small label={t('profile.perSession')} value={String(profile.sessionMinutes)} unit={t('common.min')} />
           </View>
-          {profile.sport !== 'none' && (
-            <T muted>
-              {t(`sports.${profile.sport}`)}
-              {profile.position ? ` · ${profile.position}` : ''}
-            </T>
-          )}
+          <T muted>
+            {t(`lifestyles.${profile.lifestyle}`)}
+            {profile.sportCategory !== 'none'
+              ? ` · ${profile.sportDetail ? t(`sportDetails.${profile.sportDetail}`) : t(`sportCategories.${profile.sportCategory}`)}`
+              : ''}
+          </T>
           <Button title={t('profile.editProfile')} variant="ghost" onPress={() => router.push('/onboarding')} />
         </Card>
       )}

@@ -9,7 +9,15 @@ import { radius, spacing } from '@/theme/colors';
 export default function Nutrition() {
   const { t, lang, colors, profile, water } = useApp();
   if (!profile) return null;
+  // Körperdaten fragt Version 1 nicht ab; die Ernährung kommt als eigene Erweiterung
   const n = nutritionTargets(profile);
+  if (!n) {
+    return (
+      <Screen title={t('nutrition.title')}>
+        <T muted>{t('nutrition.soon')}</T>
+      </Screen>
+    );
+  }
   const waterMl = water.date === todayKey() ? water.ml : 0;
   const locale = lang === 'de' ? 'de-DE' : 'en-GB';
 

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -8,9 +8,22 @@ import { Button, Card, Chip, Option, T, type IconName } from '@/components/ui';
 import { APP_NAME } from '@/config/brand';
 import { exerciseById, type Equipment } from '@/lib/exercises';
 import { generatePlan } from '@/lib/planGenerator';
-import type { Goal, Level, Location, Profile, Sex, Sport } from '@/lib/types';
+import type {
+  AgeGroup,
+  ClubSessions,
+  Experience,
+  Goal,
+  Level,
+  Lifestyle,
+  Location,
+  Profile,
+  SessionMinutes,
+  Sex,
+  SportCategory,
+  SportDetail,
+} from '@/lib/types';
 import { useApp } from '@/state/AppState';
-import { font, radius, spacing } from '@/theme/colors';
+import { radius, spacing } from '@/theme/colors';
 
 const GOALS: { key: Goal; icon: IconName }[] = [
   { key: 'muscle', icon: 'body-outline' },
@@ -19,76 +32,120 @@ const GOALS: { key: Goal; icon: IconName }[] = [
   { key: 'fitness', icon: 'heart-outline' },
   { key: 'athletic', icon: 'flash-outline' },
 ];
-const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
+const LIFESTYLES: { key: Lifestyle; icon: IconName }[] = [
+  { key: 'sitting', icon: 'laptop-outline' },
+  { key: 'standing', icon: 'walk-outline' },
+  { key: 'heavy', icon: 'construct-outline' },
+  { key: 'shift', icon: 'moon-outline' },
+];
+const SPORT_CATEGORIES: { key: SportCategory; icon: IconName }[] = [
+  { key: 'team', icon: 'people-outline' },
+  { key: 'combat', icon: 'hand-left-outline' },
+  { key: 'individual', icon: 'person-outline' },
+  { key: 'none', icon: 'remove-circle-outline' },
+];
+const SPORT_DETAILS: Record<Exclude<SportCategory, 'none'>, SportDetail[]> = {
+  team: ['soccer', 'football', 'basketball', 'handball', 'other_team'],
+  combat: ['boxing', 'mma', 'bjj', 'wrestling', 'other_combat'],
+  individual: ['golf', 'tennis', 'running', 'swimming', 'other_individual'],
+};
+const CLUB: ClubSessions[] = [0, 2, 3];
+const EXPERIENCE: Experience[] = ['new', 'mid', 'long'];
+const EXPERIENCE_LEVEL: Record<Experience, Level> = { new: 'beginner', mid: 'intermediate', long: 'advanced' };
+const DAYS = [1, 2, 3, 4, 5, 6];
+const MINUTES: SessionMinutes[] = [15, 30, 45, 60];
 const LOCATIONS: { key: Location; icon: IconName }[] = [
   { key: 'gym', icon: 'business-outline' },
   { key: 'home', icon: 'home-outline' },
   { key: 'outdoor', icon: 'sunny-outline' },
 ];
-const EQUIPMENT: Equipment[] = ['dumbbells', 'barbell', 'machines', 'kettlebell', 'bands', 'pullupbar', 'medball'];
-const DEFAULT_EQUIPMENT: Record<Location, Equipment[]> = {
-  gym: ['dumbbells', 'barbell', 'machines', 'pullupbar', 'medball', 'kettlebell'],
-  home: ['dumbbells', 'bands'],
-  outdoor: ['pullupbar'],
-};
-const SEXES: Sex[] = ['male', 'female', 'diverse'];
-const SPORTS: { key: Sport; icon: IconName }[] = [
-  { key: 'none', icon: 'remove-circle-outline' },
-  { key: 'football', icon: 'american-football-outline' },
-  { key: 'combat', icon: 'hand-left-outline' },
-];
+const EQUIPMENT: Equipment[] = ['bodyweight', 'dumbbells', 'kettlebell', 'bands', 'pullupbar', 'barbell', 'medball', 'machines'];
+/** Im Gym gehen wir von einer normalen Ausstattung aus und fragen nicht einzeln. */
+const GYM_EQUIPMENT: Equipment[] = ['dumbbells', 'barbell', 'machines', 'pullupbar', 'medball', 'kettlebell', 'bands'];
+const AGE_GROUPS: AgeGroup[] = ['16-19', '20-29', '30-39', '40-49', '50-59', '60+'];
+const SEXES: Sex[] = ['male', 'female', 'unspecified'];
 
-const STEPS = 9;
+/** Antworten während des Onboardings: nichts vorausgewählt */
+type Draft = Partial<Omit<Profile, 'level' | 'consentAt'>> & { consent?: boolean };
+
+const QUESTIONS = 8;
+/** Schritt 0 = Begrüßung, 1–8 = Fragen, 9 = Plan-Vorschau */
+const LAST = QUESTIONS + 1;
+
+function toProfile(d: Draft): Profile | null {
+  if (!d.goal || !d.lifestyle || !d.sportCategory || !d.experience || !d.daysPerWeek || !d.sessionMinutes) return null;
+  if (!d.location || !d.equipment || !d.ageGroup || !d.sex || !d.consent) return null;
+  return {
+    goal: d.goal,
+    lifestyle: d.lifestyle,
+    sportCategory: d.sportCategory,
+    ...(d.sportCategory !== 'none' && d.sportDetail ? { sportDetail: d.sportDetail } : {}),
+    ...(d.sportCategory !== 'none' && d.clubSessions !== undefined ? { clubSessions: d.clubSessions } : {}),
+    experience: d.experience,
+    level: EXPERIENCE_LEVEL[d.experience],
+    daysPerWeek: d.daysPerWeek,
+    sessionMinutes: d.sessionMinutes,
+    location: d.location,
+    equipment: d.equipment.filter((e) => e !== 'bodyweight'),
+    ageGroup: d.ageGroup,
+    sex: d.sex,
+    consentAt: new Date().toISOString(),
+  };
+}
 
 export default function Onboarding() {
   const { t, colors, lang, setSettings, completeOnboarding, profile: existing } = useApp();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(existing ? 1 : 0);
-  const [p, setP] = useState<Profile>(
-    existing ?? {
-      goal: 'muscle',
-      level: 'beginner',
-      daysPerWeek: 3,
-      location: 'gym',
-      equipment: DEFAULT_EQUIPMENT.gym,
-      age: 25,
-      weightKg: 80,
-      heightCm: 180,
-      sex: 'male',
-      sport: 'none',
-      position: '',
-      healthConsent: false,
-    },
+  // Beim Bearbeiten stehen die bisherigen Antworten drin; neue Nutzer starten leer.
+  const [d, setD] = useState<Draft>(() =>
+    existing
+      ? {
+          ...existing,
+          equipment: existing.location === 'gym' || existing.equipment.length ? existing.equipment : ['bodyweight'],
+          consent: true,
+        }
+      : {},
   );
-  const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP((prev) => ({ ...prev, [k]: v }));
-  const preview = useMemo(() => (step === STEPS - 1 ? generatePlan(p) : null), [step, p]);
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((prev) => ({ ...prev, [k]: v }));
+  const profile = useMemo(() => toProfile(d), [d]);
+  const preview = useMemo(() => (step === LAST && profile ? generatePlan(profile) : null), [step, profile]);
 
-  const canContinue = step !== 7 || p.healthConsent;
+  const answered: Record<number, boolean> = {
+    0: true,
+    1: !!d.goal,
+    2: !!d.lifestyle,
+    3: !!d.sportCategory,
+    4: !!d.experience,
+    5: !!d.daysPerWeek && !!d.sessionMinutes,
+    6: !!d.location && (d.location === 'gym' || (d.equipment?.length ?? 0) > 0),
+    7: !!d.ageGroup && !!d.sex,
+    8: !!d.consent,
+    9: !!profile,
+  };
+
   const next = () => {
-    if (step < STEPS - 1) setStep(step + 1);
-    else {
-      completeOnboarding(p);
+    if (step < LAST) setStep(step + 1);
+    else if (profile) {
+      completeOnboarding(profile);
       router.replace('/');
     }
   };
 
-  const numberField = (label: string, unit: string, value: number, onChange: (n: number) => void) => (
-    <View style={{ flex: 1, gap: spacing.xs }}>
-      <T variant="label" muted>
-        {label}
-      </T>
-      <View style={[styles.inputWrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <TextInput
-          accessibilityLabel={label}
-          keyboardType="numeric"
-          value={String(value || '')}
-          onChangeText={(s) => onChange(Number(s.replace(',', '.')) || 0)}
-          style={[font.number, { color: colors.text, flex: 1, paddingVertical: spacing.md }]}
-        />
-        <T muted>{unit}</T>
-      </View>
-    </View>
-  );
+  const chooseLocation = (loc: Location) =>
+    setD((prev) => ({
+      ...prev,
+      location: loc,
+      equipment: loc === 'gym' ? GYM_EQUIPMENT : prev.location === loc ? prev.equipment : [],
+    }));
+
+  const toggleEquipment = (e: Equipment) =>
+    setD((prev) => {
+      const cur = prev.equipment ?? [];
+      if (e === 'bodyweight') return { ...prev, equipment: cur.includes('bodyweight') ? [] : ['bodyweight'] };
+      const without = cur.filter((x) => x !== 'bodyweight' && x !== e);
+      return { ...prev, equipment: cur.includes(e) ? without : [...without, e] };
+    });
 
   let content: React.ReactNode = null;
   switch (step) {
@@ -117,99 +174,112 @@ export default function Onboarding() {
       break;
     case 1:
       content = (
-        <Step title={t('onboarding.goalTitle')}>
+        <Step n={1} title={t('onboarding.goalTitle')}>
           {GOALS.map((g) => (
-            <Option key={g.key} icon={g.icon} label={t(`goals.${g.key}`)} selected={p.goal === g.key} onPress={() => set('goal', g.key)} />
+            <Option key={g.key} icon={g.icon} label={t(`goals.${g.key}`)} selected={d.goal === g.key} onPress={() => set('goal', g.key)} />
           ))}
         </Step>
       );
       break;
     case 2:
       content = (
-        <Step title={t('onboarding.levelTitle')}>
-          {LEVELS.map((l) => (
-            <Option key={l} label={t(`levels.${l}`)} hint={t(`levels.${l}Hint`)} selected={p.level === l} onPress={() => set('level', l)} />
+        <Step n={2} title={t('onboarding.lifestyleTitle')} hint={t('onboarding.lifestyleHint')}>
+          {LIFESTYLES.map((l) => (
+            <Option
+              key={l.key}
+              icon={l.icon}
+              label={t(`lifestyles.${l.key}`)}
+              hint={t(`lifestyles.${l.key}Hint`)}
+              selected={d.lifestyle === l.key}
+              onPress={() => set('lifestyle', l.key)}
+            />
           ))}
         </Step>
       );
       break;
     case 3:
       content = (
-        <Step title={t('onboarding.daysTitle')}>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {[2, 3, 4, 5, 6].map((d) => (
-              <Pressable
-                key={d}
-                accessibilityRole="button"
-                accessibilityLabel={`${d} ${t('onboarding.daysUnit')}`}
-                onPress={() => set('daysPerWeek', d)}
-                style={[
-                  styles.dayBox,
-                  {
-                    backgroundColor: p.daysPerWeek === d ? colors.accent : colors.surface,
-                    borderColor: p.daysPerWeek === d ? colors.accent : colors.border,
-                  },
-                ]}
-              >
-                <T variant="display" style={{ color: p.daysPerWeek === d ? colors.onAccent : colors.text }}>
-                  {d}
-                </T>
-              </Pressable>
-            ))}
-          </View>
-          <T muted>
-            {p.daysPerWeek} {t('onboarding.daysUnit')}
-          </T>
+        <Step n={3} title={t('onboarding.sportTitle')} hint={t('onboarding.sportHint')}>
+          {SPORT_CATEGORIES.map((c) => (
+            <Option
+              key={c.key}
+              icon={c.icon}
+              label={t(`sportCategories.${c.key}`)}
+              selected={d.sportCategory === c.key}
+              onPress={() =>
+                setD((prev) => ({
+                  ...prev,
+                  sportCategory: c.key,
+                  ...(prev.sportCategory !== c.key ? { sportDetail: undefined, clubSessions: undefined } : {}),
+                }))
+              }
+            />
+          ))}
+          {d.sportCategory && d.sportCategory !== 'none' && (
+            <>
+              <T variant="label" muted style={{ marginTop: spacing.md }}>
+                {t('onboarding.sportDetailTitle')}
+              </T>
+              <View style={styles.wrap}>
+                {SPORT_DETAILS[d.sportCategory].map((s) => (
+                  <Chip
+                    key={s}
+                    label={t(`sportDetails.${s}`)}
+                    selected={d.sportDetail === s}
+                    onPress={() => set('sportDetail', d.sportDetail === s ? undefined : s)}
+                  />
+                ))}
+              </View>
+              <T variant="label" muted style={{ marginTop: spacing.md }}>
+                {t('onboarding.clubTitle')}
+              </T>
+              <View style={styles.wrap}>
+                {CLUB.map((c) => (
+                  <Chip
+                    key={c}
+                    label={t(`clubSessions.${c}`)}
+                    selected={d.clubSessions === c}
+                    onPress={() => set('clubSessions', d.clubSessions === c ? undefined : c)}
+                  />
+                ))}
+              </View>
+            </>
+          )}
         </Step>
       );
       break;
     case 4:
       content = (
-        <Step title={t('onboarding.locationTitle')}>
-          {LOCATIONS.map((l) => (
-            <Option
-              key={l.key}
-              icon={l.icon}
-              label={t(`locations.${l.key}`)}
-              selected={p.location === l.key}
-              onPress={() => setP((prev) => ({ ...prev, location: l.key, equipment: DEFAULT_EQUIPMENT[l.key] }))}
-            />
+        <Step n={4} title={t('onboarding.experienceTitle')}>
+          {EXPERIENCE.map((e) => (
+            <Option key={e} label={t(`experience.${e}`)} selected={d.experience === e} onPress={() => set('experience', e)} />
           ))}
-          <T variant="h3" style={{ marginTop: spacing.md }}>
-            {t('onboarding.equipmentTitle')}
-          </T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {EQUIPMENT.map((e) => {
-              const on = p.equipment.includes(e);
-              return (
-                <Chip
-                  key={e}
-                  label={t(`equipment.${e}`)}
-                  selected={on}
-                  onPress={() => set('equipment', on ? p.equipment.filter((x) => x !== e) : [...p.equipment, e])}
-                />
-              );
-            })}
-          </View>
         </Step>
       );
       break;
     case 5:
       content = (
-        <Step title={t('onboarding.bodyTitle')} hint={t('onboarding.bodyHint')}>
-          <View style={{ flexDirection: 'row', gap: spacing.md }}>
-            {numberField(t('onboarding.age'), t('common.years'), p.age, (n) => set('age', n))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: spacing.md }}>
-            {numberField(t('onboarding.weight'), 'kg', p.weightKg, (n) => set('weightKg', n))}
-            {numberField(t('onboarding.height'), 'cm', p.heightCm, (n) => set('heightCm', n))}
-          </View>
+        <Step n={5} title={t('onboarding.frequencyTitle')}>
           <T variant="label" muted>
-            {t('onboarding.sex')}
+            {t('onboarding.daysLabel')}
           </T>
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {SEXES.map((s) => (
-              <Chip key={s} label={t(`sex.${s}`)} selected={p.sex === s} onPress={() => set('sex', s)} />
+            {DAYS.map((n) => (
+              <NumberBox key={n} value={n} selected={d.daysPerWeek === n} onPress={() => set('daysPerWeek', n)} label={`${n} ${t('onboarding.daysLabel')}`} />
+            ))}
+          </View>
+          <T variant="label" muted style={{ marginTop: spacing.lg }}>
+            {t('onboarding.minutesLabel')}
+          </T>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {MINUTES.map((m) => (
+              <NumberBox
+                key={m}
+                value={m}
+                selected={d.sessionMinutes === m}
+                onPress={() => set('sessionMinutes', m)}
+                label={`${m} ${t('onboarding.minutesLabel')}`}
+              />
             ))}
           </View>
         </Step>
@@ -217,78 +287,118 @@ export default function Onboarding() {
       break;
     case 6:
       content = (
-        <Step title={t('onboarding.sportTitle')} hint={t('onboarding.sportHint')}>
-          {SPORTS.map((s) => (
-            <Option key={s.key} icon={s.icon} label={t(`sports.${s.key}`)} selected={p.sport === s.key} onPress={() => set('sport', s.key)} />
+        <Step n={6} title={t('onboarding.locationTitle')}>
+          {LOCATIONS.map((l) => (
+            <Option key={l.key} icon={l.icon} label={t(`locations.${l.key}`)} selected={d.location === l.key} onPress={() => chooseLocation(l.key)} />
           ))}
-          {p.sport !== 'none' && (
-            <View style={{ gap: spacing.xs }}>
-              <T variant="label" muted>
-                {t('onboarding.position')}
+          {d.location && d.location !== 'gym' && (
+            <>
+              <T variant="h3" style={{ marginTop: spacing.md }}>
+                {t('onboarding.equipmentTitle')}
               </T>
-              <TextInput
-                value={p.position}
-                onChangeText={(s) => set('position', s)}
-                placeholder={t('onboarding.positionPlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                style={[font.body, styles.inputWrap, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: spacing.md }]}
-              />
-            </View>
+              <T variant="small" muted>
+                {t('onboarding.equipmentHint')}
+              </T>
+              <View style={styles.wrap}>
+                {EQUIPMENT.map((e) => (
+                  <Chip key={e} label={t(`equipment.${e}`)} selected={!!d.equipment?.includes(e)} onPress={() => toggleEquipment(e)} />
+                ))}
+              </View>
+            </>
           )}
         </Step>
       );
       break;
     case 7:
       content = (
-        <Step title={t('onboarding.consentTitle')}>
+        <Step n={7} title={t('onboarding.aboutTitle')} hint={t('onboarding.aboutHint')}>
+          <T variant="label" muted>
+            {t('onboarding.ageGroup')}
+          </T>
+          <View style={styles.wrap}>
+            {AGE_GROUPS.map((a) => (
+              <Chip key={a} label={t(`ageGroups.${a}`)} selected={d.ageGroup === a} onPress={() => set('ageGroup', a)} />
+            ))}
+          </View>
+          <T variant="label" muted style={{ marginTop: spacing.md }}>
+            {t('onboarding.sex')}
+          </T>
+          <View style={styles.wrap}>
+            {SEXES.map((s) => (
+              <Chip key={s} label={t(`sex.${s}`)} selected={d.sex === s} onPress={() => set('sex', s)} />
+            ))}
+          </View>
+        </Step>
+      );
+      break;
+    case 8:
+      content = (
+        <Step n={8} title={t('onboarding.consentTitle')}>
           <T muted>{t('onboarding.consentText')}</T>
-          <Option label={t('onboarding.consentCheck')} selected={p.healthConsent} onPress={() => set('healthConsent', !p.healthConsent)} />
+          <Option label={t('onboarding.consentCheck')} selected={!!d.consent} onPress={() => set('consent', !d.consent)} />
           <T variant="small" muted>
             {t('onboarding.disclaimer')}
           </T>
         </Step>
       );
       break;
-    case 8:
+    case LAST:
       content = (
-        <Step title={t('onboarding.previewTitle')} hint={t('onboarding.previewText', { days: preview?.days.length ?? 0 })}>
-          {preview?.days.map((d) => (
-            <Card key={d.id} style={{ gap: spacing.xs }}>
-              <T variant="h3">{d.title[lang]}</T>
-              <T variant="small" muted>
-                {d.exercises.map((e) => exerciseById(e.exerciseId)?.name[lang]).filter(Boolean).join(' · ')}
-              </T>
-            </Card>
+        <View style={{ gap: spacing.md }}>
+          <T variant="display">{t('onboarding.previewTitle')}</T>
+          <T muted>{t('onboarding.previewText', { days: preview?.days.length ?? 0, min: profile?.sessionMinutes ?? 0 })}</T>
+          {preview?.hints.map((h) => (
+            <T key={h.de} variant="small" muted>
+              {h[lang]}
+            </T>
           ))}
-        </Step>
+          <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
+            {preview?.days.map((day) => (
+              <Card key={day.id} style={{ gap: spacing.xs }}>
+                <T variant="h3">{day.title[lang]}</T>
+                <T variant="small" muted>
+                  {day.exercises
+                    .map((e) => exerciseById(e.exerciseId)?.name[lang])
+                    .filter(Boolean)
+                    .join(' · ')}
+                </T>
+                <T variant="label" faint>
+                  {t('today.duration', { min: day.minutes })}
+                </T>
+              </Card>
+            ))}
+          </View>
+        </View>
       );
       break;
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={[styles.progressTrack, { marginTop: insets.top + spacing.md, backgroundColor: colors.surfaceAlt }]}>
-        <View style={{ width: `${((step + 1) / STEPS) * 100}%`, height: '100%', backgroundColor: colors.accent, borderRadius: radius.pill }} />
+        <View style={{ width: `${((step + 1) / (LAST + 1)) * 100}%`, height: '100%', backgroundColor: colors.accent, borderRadius: radius.pill }} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: spacing.xl, gap: spacing.lg, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-        {content}
-      </ScrollView>
+      <ScrollView contentContainerStyle={{ padding: spacing.xl, gap: spacing.lg, flexGrow: 1 }}>{content}</ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
         {step > 0 && <Button title={t('common.back')} variant="ghost" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />}
         <Button
-          title={step === 0 ? t('onboarding.start') : step === STEPS - 1 ? t('onboarding.finish') : t('common.next')}
+          title={step === 0 ? t('onboarding.start') : step === LAST ? t('onboarding.finish') : t('common.next')}
           onPress={next}
-          disabled={!canContinue}
+          disabled={!answered[step]}
           style={{ flex: 2 }}
         />
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
-function Step({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
+  const { t } = useApp();
   return (
     <View style={{ gap: spacing.md }}>
+      <T variant="label" muted>
+        {t('onboarding.stepOf', { n, total: QUESTIONS })}
+      </T>
       <T variant="display">{title}</T>
       {hint ? <T muted>{hint}</T> : null}
       <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>{children}</View>
@@ -296,19 +406,43 @@ function Step({ title, hint, children }: { title: string; hint?: string; childre
   );
 }
 
+function NumberBox({ value, selected, onPress, label }: { value: number; selected: boolean; onPress: () => void; label: string }) {
+  const { colors } = useApp();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.numBox, { backgroundColor: selected ? colors.accent : colors.surface, borderColor: selected ? colors.accent : colors.border }]}
+    >
+      <T variant="h2" style={{ color: selected ? colors.onAccent : colors.text }}>
+        {value}
+      </T>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   progressTrack: { height: 3, marginHorizontal: spacing.xl, borderRadius: radius.pill, overflow: 'hidden' },
   footer: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.xl, paddingTop: spacing.md },
-  dayBox: { flex: 1, height: 88, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, borderColor: 'transparent' },
+  numBox: { flex: 1, height: 64, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
 
-/** Dezente Speed-Lines als Markengrafik */
+/** Dezente Speed-Lines als Markengrafik (wird mit dem neuen Look in Schritt 3 ersetzt) */
 function SpeedLines({ color }: { color: string }) {
   return (
     <Svg width="100%" height={90} viewBox="0 0 320 90" preserveAspectRatio="xMinYMid meet">
       {[0, 1, 2, 3, 4].map((i) => (
-        <Path key={i} d={`M${10 + i * 18},${80 - i * 4} L${120 + i * 40},${10 + i * 6}`} stroke={color} strokeOpacity={0.9 - i * 0.17} strokeWidth={6 - i} strokeLinecap="round" />
+        <Path
+          key={i}
+          d={`M${10 + i * 18},${80 - i * 4} L${120 + i * 40},${10 + i * 6}`}
+          stroke={color}
+          strokeOpacity={0.9 - i * 0.17}
+          strokeWidth={6 - i}
+          strokeLinecap="round"
+        />
       ))}
     </Svg>
   );

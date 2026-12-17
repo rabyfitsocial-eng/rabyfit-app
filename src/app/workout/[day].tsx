@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, IconButton, ProgressBar, Screen, T } from '@/components/ui';
 import { exerciseById } from '@/lib/exercises';
-import { estimateMinutes } from '@/lib/planGenerator';
+import { estimateMinutes, isDeloadWeek } from '@/lib/planGenerator';
 import { lastSetsFor } from '@/lib/stats';
 import type { LoggedSet } from '@/lib/types';
 import { useApp } from '@/state/AppState';
@@ -14,16 +14,19 @@ import { font, radius, spacing } from '@/theme/colors';
 
 export default function Workout() {
   const { day: dayId } = useLocalSearchParams<{ day: string }>();
-  const { t, lang, colors, plan, logs, addLog } = useApp();
+  const { t, lang, colors, plan, profile, logs, addLog } = useApp();
   const insets = useSafeAreaInsets();
   const day = plan?.days.find((d) => d.id === dayId);
   const startedAt = useRef(Date.now());
 
+  // Alltag „Körperlich schwer“: jede 4. Woche 1 Satz weniger
+  const deload = !!plan && !!profile && isDeloadWeek(plan, profile);
   const [sets, setSets] = useState<Record<string, LoggedSet[]>>(() => {
     const init: Record<string, LoggedSet[]> = {};
     day?.exercises.forEach((e) => {
       const last = lastSetsFor(logs, e.exerciseId);
-      init[e.exerciseId] = Array.from({ length: e.sets }, (_, i) => ({
+      const count = deload ? Math.max(2, e.sets - 1) : e.sets;
+      init[e.exerciseId] = Array.from({ length: count }, (_, i) => ({
         reps: last?.[i]?.reps ?? e.reps,
         weight: last?.[i]?.weight ?? 0,
         done: false,
@@ -75,6 +78,7 @@ export default function Workout() {
             </T>
             <T variant="label" muted>
               {t('workout.progress', { done: doneCount, total: all.length })} · {t('today.duration', { min: estimateMinutes(day) })}
+              {deload ? ` · ${t('today.deload')}` : ''}
             </T>
           </View>
         </View>
@@ -93,7 +97,8 @@ export default function Workout() {
                 </T>
                 <T variant="h2">{ex?.name[lang]}</T>
                 <T variant="small" muted>
-                  {t('workout.target', { sets: e.sets, reps: timed ? `${e.reps} s` : e.reps })} · {t('workout.rest')} {e.restSec} s
+                  {t('workout.target', { sets: sets[e.exerciseId]?.length ?? e.sets, reps: timed ? `${e.reps} s` : e.reps })}
+                  {ex?.perSide ? ` ${t('workout.perSide')}` : ''} · {t('workout.rest')} {e.restSec} s
                 </T>
               </View>
               <View style={[styles.table, { backgroundColor: colors.surface }]}>
@@ -138,6 +143,25 @@ export default function Workout() {
             </View>
           );
         })}
+
+        {/* Beweglichkeit am Ende (Alltags-Regeln) */}
+        {day.cooldown.length > 0 && (
+          <View style={{ gap: spacing.md }}>
+            <T variant="h2">{t('workout.cooldown')}</T>
+            {day.cooldown.map((c) => {
+              const ex = exerciseById(c.exerciseId);
+              return (
+                <View key={c.exerciseId} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
+                  <T style={{ flex: 1 }}>{ex?.name[lang]}</T>
+                  <T muted>
+                    {ex?.timed ? `${c.reps} s` : `${c.reps}×`}
+                    {ex?.perSide ? ` ${t('workout.perSide')}` : ''}
+                  </T>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.lg, backgroundColor: colors.bg }]}>

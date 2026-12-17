@@ -73,7 +73,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
-        if (raw) setState({ ...initial, ...(JSON.parse(raw) as Partial<Persisted>) });
+        if (!raw) return;
+        const saved = JSON.parse(raw) as Partial<Persisted>;
+        // Profile aus der Zeit vor den neuen Fragen (ohne Alltag) werden neu abgefragt
+        const outdated = !!saved.profile && !('lifestyle' in saved.profile);
+        setState({ ...initial, ...saved, ...(outdated ? { profile: null, plan: null } : {}) });
       })
       .catch(() => undefined)
       .finally(() => setReady(true));
@@ -114,7 +118,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...p,
         profile,
         plan: generatePlan(profile),
-        weights: p.weights.length ? p.weights : [{ date: todayKey(), kg: profile.weightKg }],
       })),
     regeneratePlan: () => setState((p) => (p.profile ? { ...p, plan: generatePlan(p.profile) } : p)),
     addLog: (l) => setState((p) => ({ ...p, logs: [l, ...p.logs] })),
@@ -124,7 +127,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         weights: [...p.weights.filter((w) => w.date !== todayKey()), { date: todayKey(), kg }].sort((a, b) =>
           a.date.localeCompare(b.date),
         ),
-        profile: p.profile ? { ...p.profile, weightKg: kg } : p.profile,
       })),
     addWater: (ml) =>
       setState((p) => {
