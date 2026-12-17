@@ -2,10 +2,9 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { Button, Card, Chip, Option, T, type IconName } from '@/components/ui';
-import { APP_NAME } from '@/config/brand';
+import { Logo } from '@/components/Logo';
 import { exerciseById, type Equipment } from '@/lib/exercises';
 import { generatePlan } from '@/lib/planGenerator';
 import type {
@@ -152,10 +151,7 @@ export default function Onboarding() {
     case 0:
       content = (
         <View style={{ gap: spacing.xl, paddingTop: spacing.xl, flex: 1 }}>
-          <SpeedLines color={colors.accent} />
-          <T variant="hero" accent style={{ fontSize: 72, lineHeight: 70 }}>
-            {APP_NAME}
-          </T>
+          <Logo size={56} />
           <T variant="display">{t('onboarding.welcomeTitle')}</T>
           <T muted style={{ fontSize: 16, lineHeight: 24 }}>
             {t('onboarding.welcomeText')}
@@ -429,21 +425,3 @@ const styles = StyleSheet.create({
   numBox: { flex: 1, height: 64, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
-
-/** Dezente Speed-Lines als Markengrafik (wird mit dem neuen Look in Schritt 3 ersetzt) */
-function SpeedLines({ color }: { color: string }) {
-  return (
-    <Svg width="100%" height={90} viewBox="0 0 320 90" preserveAspectRatio="xMinYMid meet">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <Path
-          key={i}
-          d={`M${10 + i * 18},${80 - i * 4} L${120 + i * 40},${10 + i * 6}`}
-          stroke={color}
-          strokeOpacity={0.9 - i * 0.17}
-          strokeWidth={6 - i}
-          strokeLinecap="round"
-        />
-      ))}
-    </Svg>
-  );
-}

@@ -24,7 +24,7 @@ type Persisted = {
 };
 
 const initial: Persisted = {
-  settings: { language: 'system', theme: 'system' },
+  settings: { language: 'system', theme: 'dark' },
   profile: null,
   plan: null,
   logs: [],

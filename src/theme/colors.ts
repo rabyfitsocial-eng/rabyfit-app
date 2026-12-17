@@ -11,7 +11,7 @@ export type Palette = {
   text: string;
   textMuted: string;
   textFaint: string;
-  /** Neon-Lime: nur für Hauptaktionen und Schlüsselwerte */
+  /** Hauptaktion. Entspricht der Fitness-Farbe (Orange). */
   accent: string;
   onAccent: string;
   /** Akzent als Textfarbe (im Light Mode dunkler für Kontrast) */
@@ -20,51 +20,77 @@ export type Palette = {
   accentSoft: string;
   danger: string;
   success: string;
+  /** Bereichsfarben: Fitness, Recovery, Health & Prevention */
+  fitness: string;
+  recovery: string;
+  prevention: string;
+  fitnessSoft: string;
+  recoverySoft: string;
+  preventionSoft: string;
 };
 
+/**
+ * RABYFIT Design v2 (17.12.2026): dunkle Oberfläche, drei Bereichsfarben.
+ * Alle Textfarben haben mindestens 4,5 : 1 Kontrast zum Hintergrund.
+ */
 export const palettes: Record<ColorScheme, Palette> = {
   dark: {
-    bg: '#0B0C0D',
-    surface: '#141618',
-    surfaceAlt: '#1C1F22',
-    line: '#24282C',
-    border: '#24282C',
-    text: '#F4F5F1',
-    textMuted: '#8C9298',
-    textFaint: '#50565C',
-    accent: '#C6FF3D',
-    onAccent: '#0B0C0D',
-    accentText: '#C6FF3D',
-    accentSoft: 'rgba(198,255,61,0.10)',
+    bg: '#0B0D0F',
+    surface: '#15181B',
+    surfaceAlt: '#1E2226',
+    line: '#272C31',
+    border: '#272C31',
+    text: '#F5F3EF',
+    textMuted: '#B3B9BF',
+    textFaint: '#8A9198',
+    accent: '#FF6B2C',
+    onAccent: '#1B0B03',
+    accentText: '#FF7A40',
+    accentSoft: 'rgba(255,107,44,0.14)',
     danger: '#FF6B5E',
-    success: '#C6FF3D',
+    success: '#2FD3B6',
+    fitness: '#FF6B2C',
+    recovery: '#2FD3B6',
+    prevention: '#9583FF',
+    fitnessSoft: 'rgba(255,107,44,0.14)',
+    recoverySoft: 'rgba(47,211,182,0.14)',
+    preventionSoft: 'rgba(149,131,255,0.16)',
   },
   light: {
-    bg: '#F3F3EF',
+    bg: '#F4F2EE',
     surface: '#FFFFFF',
-    surfaceAlt: '#EAEAE5',
-    line: '#E0E0DA',
-    border: '#E0E0DA',
-    text: '#0B0C0D',
-    textMuted: '#5E646A',
-    textFaint: '#A3A8AC',
-    accent: '#C6FF3D',
-    onAccent: '#0B0C0D',
-    accentText: '#3F6300',
-    accentSoft: 'rgba(120,170,0,0.12)',
-    danger: '#D63A2F',
-    success: '#3F6300',
+    surfaceAlt: '#EBE8E3',
+    line: '#DEDAD3',
+    border: '#DEDAD3',
+    text: '#111315',
+    textMuted: '#50565C',
+    textFaint: '#62686E',
+    accent: '#C2470F',
+    onAccent: '#FFFFFF',
+    accentText: '#B23F0C',
+    accentSoft: 'rgba(232,85,26,0.10)',
+    danger: '#C7362B',
+    success: '#0A7A68',
+    fitness: '#C94812',
+    recovery: '#0A7A68',
+    prevention: '#5B46D6',
+    fitnessSoft: 'rgba(232,85,26,0.10)',
+    recoverySoft: 'rgba(10,122,104,0.10)',
+    preventionSoft: 'rgba(91,70,214,0.10)',
   },
 };
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 } as const;
 
-/** Schriften: Barlow Condensed für Headlines/Zahlen (sportlich), Inter für Text. */
+/**
+ * Schrift: nur Inter, wenig Großbuchstaben (Design v2).
+ * Größen: Titel 34, Abschnitt 20, Karte 17, Text 16, Label 13. Mindestgröße 12.
+ */
 export const fonts = {
-  display: 'BarlowCondensed_800ExtraBold',
-  displayBold: 'BarlowCondensed_700Bold',
-  displaySemi: 'BarlowCondensed_600SemiBold',
+  display: 'Inter_800ExtraBold',
+  displayBold: 'Inter_700Bold',
+  displaySemi: 'Inter_600SemiBold',
   body: 'Inter_400Regular',
   bodyMedium: 'Inter_500Medium',
   bodySemi: 'Inter_600SemiBold',
@@ -72,15 +98,15 @@ export const fonts = {
 };
 
 export const font = {
-  hero: { fontFamily: fonts.display, fontSize: 56, lineHeight: 54, textTransform: 'uppercase' as const, letterSpacing: -0.5 },
-  display: { fontFamily: fonts.display, fontSize: 40, lineHeight: 40, textTransform: 'uppercase' as const },
-  h1: { fontFamily: fonts.displayBold, fontSize: 32, lineHeight: 34, textTransform: 'uppercase' as const, letterSpacing: 0.2 },
+  hero: { fontFamily: fonts.display, fontSize: 48, lineHeight: 52, letterSpacing: -1.2 },
+  display: { fontFamily: fonts.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.8 },
+  h1: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
   h2: { fontFamily: fonts.bodyBold, fontSize: 20, lineHeight: 26, letterSpacing: -0.3 },
-  h3: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
-  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
-  small: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
-  label: { fontFamily: fonts.bodySemi, fontSize: 11, lineHeight: 14, letterSpacing: 1.4, textTransform: 'uppercase' as const },
-  number: { fontFamily: fonts.displayBold, fontSize: 34, lineHeight: 36 },
-  numberSm: { fontFamily: fonts.displayBold, fontSize: 22, lineHeight: 24 },
-  button: { fontFamily: fonts.displayBold, fontSize: 18, letterSpacing: 1, textTransform: 'uppercase' as const },
+  h3: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
+  small: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: fonts.bodySemi, fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
+  number: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, letterSpacing: -0.8, fontVariant: ['tabular-nums' as const] },
+  numberSm: { fontFamily: fonts.bodyBold, fontSize: 22, lineHeight: 26, letterSpacing: -0.3, fontVariant: ['tabular-nums' as const] },
+  button: { fontFamily: fonts.bodyBold, fontSize: 17, letterSpacing: -0.1 },
 };

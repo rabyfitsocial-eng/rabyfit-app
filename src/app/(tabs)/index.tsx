@@ -41,7 +41,7 @@ export default function Today() {
   const deload = isDeloadWeek(plan, profile, now);
   const freshWeek = week.length === 0 && logs.length > 0;
 
-  const heroGradient: [string, string] = scheme === 'dark' ? ['#1D2609', '#141618'] : ['#EEF9D2', '#FFFFFF'];
+  const heroGradient: [string, string] = scheme === 'dark' ? ['#2A160C', colors.surface] : ['#FCE6DB', colors.surface];
   const openDay = () => router.push({ pathname: '/workout/[day]', params: { day: day.id } });
 
   return (
