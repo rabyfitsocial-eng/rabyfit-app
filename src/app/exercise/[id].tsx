@@ -7,7 +7,7 @@ import { Card, Chip, Screen, Section, T } from '@/components/ui';
 import { catalogById, exerciseName, type View3 } from '@/lib/catalog';
 import { muscleById } from '@/lib/muscles';
 import { useApp } from '@/state/AppState';
-import { radius, spacing } from '@/theme/colors';
+import { BRAND, radius, spacing } from '@/theme/colors';
 
 // Platzhalter-Standbilder aus der eigenen MO/NIA-Pipeline, bis die Animationen je Übung fertig sind
 const FIGURES = {
@@ -42,8 +42,8 @@ export default function ExerciseDetail() {
       <View style={{ gap: spacing.sm }}>
         <View style={{ borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface, aspectRatio: 1.15 }}>
           <Image source={FIGURES[figure]} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel={figure} />
-          <View style={{ position: 'absolute', left: spacing.md, bottom: spacing.md, right: spacing.md, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: 'rgba(11,13,15,0.72)' }}>
-            <T variant="small" style={{ color: '#F5F3EF' }}>
+          <View style={{ position: 'absolute', left: spacing.md, bottom: spacing.md, right: spacing.md, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: 'rgba(36,21,14,0.78)' }}>
+            <T variant="small" style={{ color: BRAND.cream }}>
               {t('library.placeholder', { figure })}
             </T>
           </View>
