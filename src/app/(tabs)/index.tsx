@@ -14,6 +14,14 @@ import { font, radius, spacing } from '@/theme/colors';
 
 const WEEKDAYS = { de: ['M', 'D', 'M', 'D', 'F', 'S', 'S'], en: ['M', 'T', 'W', 'T', 'F', 'S', 'S'] };
 
+/** Begrüßung nach Uhrzeit: 5–10 Morgen, 11–17 Tag, 18–21 Abend, sonst Nacht. */
+export function greetingKey(hour: number) {
+  if (hour >= 5 && hour < 11) return 'today.morning';
+  if (hour >= 11 && hour < 18) return 'today.afternoon';
+  if (hour >= 18 && hour < 22) return 'today.evening';
+  return 'today.night';
+}
+
 export default function Today() {
   const { t, lang, colors, scheme, plan, profile, logs, water } = useApp();
   if (!plan || !profile) return null;
@@ -28,7 +36,7 @@ export default function Today() {
   const targets = nutritionTargets(profile);
   const waterMl = water.date === todayKey() ? water.ml : 0;
   const hour = now.getHours();
-  const greeting = t(hour < 11 ? 'today.morning' : hour < 18 ? 'today.afternoon' : 'today.evening');
+  const greeting = t(greetingKey(hour));
   const dateLabel = now.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const deload = isDeloadWeek(plan, profile, now);
   const freshWeek = week.length === 0 && logs.length > 0;

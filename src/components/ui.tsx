@@ -57,25 +57,35 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* Kopfzeile bleibt fest unter der Statusleiste, der Inhalt scrollt darunter. */}
+      <View
+        style={{
+          paddingTop: insets.top + spacing.sm,
+          paddingBottom: spacing.sm,
+          paddingHorizontal: spacing.xl,
+          backgroundColor: colors.bg,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.md,
+          minHeight: insets.top + 44 + spacing.md,
+          zIndex: 1,
+        }}
+      >
+        {onBack && <IconButton icon="arrow-back" label={t('common.back')} onPress={onBack} />}
+        <View style={{ flex: 1 }} />
+        {showHeaderActions && (
+          <>
+            {FEATURES.coach && <IconButton icon="sparkles" label={t('coach.title')} onPress={() => router.push('/coach')} accent />}
+            <IconButton icon="person-outline" label={t('profile.title')} onPress={() => router.push('/profile')} />
+          </>
+        )}
+      </View>
       <ScrollView
-        contentContainerStyle={[
-          { paddingTop: insets.top + spacing.md, paddingHorizontal: spacing.xl, paddingBottom: 140, gap: spacing.xl },
-          contentStyle,
-        ]}
+        contentContainerStyle={[{ paddingTop: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 140, gap: spacing.xl }, contentStyle]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
-          {onBack && <IconButton icon="arrow-back" label={t('common.back')} onPress={onBack} />}
-          <View style={{ flex: 1 }} />
-          {showHeaderActions && (
-            <>
-              {FEATURES.coach && <IconButton icon="sparkles" label={t('coach.title')} onPress={() => router.push('/coach')} accent />}
-              <IconButton icon="person-outline" label={t('profile.title')} onPress={() => router.push('/profile')} />
-            </>
-          )}
-        </View>
         {(title || eyebrow) && (
-          <View style={{ gap: spacing.xs, marginTop: -spacing.sm }}>
+          <View style={{ gap: spacing.xs }}>
             {eyebrow ? (
               <T variant="label" muted>
                 {eyebrow}

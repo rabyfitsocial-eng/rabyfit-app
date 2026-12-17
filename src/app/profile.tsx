@@ -9,8 +9,12 @@ import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
 export default function Profile() {
-  const { t, profile, settings, setSettings, resetAll } = useApp();
-  const [confirm, setConfirm] = useState(false);
+  const { t, lang, profile, settings, setSettings, resetAll } = useApp();
+  const [confirm, setConfirm] = useState<null | 'revoke' | 'delete'>(null);
+  const wipe = () => {
+    resetAll();
+    router.replace('/onboarding');
+  };
 
   return (
     <Screen eyebrow={profile ? t(`goals.${profile.goal}`) : undefined} title={t('profile.title')} showHeaderActions={false} onBack={() => router.back()}>
@@ -49,28 +53,35 @@ export default function Profile() {
         </Card>
       </Section>
 
-      <Section title={t('profile.subscription')}>
-        <T muted>{t('profile.subscriptionSoon')}</T>
+      <Section title={t('profile.data')}>
+        <Card style={{ gap: spacing.md }}>
+          {profile?.consentAt ? (
+            <T muted>{t('profile.consentGiven', { date: new Date(profile.consentAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })}</T>
+          ) : null}
+          {confirm === 'revoke' ? (
+            <>
+              <T>{t('profile.revokeConfirm')}</T>
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
+                <Button title={t('profile.revokeConsent')} variant="danger" onPress={wipe} style={{ flex: 1 }} />
+              </View>
+            </>
+          ) : (
+            <Button title={t('profile.revokeConsent')} variant="secondary" onPress={() => setConfirm('revoke')} />
+          )}
+        </Card>
       </Section>
 
-      {confirm ? (
+      {confirm === 'delete' ? (
         <Card style={{ gap: spacing.md }}>
           <T>{t('profile.deleteConfirm')}</T>
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
-            <Button
-              title={t('profile.deleteData')}
-              variant="danger"
-              onPress={() => {
-                resetAll();
-                router.replace('/onboarding');
-              }}
-              style={{ flex: 1 }}
-            />
+            <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
+            <Button title={t('profile.deleteData')} variant="danger" onPress={wipe} style={{ flex: 1 }} />
           </View>
         </Card>
       ) : (
-        <Button title={t('profile.deleteData')} variant="danger" onPress={() => setConfirm(true)} />
+        <Button title={t('profile.deleteData')} variant="danger" onPress={() => setConfirm('delete')} />
       )}
 
       <View style={{ gap: spacing.xs }}>
