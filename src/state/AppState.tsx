@@ -6,6 +6,7 @@ import { useColorScheme } from 'react-native';
 import { de, type Dictionary } from '@/i18n/de';
 import { en } from '@/i18n/en';
 import { generatePlan } from '@/lib/planGenerator';
+import type { CheckIn } from '@/lib/readiness';
 import type { ChatMessage, Lang, Plan, Profile, WeightEntry, WorkoutLog } from '@/lib/types';
 import { palettes, type ColorScheme, type Palette } from '@/theme/colors';
 import { APP_NAME, STORAGE_KEY } from '@/config/brand';
@@ -21,6 +22,8 @@ type Persisted = {
   weights: WeightEntry[];
   water: { date: string; ml: number };
   chat: ChatMessage[];
+  /** Recovery-Tages-Checks, neueste zuerst, höchstens 90 */
+  checkins: CheckIn[];
 };
 
 const initial: Persisted = {
@@ -31,6 +34,7 @@ const initial: Persisted = {
   weights: [],
   water: { date: '', ml: 0 },
   chat: [],
+  checkins: [],
 };
 
 export const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -48,6 +52,7 @@ type Ctx = Persisted & {
   addWeight: (kg: number) => void;
   addWater: (ml: number) => void;
   setChat: (c: ChatMessage[]) => void;
+  saveCheckIn: (c: CheckIn) => void;
   resetAll: () => void;
 };
 
@@ -134,6 +139,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return { ...p, water: { date: todayKey(), ml: base + ml } };
       }),
     setChat: (chat) => setState((p) => ({ ...p, chat })),
+    saveCheckIn: (c) => setState((p) => ({ ...p, checkins: [c, ...p.checkins.filter((x) => x.date !== c.date)].slice(0, 90) })),
     resetAll: () => setState({ ...initial, settings: state.settings }),
   };
 

@@ -13,14 +13,15 @@ import { useApp } from '@/state/AppState';
 import { font, radius, spacing } from '@/theme/colors';
 
 export default function Workout() {
-  const { day: dayId } = useLocalSearchParams<{ day: string }>();
+  const { day: dayId, light } = useLocalSearchParams<{ day: string; light?: string }>();
   const { t, lang, colors, plan, profile, logs, addLog } = useApp();
   const insets = useSafeAreaInsets();
   const day = plan?.days.find((d) => d.id === dayId);
   const startedAt = useRef(Date.now());
 
   // Alltag „Körperlich schwer“: jede 4. Woche 1 Satz weniger
-  const deload = !!plan && !!profile && isDeloadWeek(plan, profile);
+  // Leichter trainieren: Entlastungswoche oder Empfehlung aus dem Recovery-Tages-Check
+  const deload = (!!plan && !!profile && isDeloadWeek(plan, profile)) || light === '1';
   const [sets, setSets] = useState<Record<string, LoggedSet[]>>(() => {
     const init: Record<string, LoggedSet[]> = {};
     day?.exercises.forEach((e) => {
@@ -85,7 +86,7 @@ export default function Workout() {
             </T>
             <T variant="label" muted>
               {t('workout.progress', { done: doneCount, total: all.length })} · {t('today.duration', { min: estimateMinutes(day) })}
-              {deload ? ` · ${t('today.deload')}` : ''}
+              {deload ? ` · ${light === '1' ? t('workout.lighter') : t('today.deload')}` : ''}
             </T>
           </View>
         </View>

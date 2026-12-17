@@ -3,10 +3,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ReadinessRing } from '@/components/ReadinessRing';
 import { Button, Card, Divider, Metric, ProgressBar, Screen, Section, T } from '@/components/ui';
 import { FEATURES } from '@/config/features';
 import { exerciseById } from '@/lib/exercises';
 import { isDeloadWeek, nextPlanDay, nutritionTargets } from '@/lib/planGenerator';
+import { adviceFor, checkInFor, readinessLevel, readinessScore } from '@/lib/readiness';
 import { logsThisWeek, weekStreak } from '@/lib/stats';
 import { dailyTip } from '@/lib/tips';
 import { todayKey, useApp } from '@/state/AppState';
@@ -23,7 +25,8 @@ export function greetingKey(hour: number) {
 }
 
 export default function Today() {
-  const { t, lang, colors, scheme, plan, profile, logs, water } = useApp();
+  const { t, lang, colors, scheme, plan, profile, logs, water, checkins } = useApp();
+  const checkIn = checkInFor(checkins);
   if (!plan || !profile) return null;
 
   const now = new Date();
@@ -96,6 +99,26 @@ export default function Today() {
           </Card>
         </Pressable>
       )}
+
+      {/* Recovery: Tagesform */}
+      <Pressable accessibilityRole="button" onPress={() => router.push('/recovery')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          {checkIn ? (
+            <ReadinessRing score={readinessScore(checkIn)} size={56} stroke={6} />
+          ) : (
+            <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.recoverySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="pulse-outline" size={22} color={colors.recovery} />
+            </View>
+          )}
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="h3">{checkIn ? t(`recovery.levels.${readinessLevel(readinessScore(checkIn))}`) : t('recovery.homeTitle')}</T>
+            <T variant="small" muted numberOfLines={3}>
+              {checkIn ? t(`recovery.advice.${adviceFor(checkIn)}`) : t('recovery.homePrompt')}
+            </T>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Card>
+      </Pressable>
 
       {/* Woche: Zielzahl statt Pflicht-Tage */}
       <Section title={t('today.weekGoal', { done: week.length, total: weekGoal })}>
