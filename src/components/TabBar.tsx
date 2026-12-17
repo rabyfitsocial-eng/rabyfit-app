@@ -9,8 +9,10 @@ import { useApp } from '@/state/AppState';
 import { font, radius } from '@/theme/colors';
 
 const ICONS: Record<string, [IconName, IconName]> = {
-  index: ['flash-outline', 'flash'],
+  index: ['home-outline', 'home'],
   training: ['barbell-outline', 'barbell'],
+  recovery: ['leaf-outline', 'leaf'],
+  health: ['shield-checkmark-outline', 'shield-checkmark'],
   add: ['add', 'add'],
   nutrition: ['restaurant-outline', 'restaurant'],
   progress: ['stats-chart-outline', 'stats-chart'],
@@ -32,6 +34,9 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
           const { options } = descriptors[route.key];
           const label = typeof options.title === 'string' ? options.title : route.name;
           const [icon, iconActive] = ICONS[route.name] ?? ['ellipse-outline', 'ellipse'];
+          // Bereichsfarbe für den aktiven Tab
+          const areaColor =
+            route.name === 'training' ? colors.fitness : route.name === 'recovery' ? colors.recovery : route.name === 'health' ? colors.prevention : colors.text;
           const onPress = () => {
             if (!focused) navigateToTab(route.key);
           };
@@ -53,11 +58,11 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
               onPress={onPress}
               style={styles.item}
             >
-              <Ionicons name={focused ? iconActive : icon} size={22} color={focused ? colors.text : colors.textFaint} />
-              <Text style={[font.small, { fontSize: 10, lineHeight: 12, color: focused ? colors.text : colors.textFaint }]} numberOfLines={1}>
+              <Ionicons name={focused ? iconActive : icon} size={22} color={focused ? areaColor : colors.textFaint} />
+              <Text style={[font.small, { fontSize: 11, lineHeight: 13, color: focused ? colors.text : colors.textFaint }]} numberOfLines={1}>
                 {label}
               </Text>
-              <View style={[styles.dot, { backgroundColor: focused ? colors.accent : 'transparent' }]} />
+              <View style={[styles.dot, { backgroundColor: focused ? (areaColor === colors.text ? colors.accent : areaColor) : 'transparent' }]} />
             </Pressable>
           );
         })}
