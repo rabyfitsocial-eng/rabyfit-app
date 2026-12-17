@@ -46,7 +46,7 @@ export const en: Dictionary = {
     consentText:
       'To coach you, we store details like body weight and training data. These are health data under Art. 9 GDPR. We only use them for your plans and tips, never for advertising. You can withdraw consent and delete all data in your profile at any time.',
     consentCheck: 'I consent to the processing of my health data for the app.',
-    disclaimer: 'MOTRIQ is not a medical device and does not replace medical advice.',
+    disclaimer: '{{app}} is not a medical device and does not replace medical advice.',
     previewTitle: 'Your plan is ready',
     previewText: '{{days}} sessions per week, built for your goal.',
     finish: 'Start plan',
@@ -185,7 +185,7 @@ export const en: Dictionary = {
     deleteConfirm: 'Really delete all data on this device?',
     subscription: 'Subscription',
     subscriptionSoon: 'Subscription and 7-day free trial come before launch.',
-    legal: 'MOTRIQ is not a medical device. Content is for general fitness and does not replace medical advice.',
+    legal: '{{app}} is not a medical device. Content is for general fitness and does not replace medical advice.',
     version: 'Version',
   },
 };

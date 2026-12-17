@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 
+import { FEATURES } from '@/config/features';
 import { AreaChart, Card, Divider, Metric, Screen, Section, T } from '@/components/ui';
 import { exerciseById } from '@/lib/exercises';
 import { personalRecords, totalVolume } from '@/lib/stats';
@@ -19,35 +20,37 @@ export default function Progress() {
 
   return (
     <Screen title={t('progress.title')}>
-      <Card style={{ gap: spacing.md }}>
-        <T variant="label" muted>
-          {t('progress.bodyweight')}
-        </T>
-        {last ? (
-          <>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }}>
-              <T variant="hero">{fmt(last.kg)}</T>
-              <T muted>kg</T>
-              <View style={{ flex: 1 }} />
-              {weights.length > 1 && (
-                <T variant="numberSm" accent>
-                  {diff > 0 ? '+' : ''}
-                  {fmt(diff)}
+      {FEATURES.nutrition && (
+        <Card style={{ gap: spacing.md }}>
+          <T variant="label" muted>
+            {t('progress.bodyweight')}
+          </T>
+          {last ? (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }}>
+                <T variant="hero">{fmt(last.kg)}</T>
+                <T muted>kg</T>
+                <View style={{ flex: 1 }} />
+                {weights.length > 1 && (
+                  <T variant="numberSm" accent>
+                    {diff > 0 ? '+' : ''}
+                    {fmt(diff)}
+                  </T>
+                )}
+              </View>
+              {weights.length > 1 ? (
+                <AreaChart values={weights.slice(-30).map((w) => w.kg)} />
+              ) : (
+                <T variant="small" muted>
+                  {t('progress.noWeight')}
                 </T>
               )}
-            </View>
-            {weights.length > 1 ? (
-              <AreaChart values={weights.slice(-30).map((w) => w.kg)} />
-            ) : (
-              <T variant="small" muted>
-                {t('progress.noWeight')}
-              </T>
-            )}
-          </>
-        ) : (
-          <T muted>{t('progress.noWeight')}</T>
-        )}
-      </Card>
+            </>
+          ) : (
+            <T muted>{t('progress.noWeight')}</T>
+          )}
+        </Card>
+      )}
 
       <Card style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
         <Metric label={t('progress.workouts')} value={String(logs.length)} />

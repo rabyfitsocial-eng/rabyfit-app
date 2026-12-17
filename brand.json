@@ -1,0 +1,7 @@
+{
+  "name": "RABYFIT",
+  "slug": "rabyfit",
+  "scheme": "rabyfit",
+  "appId": "com.rabyfit.app",
+  "storageKey": "rabyfit.state.v1"
+}

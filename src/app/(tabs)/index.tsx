@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Divider, Metric, ProgressBar, Screen, Section, T } from '@/components/ui';
+import { FEATURES } from '@/config/features';
 import { exerciseById } from '@/lib/exercises';
 import { estimateMinutes, nutritionTargets, todayPlanDay, trainingWeekdays } from '@/lib/planGenerator';
 import { logsThisWeek, weekStreak } from '@/lib/stats';
@@ -119,36 +120,40 @@ export default function Today() {
       </Card>
 
       {/* Ernährung */}
-      <Section title={t('today.nutritionTargets')}>
-        <Card style={{ gap: spacing.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <T variant="number">{targets.kcal.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB')}</T>
-            <T variant="small" muted>
-              kcal
-            </T>
-          </View>
-          <MacroRow label={t('nutrition.protein')} value={`${targets.protein} g`} progress={0} />
-          <MacroRow label={t('nutrition.water')} value={`${(waterMl / 1000).toFixed(1)} / ${(targets.waterMl / 1000).toFixed(1)} l`} progress={waterMl / targets.waterMl} />
-        </Card>
-      </Section>
+      {FEATURES.nutrition && (
+        <Section title={t('today.nutritionTargets')}>
+          <Card style={{ gap: spacing.lg }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+              <T variant="number">{targets.kcal.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB')}</T>
+              <T variant="small" muted>
+                kcal
+              </T>
+            </View>
+            <MacroRow label={t('nutrition.protein')} value={`${targets.protein} g`} progress={0} />
+            <MacroRow label={t('nutrition.water')} value={`${(waterMl / 1000).toFixed(1)} / ${(targets.waterMl / 1000).toFixed(1)} l`} progress={waterMl / targets.waterMl} />
+          </Card>
+        </Section>
+      )}
 
       {/* Coach */}
-      <Pressable onPress={() => router.push('/coach')} accessibilityRole="button">
-        <View style={[styles.tip, { borderLeftColor: colors.accent }]}>
-          <T variant="label" accent>
-            {t('today.coachTip')}
-          </T>
-          <T variant="h3" style={{ fontFamily: font.h3.fontFamily }}>
-            {dailyTip(profile, lang)}
-          </T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <T variant="small" muted>
-              {t('coach.title')}
+      {FEATURES.coach && (
+        <Pressable onPress={() => router.push('/coach')} accessibilityRole="button">
+          <View style={[styles.tip, { borderLeftColor: colors.accent }]}>
+            <T variant="label" accent>
+              {t('today.coachTip')}
             </T>
-            <Ionicons name="arrow-forward" size={14} color={colors.textMuted} />
+            <T variant="h3" style={{ fontFamily: font.h3.fontFamily }}>
+              {dailyTip(profile, lang)}
+            </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <T variant="small" muted>
+                {t('coach.title')}
+              </T>
+              <Ionicons name="arrow-forward" size={14} color={colors.textMuted} />
+            </View>
           </View>
-        </View>
-      </Pressable>
+        </Pressable>
+      )}
     </Screen>
   );
 }

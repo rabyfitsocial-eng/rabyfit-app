@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Card, Chip, Divider, Metric, Screen, Section, T } from '@/components/ui';
+import { APP_NAME } from '@/config/brand';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
@@ -79,7 +80,7 @@ export default function Profile() {
           {t('profile.legal')}
         </T>
         <T variant="small" faint>
-          MOTRIQ · {t('profile.version')} {Constants.expoConfig?.version ?? '1.0.0'}
+          {APP_NAME} · {t('profile.version')} {Constants.expoConfig?.version ?? '1.0.0'}
         </T>
       </View>
     </Screen>

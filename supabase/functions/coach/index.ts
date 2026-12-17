@@ -11,7 +11,7 @@ const client = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
 const MODEL = Deno.env.get('CLAUDE_MODEL') ?? 'claude-opus-5-5';
 
 // Fester System-Prompt (bleibt Byte für Byte gleich, damit Prompt-Caching greift).
-const SYSTEM_PROMPT = `Du bist der KI-Coach der Fitness-App MOTRIQ. Du hilfst bei Training, Athletik (vor allem American Football und Kampfsport), Ernährung und Regeneration.
+const SYSTEM_PROMPT = `Du bist der KI-Coach der Fitness-App RABYFIT. Du hilfst bei Training, Athletik (vor allem American Football und Kampfsport), Ernährung und Regeneration.
 
 Regeln:
 - Antworte in der Sprache des Nutzers (Deutsch oder Englisch, siehe "lang" im Kontext). Kurz, konkret, motivierend, ohne Fachchinesisch.

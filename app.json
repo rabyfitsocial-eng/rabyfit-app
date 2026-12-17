@@ -1,14 +1,11 @@
 {
   "expo": {
-    "name": "MOTRIQ",
-    "slug": "motriq",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "app.motriq.mobile"
+      "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
@@ -17,8 +14,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "package": "app.motriq.mobile"
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -31,7 +27,6 @@
       "expo-localization",
       "expo-font"
     ],
-    "scheme": "motriq",
     "experiments": {
       "typedRoutes": true
     }

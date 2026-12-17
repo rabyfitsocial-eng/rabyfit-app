@@ -1,4 +1,4 @@
-# MOTRIQ (Arbeitsname)
+# RABYFIT
 
 KI-Fitness-App für iOS und Android mit Fokus auf Athletik für American Football und Kampfsport.
 Gebaut mit Expo (SDK 58), React Native, TypeScript und Expo Router.
@@ -67,4 +67,4 @@ supabase/           Datenbank-Schema und Edge Function für den KI-Coach
 - App-Icon und Splashscreen im eigenen Markenlook
 - Builds für TestFlight und Google Play über EAS
 
-Hinweis: MOTRIQ ist kein Medizinprodukt.
+Hinweis: RABYFIT ist kein Medizinprodukt.

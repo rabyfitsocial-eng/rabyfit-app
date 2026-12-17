@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
+import { FEATURES } from '@/config/features';
 import { useApp } from '@/state/AppState';
 import { font, radius, spacing } from '@/theme/colors';
 
@@ -68,7 +69,7 @@ export function Screen({
           <View style={{ flex: 1 }} />
           {showHeaderActions && (
             <>
-              <IconButton icon="sparkles" label={t('coach.title')} onPress={() => router.push('/coach')} accent />
+              {FEATURES.coach && <IconButton icon="sparkles" label={t('coach.title')} onPress={() => router.push('/coach')} accent />}
               <IconButton icon="person-outline" label={t('profile.title')} onPress={() => router.push('/profile')} />
             </>
           )}

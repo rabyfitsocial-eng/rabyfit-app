@@ -8,8 +8,8 @@ import { en } from '@/i18n/en';
 import { generatePlan } from '@/lib/planGenerator';
 import type { ChatMessage, Lang, Plan, Profile, WeightEntry, WorkoutLog } from '@/lib/types';
 import { palettes, type ColorScheme, type Palette } from '@/theme/colors';
+import { APP_NAME, STORAGE_KEY } from '@/config/brand';
 
-const STORAGE_KEY = 'motriq.state.v1';
 
 type Settings = { language: 'system' | Lang; theme: 'system' | ColorScheme };
 
@@ -95,7 +95,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const t = useCallback(
     (key: string, params?: Record<string, string | number>) => {
       let s = lookup(dictionaries[lang], key) ?? lookup(de, key) ?? key;
-      if (params) for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{{${k}}}`, String(v));
+      for (const [k, v] of Object.entries({ app: APP_NAME, ...params })) s = s.replaceAll(`{{${k}}}`, String(v));
       return s;
     },
     [lang],

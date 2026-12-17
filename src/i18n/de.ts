@@ -44,7 +44,7 @@ export const de = {
     consentText:
       'Damit dein Coach dir helfen kann, speichern wir Angaben wie Gewicht und Trainingsdaten. Das sind Gesundheitsdaten nach Art. 9 DSGVO. Wir nutzen sie nur für deine Pläne und Tipps, nie für Werbung. Du kannst die Einwilligung jederzeit im Profil widerrufen und alle Daten löschen.',
     consentCheck: 'Ich willige in die Verarbeitung meiner Gesundheitsdaten für die App ein.',
-    disclaimer: 'MOTRIQ ist kein Medizinprodukt und ersetzt keine ärztliche Beratung.',
+    disclaimer: '{{app}} ist kein Medizinprodukt und ersetzt keine ärztliche Beratung.',
     previewTitle: 'Dein Plan ist fertig',
     previewText: '{{days}} Einheiten pro Woche, abgestimmt auf dein Ziel.',
     finish: 'Plan starten',
@@ -183,7 +183,7 @@ export const de = {
     deleteConfirm: 'Wirklich alle Daten auf diesem Gerät löschen?',
     subscription: 'Abo',
     subscriptionSoon: 'Abo und 7 Tage kostenlos testen kommen vor dem Launch.',
-    legal: 'MOTRIQ ist kein Medizinprodukt. Inhalte dienen der allgemeinen Fitness und ersetzen keine ärztliche Beratung.',
+    legal: '{{app}} ist kein Medizinprodukt. Inhalte dienen der allgemeinen Fitness und ersetzen keine ärztliche Beratung.',
     version: 'Version',
   },
 };

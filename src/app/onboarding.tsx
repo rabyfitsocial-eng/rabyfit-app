@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button, Card, Chip, Option, T, type IconName } from '@/components/ui';
+import { APP_NAME } from '@/config/brand';
 import { exerciseById, type Equipment } from '@/lib/exercises';
 import { generatePlan } from '@/lib/planGenerator';
 import type { Goal, Level, Location, Profile, Sex, Sport } from '@/lib/types';
@@ -96,7 +97,7 @@ export default function Onboarding() {
         <View style={{ gap: spacing.xl, paddingTop: spacing.xl, flex: 1 }}>
           <SpeedLines color={colors.accent} />
           <T variant="hero" accent style={{ fontSize: 72, lineHeight: 70 }}>
-            MOTRIQ
+            {APP_NAME}
           </T>
           <T variant="display">{t('onboarding.welcomeTitle')}</T>
           <T muted style={{ fontSize: 16, lineHeight: 24 }}>

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IconName } from '@/components/ui';
+import { FEATURES } from '@/config/features';
 import { useApp } from '@/state/AppState';
 import { font, radius } from '@/theme/colors';
 
@@ -15,6 +16,9 @@ const ICONS: Record<string, [IconName, IconName]> = {
   progress: ['stats-chart-outline', 'stats-chart'],
 };
 
+/** Tabs, die in Version 1 ausgeblendet sind (siehe src/config/features.ts) */
+const HIDDEN = new Set<string>([...(FEATURES.quickAdd ? [] : ['add']), ...(FEATURES.nutrition ? [] : ['nutrition'])]);
+
 /** Schwebende Tab-Leiste mit zentraler Schnellaktion */
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const { colors } = useApp();
@@ -23,6 +27,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
     <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         {state.routes.map((route, index) => {
+          if (HIDDEN.has(route.name)) return null;
           const focused = state.index === index;
           const { options } = descriptors[route.key];
           const label = typeof options.title === 'string' ? options.title : route.name;

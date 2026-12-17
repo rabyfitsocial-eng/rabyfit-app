@@ -1,4 +1,4 @@
--- Grundschema für MOTRIQ (Supabase, Region EU wählen!).
+-- Grundschema für RABYFIT (Supabase, Region EU wählen!).
 -- Jede Tabelle ist per Row Level Security nur für den eigenen Nutzer lesbar/schreibbar.
 
 create table public.profiles (
