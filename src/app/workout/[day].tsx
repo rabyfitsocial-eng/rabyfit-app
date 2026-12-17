@@ -56,7 +56,14 @@ export default function Workout() {
   const update = (exId: string, i: number, patch: Partial<LoggedSet>) =>
     setSets((prev) => ({ ...prev, [exId]: prev[exId].map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
 
+  // Ohne erledigten Satz wird nichts gespeichert (sonst zählt ein leeres Training als erledigt)
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+
   const finish = () => {
+    if (doneCount === 0) {
+      setConfirmEmpty(true);
+      return;
+    }
     addLog({
       id: `${Date.now()}`,
       dayId: day.id,
@@ -177,7 +184,17 @@ export default function Workout() {
             <Ionicons name="close" size={18} color={colors.textMuted} />
           </Pressable>
         )}
-        <Button title={t('workout.finish')} icon="flag" onPress={finish} variant={doneCount ? 'primary' : 'secondary'} />
+        {confirmEmpty && doneCount === 0 ? (
+          <View style={{ gap: spacing.sm }}>
+            <T muted>{t('workout.emptyConfirm')}</T>
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <Button title={t('workout.keepGoing')} variant="secondary" onPress={() => setConfirmEmpty(false)} style={{ flex: 1 }} />
+              <Button title={t('workout.leaveWithoutSaving')} variant="ghost" onPress={() => router.back()} style={{ flex: 1 }} />
+            </View>
+          </View>
+        ) : (
+          <Button title={t('workout.finish')} icon="flag" onPress={finish} variant={doneCount ? 'primary' : 'secondary'} />
+        )}
       </View>
     </View>
   );

@@ -43,3 +43,6 @@ yarn-error.*
 # Secrets
 .env
 .env.local
+
+# Testausgabe
+.test-out/

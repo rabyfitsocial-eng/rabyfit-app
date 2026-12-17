@@ -50,13 +50,13 @@ function demoReply(question: string, { profile, lang }: CoachContext): string {
   }
   if (/spiel|game|wettkampf|kampf|fight|match/.test(q)) {
     return de
-      ? '3 bis 4 Stunden vorher: eine kohlenhydratreiche Mahlzeit mit etwas Eiweiß und wenig Fett, z. B. Reis mit Hähnchen. 30 bis 60 Minuten vorher bei Bedarf eine Banane. Und über den Tag verteilt genug trinken.'
-      : '3 to 4 hours before: a carb-rich meal with some protein and little fat, e.g. rice and chicken. 30 to 60 minutes before, a banana if needed. And drink enough throughout the day.';
+      ? 'Vor einem Spiel oder Wettkampf: 1 bis 2 Tage vorher kein schweres Training. Am Tag selbst 10 bis 15 Minuten aufwärmen, erst locker, dann ein paar kurze, schnelle Bewegungen wie Sprints oder Sprünge.'
+      : 'Before a game or competition: no heavy training 1 to 2 days before. On the day, warm up for 10 to 15 minutes, easy first, then a few short, fast moves like sprints or jumps.';
   }
   if (/muskelkater|sore|schmerz|pain/.test(q)) {
     return de
-      ? 'Muskelkater ist normal, vor allem am Anfang. Lockere Bewegung, Schlaf und genug Eiweiß helfen. Trainier die betroffene Muskelgruppe leichter oder einen Tag später. Bei stechenden Schmerzen oder Gelenkschmerzen bitte ärztlich abklären lassen.'
-      : "Soreness is normal, especially early on. Light movement, sleep and enough protein help. Train that muscle group lighter or a day later. For sharp or joint pain, please see a doctor.";
+      ? 'Muskelkater ist normal, vor allem am Anfang. Lockere Bewegung und guter Schlaf helfen. Trainier die betroffene Muskelgruppe leichter oder einen Tag später. Bei stechenden Schmerzen oder Gelenkschmerzen bitte ärztlich abklären lassen.'
+      : "Soreness is normal, especially early on. Light movement and good sleep help. Train that muscle group lighter or a day later. For sharp or joint pain, please see a doctor.";
   }
   if (/explosiv|explosive|schnell|speed|sprint|power/.test(q)) {
     return de
