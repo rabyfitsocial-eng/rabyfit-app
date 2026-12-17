@@ -1,45 +1,26 @@
-import Svg, { Circle, G, Path } from 'react-native-svg';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
 import { APP_NAME } from '@/config/brand';
+import { LOGO_BLACK, LOGO_WHITE } from '@/config/logoSvg';
 import { useApp } from '@/state/AppState';
-import { fonts } from '@/theme/colors';
+
+/** Seitenverhältnis des Logos (aus der viewBox). Nie verzerren: Höhe folgt immer der Breite. */
+const RATIO = (() => {
+  const m = LOGO_WHITE.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+  return m ? Number(m[1]) / Number(m[2]) : 1.6;
+})();
 
 /**
- * RABYFIT-Zeichen: drei Bögen für Fitness, Recovery und Health & Prevention, in der Mitte ein R.
- * Eigener Entwurf (Design v2). Wird das Logo geändert, diese Datei, assets/logo.svg und die App-Icons in assets/ anpassen.
+ * Endgültiges RABYFIT-Logo (Ramy, 17.12.2026). Helle Version auf dunklem Hintergrund, dunkle auf hellem.
+ * Keine Effekte darauf. Die Dateien liegen in assets/brand; nach einer Änderung `node scripts/logo-to-ts.mjs` ausführen.
  */
-export function LogoMark({ size = 40 }: { size?: number }) {
-  const { colors } = useApp();
-  const arc = { r: 54, fill: 'none', strokeWidth: 15, strokeDasharray: '105 234.3', strokeLinecap: 'round' as const, rotation: -90 };
+export function Logo({ width = 120 }: { width?: number }) {
+  const { scheme } = useApp();
+  const height = width / RATIO;
   return (
-    <Svg width={size} height={size} viewBox="-90 -90 180 180" accessibilityLabel={APP_NAME}>
-      <G>
-        <Circle {...arc} stroke={colors.fitness} />
-        <Circle {...arc} stroke={colors.recovery} strokeDashoffset={-113.1} />
-        <Circle {...arc} stroke={colors.prevention} strokeDashoffset={-226.2} />
-      </G>
-      <Path
-        d="M-14 22V-22h17a12 12 0 0 1 0 24h-17m17 0l12 20"
-        fill="none"
-        stroke={colors.text}
-        strokeWidth={10}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/** Zeichen mit Schriftzug */
-export function Logo({ size = 40 }: { size?: number }) {
-  const { colors } = useApp();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.3 }}>
-      <LogoMark size={size} />
-      <Text style={{ color: colors.text, fontSize: size * 0.55, lineHeight: size * 0.7, fontFamily: fonts.display, letterSpacing: size * 0.02 }}>
-        {APP_NAME}
-      </Text>
+    <View accessible accessibilityRole="image" accessibilityLabel={APP_NAME} style={{ width, height }}>
+      <SvgXml xml={scheme === 'dark' ? LOGO_WHITE : LOGO_BLACK} width={width} height={height} />
     </View>
   );
 }

@@ -151,7 +151,7 @@ export default function Onboarding() {
     case 0:
       content = (
         <View style={{ gap: spacing.xl, paddingTop: spacing.xl, flex: 1 }}>
-          <Logo size={56} />
+          <Logo width={150} />
           <T variant="display">{t('onboarding.welcomeTitle')}</T>
           <T muted style={{ fontSize: 16, lineHeight: 24 }}>
             {t('onboarding.welcomeText')}

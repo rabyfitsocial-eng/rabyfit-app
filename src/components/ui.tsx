@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
-import { LogoMark } from '@/components/Logo';
+import { Logo } from '@/components/Logo';
 import { FEATURES } from '@/config/features';
 import { useApp } from '@/state/AppState';
 import { font, radius, spacing } from '@/theme/colors';
@@ -72,7 +72,7 @@ export function Screen({
           zIndex: 1,
         }}
       >
-        {onBack ? <IconButton icon="arrow-back" label={t('common.back')} onPress={onBack} /> : <LogoMark size={32} />}
+        {onBack ? <IconButton icon="arrow-back" label={t('common.back')} onPress={onBack} /> : <Logo width={44} />}
         <View style={{ flex: 1 }} />
         {showHeaderActions && (
           <>

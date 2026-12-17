@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Logo } from '@/components/Logo';
 import { Button, Card, Chip, Divider, Metric, Screen, Section, T } from '@/components/ui';
 import { APP_NAME } from '@/config/brand';
 import { useApp } from '@/state/AppState';
@@ -84,11 +85,12 @@ export default function Profile() {
         <Button title={t('profile.deleteData')} variant="danger" onPress={() => setConfirm('delete')} />
       )}
 
-      <View style={{ gap: spacing.xs }}>
-        <T variant="small" faint>
+      <View style={{ gap: spacing.sm, alignItems: 'center', paddingTop: spacing.lg }}>
+        <Logo width={56} />
+        <T variant="small" faint style={{ textAlign: 'center' }}>
           {t('profile.legal')}
         </T>
-        <T variant="small" faint>
+        <T variant="small" faint style={{ textAlign: 'center' }}>
           {APP_NAME} · {t('profile.version')} {Constants.expoConfig?.version ?? '1.0.0'}
         </T>
       </View>
