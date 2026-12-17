@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Screen, T, Tag } from '@/components/ui';
+import { Button, Card, Screen, T, Tag } from '@/components/ui';
+import { CATALOG } from '@/lib/catalog';
 import { exerciseById } from '@/lib/exercises';
 import { estimateMinutes, nextPlanDay } from '@/lib/planGenerator';
 import { useApp } from '@/state/AppState';
@@ -15,6 +16,20 @@ export default function Training() {
 
   return (
     <Screen eyebrow={t('training.perWeek', { n: plan.days.length })} title={t('training.yourPlan')}>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/exercises')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.fitnessSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="search" size={20} color={colors.fitness} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="h3">{t('library.cardTitle')}</T>
+            <T variant="small" muted>
+              {t('library.cardText', { n: CATALOG.length })}
+            </T>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+        </Card>
+      </Pressable>
       <View style={{ gap: spacing.md }}>
         {plan.days.map((day, i) => {
           const isToday = today?.id === day.id;

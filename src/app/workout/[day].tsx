@@ -102,7 +102,17 @@ export default function Workout() {
                 <T variant="label" faint>
                   {t('workout.exerciseOf', { n: idx + 1, total: day.exercises.length })}
                 </T>
-                <T variant="h2">{ex?.name[lang]}</T>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint={t('library.details')}
+                  onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}
+                >
+                  <T variant="h2" style={{ flexShrink: 1 }}>
+                    {ex?.name[lang]}
+                  </T>
+                  <Ionicons name="information-circle-outline" size={20} color={colors.textMuted} />
+                </Pressable>
                 <T variant="small" muted>
                   {t('workout.target', { sets: sets[e.exerciseId]?.length ?? e.sets, reps: timed ? `${e.reps} s` : e.reps })}
                   {ex?.perSide ? ` ${t('workout.perSide')}` : ''} · {t('workout.rest')} {e.restSec} s
