@@ -70,6 +70,7 @@ export default function Workout() {
     day?.exercises.forEach((e) => (init[e.exerciseId] = buildSets(e)));
     return init;
   });
+  const trimmed = useRef<Record<string, LoggedSet[]>>({});
   // Neue Übungen (Zeitwahl, Tausch) bekommen ihre Sätze nach; erledigte Sätze bleiben erhalten
   useEffect(() => {
     if (!day) return;
@@ -84,10 +85,16 @@ export default function Workout() {
         }
         const count = Math.max(deload ? Math.max(2, e.sets - 1) : e.sets, had.filter((x) => x.done).length);
         const last = had[had.length - 1];
-        out[e.exerciseId] =
-          count <= had.length
-            ? had.slice(0, count)
-            : [...had, ...Array.from({ length: count - had.length }, () => ({ reps: last.reps, weight: last.weight, done: false }))];
+        if (count <= had.length) {
+          // Weggefallene Sätze merken, damit sie bei „voll“ mit ihren Werten zurückkommen
+          if (count < had.length) trimmed.current[e.exerciseId] = had.slice(count);
+          out[e.exerciseId] = had.slice(0, count);
+          return;
+        }
+        const back = trimmed.current[e.exerciseId] ?? [];
+        const extra = Array.from({ length: count - had.length }, (_, j) => back[j] ?? { reps: last.reps, weight: last.weight, done: false });
+        trimmed.current[e.exerciseId] = back.slice(extra.length);
+        out[e.exerciseId] = [...had, ...extra];
       });
       return out;
     });
