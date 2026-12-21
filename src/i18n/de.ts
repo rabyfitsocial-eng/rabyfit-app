@@ -400,7 +400,7 @@ export const de = {
     privacy: 'Gespeichert werden Profil, Plan, Trainings, Tagesform und Level-Tests. Gesundheitsangaben bleiben nur auf deinem Handy. Nur du siehst deine Daten.',
     signedInAs: 'Angemeldet als',
     sync: { off: 'Sicherung aus', syncing: 'Wird gesichert …', saved: 'Alles gesichert', error: 'Sicherung gerade nicht möglich. Wir versuchen es bei der nächsten Änderung erneut.' },
-    whatIsSaved: 'Gesichert werden Profil, Plan, Trainings, Tagesform und Level-Tests. Gesundheitsangaben bleiben nur auf diesem Handy.',
+    whatIsSaved: 'Gesichert werden Profil, Plan, Trainings, Gewicht und Level-Ergebnisse. Nur auf diesem Handy bleiben: Gesundheitsangaben, Tagesform, Kamera-Auswertungen und alle Hinweise, die auf Verletzungen schließen lassen. Kamerabilder werden nie gespeichert.',
     signOut: 'Abmelden',
     deleteTitle: 'Konto löschen',
     deleteText: 'Löscht dein Konto und alle online gesicherten Daten endgültig, und setzt die App auf diesem Handy zurück.',

@@ -402,7 +402,7 @@ export const en: Dictionary = {
     privacy: 'We store your profile, plan, workouts, daily form and level tests. Health information stays on your phone only. Only you can see your data.',
     signedInAs: 'Signed in as',
     sync: { off: 'Backup off', syncing: 'Saving …', saved: 'Everything saved', error: 'Backup not possible right now. We will try again with the next change.' },
-    whatIsSaved: 'Backed up: profile, plan, workouts, daily form and level tests. Health information stays on this phone only.',
+    whatIsSaved: 'Backed up: profile, plan, workouts, weight and level results. Stays on this phone only: health details, daily readiness, camera analyses and any hints that could reveal injuries. Camera images are never stored.',
     signOut: 'Sign out',
     deleteTitle: 'Delete account',
     deleteText: 'Permanently deletes your account and all data backed up online, and resets the app on this phone.',
