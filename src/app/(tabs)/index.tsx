@@ -3,18 +3,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BodyMap } from '@/components/BodyMap';
 import { ReadinessRing } from '@/components/ReadinessRing';
-import { Button, Card, Divider, Metric, ProgressBar, Screen, Section, T } from '@/components/ui';
-import { FEATURES } from '@/config/features';
+import { Button, Card, Screen, T } from '@/components/ui';
+import { CATALOG } from '@/lib/catalog';
 import { exerciseById } from '@/lib/exercises';
-import { isDeloadWeek, nextPlanDay, nutritionTargets } from '@/lib/planGenerator';
-import { adviceFor, checkInFor, readinessLevel, readinessScore } from '@/lib/readiness';
+import { isDeloadWeek, nextPlanDay } from '@/lib/planGenerator';
+import { checkInFor, readinessLevel, readinessScore } from '@/lib/readiness';
 import { logsThisWeek, weekStreak } from '@/lib/stats';
-import { dailyTip } from '@/lib/tips';
 import { todayKey, useApp } from '@/state/AppState';
-import { font, radius, spacing } from '@/theme/colors';
-
-const WEEKDAYS = { de: ['M', 'D', 'M', 'D', 'F', 'S', 'S'], en: ['M', 'T', 'W', 'T', 'F', 'S', 'S'] };
+import { radius, spacing } from '@/theme/colors';
 
 /** Begrüßung nach Uhrzeit: 5–10 Morgen, 11–17 Tag, 18–21 Abend, sonst Nacht. */
 export function greetingKey(hour: number) {
@@ -25,7 +23,7 @@ export function greetingKey(hour: number) {
 }
 
 export default function Today() {
-  const { t, lang, colors, scheme, plan, profile, logs, water, checkins } = useApp();
+  const { t, lang, colors, scheme, plan, profile, logs, checkins } = useApp();
   const checkIn = checkInFor(checkins);
   if (!plan || !profile) return null;
 
@@ -35,9 +33,6 @@ export default function Today() {
   const doneToday = logs.some((l) => l.date.slice(0, 10) === todayKey());
   const week = logsThisWeek(logs);
   const weekGoal = plan.days.length;
-  const todayIdx = (now.getDay() + 6) % 7;
-  const targets = nutritionTargets(profile);
-  const waterMl = water.date === todayKey() ? water.ml : 0;
   const hour = now.getHours();
   const greeting = t(greetingKey(hour));
   const dateLabel = now.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -84,118 +79,101 @@ export default function Today() {
         <Button title={t('today.start')} icon="arrow-forward" variant={doneToday ? 'secondary' : 'primary'} onPress={openDay} />
       </LinearGradient>
 
-      {/* Büro-Pause für Alltag „Viel im Sitzen“ */}
-      {profile.lifestyle === 'sitting' && (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/office-break')}>
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <Ionicons name="cafe-outline" size={22} color={colors.accent} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <T variant="h3">{t('today.officeBreak')}</T>
-              <T variant="small" muted>
-                {t('today.officeBreakText')}
+      {/* RABYFIT Vision: Kamera-Technik-Check */}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('today.visionTitle')} onPress={() => router.push('/camera')}>
+        <LinearGradient
+          colors={scheme === 'dark' ? ['#4A2414', '#1B100A'] : ['#FFE2CC', colors.surface]}
+          start={{ x: 1, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={[styles.vision, { borderColor: colors.accentText }]}
+        >
+          <View style={[styles.visionIcon, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="scan-outline" size={28} color={colors.accentText} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <VisionBadge />
+            <T variant="h3">{t('today.visionTitle')}</T>
+            <T variant="small" muted>
+              {t('today.visionText')}
+            </T>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </LinearGradient>
+      </Pressable>
+
+      {/* Tagesform und Übungen */}
+      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => router.push('/recovery')}>
+          <Card style={styles.tile}>
+            {checkIn ? (
+              <ReadinessRing score={readinessScore(checkIn)} size={44} stroke={5} />
+            ) : (
+              <View style={[styles.tileIcon, { backgroundColor: colors.recoverySoft }]}>
+                <Ionicons name="pulse-outline" size={20} color={colors.recovery} />
+              </View>
+            )}
+            <View style={{ gap: 2 }}>
+              <T variant="h3">{t('today.readinessTile')}</T>
+              <T variant="small" muted numberOfLines={2}>
+                {checkIn ? t(`recovery.levels.${readinessLevel(readinessScore(checkIn))}`) : t('today.readinessTodo')}
               </T>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </Card>
         </Pressable>
-      )}
-
-      {/* Recovery: Tagesform */}
-      <Pressable accessibilityRole="button" onPress={() => router.push('/recovery')}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          {checkIn ? (
-            <ReadinessRing score={readinessScore(checkIn)} size={56} stroke={6} />
-          ) : (
-            <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.recoverySoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="pulse-outline" size={22} color={colors.recovery} />
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => router.push('/exercises')}>
+          <Card style={styles.tile}>
+            <View style={[styles.tileIcon, { backgroundColor: colors.fitnessSoft }]}>
+              <Ionicons name="barbell-outline" size={20} color={colors.fitness} />
             </View>
-          )}
+            <View style={{ gap: 2 }}>
+              <T variant="h3">{t('today.libraryTile')}</T>
+              <T variant="small" muted numberOfLines={2}>
+                {t('today.libraryText', { n: CATALOG.length })}
+              </T>
+            </View>
+          </Card>
+        </Pressable>
+      </View>
+
+      {/* Körperkarte */}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('today.bodyTitle')} onPress={() => router.push('/health')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
+          <View pointerEvents="none">
+            <BodyMap view="front" height={96} color={colors.prevention} />
+          </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <T variant="h3">{checkIn ? t(`recovery.levels.${readinessLevel(readinessScore(checkIn))}`) : t('recovery.homeTitle')}</T>
-            <T variant="small" muted numberOfLines={3}>
-              {checkIn ? t(`recovery.advice.${adviceFor(checkIn)}`) : t('recovery.homePrompt')}
+            <T variant="h3">{t('today.bodyTitle')}</T>
+            <T variant="small" muted>
+              {t('today.bodyText')}
             </T>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </Card>
       </Pressable>
 
-      {/* Woche: Zielzahl statt Pflicht-Tage */}
-      <Section title={t('today.weekGoal', { done: week.length, total: weekGoal })}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          {WEEKDAYS[lang].map((d, i) => {
-            const suggested = plan.suggestedWeekdays.includes(i);
-            const trained = week.some((l) => (new Date(l.date).getDay() + 6) % 7 === i);
-            const isToday = i === todayIdx;
-            return (
-              <View key={i} style={{ alignItems: 'center', gap: spacing.sm }}>
-                <View
-                  style={[
-                    styles.weekBar,
-                    {
-                      backgroundColor: trained ? colors.accent : suggested ? colors.surfaceAlt : 'transparent',
-                      borderColor: isToday ? colors.text : suggested || trained ? 'transparent' : colors.line,
-                    },
-                  ]}
-                >
-                  {trained && <Ionicons name="checkmark" size={16} color={colors.onAccent} />}
-                </View>
-                <T variant="label" muted={!isToday} style={{ letterSpacing: 0 }}>
-                  {d}
-                </T>
-              </View>
-            );
-          })}
-        </View>
-        {plan.hints.map((h) => (
-          <T key={h.de} variant="small" muted>
-            {h[lang]}
+      {/* Woche und Serie */}
+      <Pressable accessibilityRole="button" onPress={() => router.push('/progress')}>
+        <View style={[styles.strip, { backgroundColor: colors.surface }]}>
+          <T variant="small" muted>
+            {t('today.weekStrip')} <T variant="small">{t('today.weekUnits', { done: week.length, total: weekGoal })}</T>
           </T>
-        ))}
-      </Section>
-
-      <Card style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
-        <Metric label={t('today.streak')} value={String(weekStreak(logs))} unit={t('today.weeks')} />
-        <Divider vertical />
-        <Metric label={t('progress.workouts')} value={`${week.length}/${weekGoal}`} />
-      </Card>
-
-      {/* Ernährung */}
-      {FEATURES.nutrition && targets && (
-        <Section title={t('today.nutritionTargets')}>
-          <Card style={{ gap: spacing.lg }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-              <T variant="number">{targets.kcal.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB')}</T>
-              <T variant="small" muted>
-                kcal
-              </T>
-            </View>
-            <MacroRow label={t('nutrition.protein')} value={`${targets.protein} g`} progress={0} />
-            <MacroRow label={t('nutrition.water')} value={`${(waterMl / 1000).toFixed(1)} / ${(targets.waterMl / 1000).toFixed(1)} l`} progress={waterMl / targets.waterMl} />
-          </Card>
-        </Section>
-      )}
-
-      {/* Coach */}
-      {FEATURES.coach && (
-        <Pressable onPress={() => router.push('/coach')} accessibilityRole="button">
-          <View style={[styles.tip, { borderLeftColor: colors.accent }]}>
-            <T variant="label" accent>
-              {t('today.coachTip')}
-            </T>
-            <T variant="h3" style={{ fontFamily: font.h3.fontFamily }}>
-              {dailyTip(profile, lang)}
-            </T>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <T variant="small" muted>
-                {t('coach.title')}
-              </T>
-              <Ionicons name="arrow-forward" size={14} color={colors.textMuted} />
-            </View>
-          </View>
-        </Pressable>
-      )}
+          <T variant="small" muted>
+            {t('today.streak')} <T variant="small">{weekStreak(logs)} {t('today.weeks')}</T>
+          </T>
+        </View>
+      </Pressable>
     </Screen>
+  );
+}
+
+export function VisionBadge() {
+  const { colors, t } = useApp();
+  return (
+    <View style={{ alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7 }}>
+      <T variant="label" style={{ color: colors.onAccent, fontSize: 10, letterSpacing: 1.6 }}>
+        {t('today.visionBadge')}
+      </T>
+    </View>
   );
 }
 
@@ -211,31 +189,11 @@ function MetaItem({ icon, text }: { icon: 'time-outline' | 'layers-outline'; tex
   );
 }
 
-function MacroRow({ label, value, progress }: { label: string; value: string; progress: number }) {
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <T variant="small" muted>
-          {label}
-        </T>
-        <T variant="small">{value}</T>
-      </View>
-      <ProgressBar progress={progress} height={4} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   hero: { borderRadius: radius.lg, padding: spacing.xl, gap: spacing.lg, overflow: 'hidden' },
-  ghostNumber: {
-    position: 'absolute',
-    right: -6,
-    top: -18,
-    fontFamily: font.hero.fontFamily,
-    fontSize: 150,
-    lineHeight: 160,
-    opacity: 0.06,
-  },
-  weekBar: { width: 38, height: 38, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tip: { borderLeftWidth: 3, paddingLeft: spacing.lg, gap: spacing.sm, paddingVertical: spacing.xs },
+  vision: { borderRadius: radius.lg, borderWidth: 1, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  visionIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  tile: { gap: spacing.md, minHeight: 124, justifyContent: 'space-between' },
+  tileIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  strip: { flexDirection: 'row', justifyContent: 'space-between', borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
 });

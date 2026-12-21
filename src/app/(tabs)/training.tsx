@@ -58,6 +58,33 @@ export default function Training() {
           <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
         </Card>
       </Pressable>
+      {/* Büro-Pause (von Home hierher verschoben) */}
+      {profile.lifestyle === 'sitting' && (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/office-break')}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.fitnessSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="cafe-outline" size={20} color={colors.fitness} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T variant="h3">{t('today.officeBreak')}</T>
+              <T variant="small" muted>
+                {t('today.officeBreakText')}
+              </T>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+          </Card>
+        </Pressable>
+      )}
+      {/* Hinweise zum Plan (z. B. Gesundheits-Check), vorher auf Home */}
+      {plan.hints.length > 0 && (
+        <Card style={{ gap: spacing.sm }}>
+          {plan.hints.map((h) => (
+            <T key={h.de} variant="small" muted>
+              {h[lang]}
+            </T>
+          ))}
+        </Card>
+      )}
       <View style={{ gap: spacing.md }}>
         {plan.days.map((day, i) => {
           const isToday = today?.id === day.id;
