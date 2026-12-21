@@ -10,7 +10,7 @@ import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
 export default function Profile() {
-  const { t, lang, profile, settings, setSettings, resetAll, completeOnboarding } = useApp();
+  const { t, lang, profile, settings, setSettings, resetAll, completeOnboarding, cloudAvailable, account } = useApp();
   const [confirm, setConfirm] = useState<null | 'revoke' | 'delete'>(null);
   const wipe = () => {
     resetAll();
@@ -53,6 +53,15 @@ export default function Profile() {
           </View>
         </Card>
       </Section>
+
+      {cloudAvailable && (
+        <Section title={t('account.title')}>
+          <Card style={{ gap: spacing.md }}>
+            <T muted>{account ? `${t('account.signedInAs')} ${account.email}` : t('account.profileNone')}</T>
+            <Button title={account ? t('account.manage') : t('account.create')} variant="secondary" onPress={() => router.push('/account')} />
+          </Card>
+        </Section>
+      )}
 
       <Section title={t('health.profileTitle')}>
         <Card style={{ gap: spacing.md }}>

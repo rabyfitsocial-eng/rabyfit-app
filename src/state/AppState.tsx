@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { de, type Dictionary } from '@/i18n/de';
@@ -8,6 +8,8 @@ import { en } from '@/i18n/en';
 import { generatePlan } from '@/lib/planGenerator';
 import type { LevelTestRun } from '@/lib/levelTest';
 import type { CheckIn } from '@/lib/readiness';
+import { supabase } from '@/lib/supabase';
+import { deleteAccount as deleteRemoteAccount, download, mergeHealth, pickNewer, upload, type SyncedData } from '@/lib/sync';
 import type { ChatMessage, Lang, Plan, Profile, WeightEntry, WorkoutLog } from '@/lib/types';
 import { palettes, type ColorScheme, type Palette } from '@/theme/colors';
 import { APP_NAME, STORAGE_KEY } from '@/config/brand';
@@ -29,6 +31,8 @@ type Persisted = {
   checkins: CheckIn[];
   /** Level-Tests, neueste zuerst */
   levelTests: LevelTestRun[];
+  /** Zeitpunkt der letzten Änderung an synchronisierten Daten (für "neuester gewinnt") */
+  changedAt?: string;
 };
 
 const initial: Persisted = {
@@ -62,6 +66,14 @@ type Ctx = Persisted & {
   /** Speichert den Test, übernimmt das Level ins Profil und passt den Plan an */
   saveLevelTest: (r: LevelTestRun) => void;
   resetAll: () => void;
+  /** Online-Konto (nur wenn Supabase eingerichtet ist) */
+  cloudAvailable: boolean;
+  account: { id: string; email: string } | null;
+  syncStatus: 'off' | 'syncing' | 'saved' | 'error';
+  signIn: (email: string, password: string) => Promise<string | null>;
+  signUp: (email: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
+  deleteAccount: () => Promise<string | null>;
 };
 
 const AppContext = createContext<Ctx | null>(null);
@@ -104,6 +116,82 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (ready) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
   }, [state, ready]);
+
+  // ---------- Online-Konto und Sicherung ----------
+  const [account, setAccount] = useState<{ id: string; email: string } | null>(null);
+  const [syncStatus, setSyncStatus] = useState<Ctx['syncStatus']>('off');
+  const synced = useRef(false); // erster Abgleich nach dem Anmelden erledigt
+  const fromRemote = useRef(false); // nächste Änderung kam vom Server, nicht hochladen
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      const u = data.session?.user;
+      setAccount(u ? { id: u.id, email: u.email ?? '' } : null);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+      const u = session?.user;
+      synced.current = false;
+      setAccount(u ? { id: u.id, email: u.email ?? '' } : null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const syncedData = (p: Persisted): SyncedData => ({
+    profile: p.profile,
+    plan: p.plan,
+    logs: p.logs,
+    weights: p.weights,
+    checkins: p.checkins,
+    levelTests: p.levelTests,
+  });
+
+  // Erster Abgleich nach dem Anmelden: neuerer Stand gewinnt
+  useEffect(() => {
+    if (!supabase || !account || !ready || synced.current) return;
+    const sb = supabase;
+    setSyncStatus('syncing');
+    download(sb, account.id)
+      .then(async (remote) => {
+        const which = pickNewer(state.changedAt, remote?.at);
+        if (remote && which === 'remote') {
+          fromRemote.current = true;
+          setState((p) => ({ ...p, ...mergeHealth(remote.data, p.profile), changedAt: remote.at }));
+        } else {
+          await upload(sb, account.id, syncedData(state), state.changedAt ?? new Date().toISOString());
+        }
+        synced.current = true;
+        setSyncStatus('saved');
+      })
+      .catch(() => setSyncStatus('error'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account, ready]);
+
+  // Jede Änderung merken und kurz danach hochladen
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (!ready) return;
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    if (fromRemote.current) {
+      fromRemote.current = false;
+      return;
+    }
+    const at = new Date().toISOString();
+    setState((p) => ({ ...p, changedAt: at }));
+    if (!supabase || !account || !synced.current) return;
+    const sb = supabase;
+    setSyncStatus('syncing');
+    const id = setTimeout(() => {
+      upload(sb, account.id, syncedData(state), at)
+        .then(() => setSyncStatus('saved'))
+        .catch(() => setSyncStatus('error'));
+    }, 1500);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.profile, state.plan, state.logs, state.weights, state.checkins, state.levelTests]);
 
   const lang: Lang = useMemo(() => {
     if (state.settings.language !== 'system') return state.settings.language;
@@ -159,6 +247,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setChat: (chat) => setState((p) => ({ ...p, chat })),
     saveCheckIn: (c) => setState((p) => ({ ...p, checkins: [c, ...p.checkins.filter((x) => x.date !== c.date)].slice(0, 90) })),
     resetAll: () => setState({ ...initial, settings: state.settings }),
+    cloudAvailable: !!supabase,
+    account,
+    syncStatus: account ? syncStatus : 'off',
+    signIn: async (email, password) => {
+      if (!supabase) return 'offline';
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      return error ? error.message : null;
+    },
+    signUp: async (email, password) => {
+      if (!supabase) return 'offline';
+      const { error } = await supabase.auth.signUp({ email, password });
+      return error ? error.message : null;
+    },
+    signOut: async () => {
+      if (supabase) await supabase.auth.signOut();
+    },
+    deleteAccount: async () => {
+      if (!supabase) return 'offline';
+      try {
+        await deleteRemoteAccount(supabase);
+        setState({ ...initial, settings: state.settings });
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : 'error';
+      }
+    },
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
