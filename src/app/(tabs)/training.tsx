@@ -10,7 +10,7 @@ import { useApp } from '@/state/AppState';
 import { radius, spacing } from '@/theme/colors';
 
 export default function Training() {
-  const { t, lang, colors, plan, profile, logs, regeneratePlan } = useApp();
+  const { t, lang, colors, plan, profile, logs, regeneratePlan, levelTests } = useApp();
   if (!plan || !profile) return null;
   const today = nextPlanDay(plan, logs);
 
@@ -25,6 +25,20 @@ export default function Training() {
             <T variant="h3">{t('library.cardTitle')}</T>
             <T variant="small" muted>
               {t('library.cardText', { n: CATALOG.length })}
+            </T>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+        </Card>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/level-test')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.fitnessSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="speedometer-outline" size={20} color={colors.fitness} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="h3">{t('levelTest.cardTitle')}</T>
+            <T variant="small" muted>
+              {levelTests[0] ? t('levelTest.cardDone', { level: t(`levels.${levelTests[0].level}`) }) : t('levelTest.cardText')}
             </T>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />

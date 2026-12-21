@@ -6,6 +6,7 @@ import { useColorScheme } from 'react-native';
 import { de, type Dictionary } from '@/i18n/de';
 import { en } from '@/i18n/en';
 import { generatePlan } from '@/lib/planGenerator';
+import type { LevelTestRun } from '@/lib/levelTest';
 import type { CheckIn } from '@/lib/readiness';
 import type { ChatMessage, Lang, Plan, Profile, WeightEntry, WorkoutLog } from '@/lib/types';
 import { palettes, type ColorScheme, type Palette } from '@/theme/colors';
@@ -26,6 +27,8 @@ type Persisted = {
   chat: ChatMessage[];
   /** Recovery-Tages-Checks, neueste zuerst, höchstens 90 */
   checkins: CheckIn[];
+  /** Level-Tests, neueste zuerst */
+  levelTests: LevelTestRun[];
 };
 
 const initial: Persisted = {
@@ -37,6 +40,7 @@ const initial: Persisted = {
   water: { date: '', ml: 0 },
   chat: [],
   checkins: [],
+  levelTests: [],
 };
 
 export const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -55,6 +59,8 @@ type Ctx = Persisted & {
   addWater: (ml: number) => void;
   setChat: (c: ChatMessage[]) => void;
   saveCheckIn: (c: CheckIn) => void;
+  /** Speichert den Test, übernimmt das Level ins Profil und passt den Plan an */
+  saveLevelTest: (r: LevelTestRun) => void;
   resetAll: () => void;
 };
 
@@ -131,6 +137,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         profile,
         plan: generatePlan(profile),
       })),
+    saveLevelTest: (r) =>
+      setState((p) => {
+        const profile = p.profile ? { ...p.profile, level: r.level } : p.profile;
+        return { ...p, levelTests: [r, ...p.levelTests].slice(0, 24), profile, plan: profile ? generatePlan(profile) : p.plan };
+      }),
     regeneratePlan: () => setState((p) => (p.profile ? { ...p, plan: generatePlan(p.profile) } : p)),
     addLog: (l) => setState((p) => ({ ...p, logs: [l, ...p.logs] })),
     addWeight: (kg) =>
