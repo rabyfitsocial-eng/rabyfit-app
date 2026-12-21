@@ -51,6 +51,7 @@ function RootNavigator() {
         <Stack.Screen name="workout/[day]" />
         <Stack.Screen name="office-break" />
         <Stack.Screen name="exercises" />
+        <Stack.Screen name="camera" options={{ gestureEnabled: false }} />
         <Stack.Screen name="exercise/[id]" />
       </Stack>
     </ThemeProvider>

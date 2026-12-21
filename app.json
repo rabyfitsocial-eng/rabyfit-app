@@ -33,6 +33,14 @@
           "resizeMode": "contain",
           "backgroundColor": "#24150E"
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "RABYFIT nutzt die Kamera f\u00fcr den Technik-Check. Bild und Video bleiben auf deinem Handy und werden nicht gespeichert.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
 import { areaOf, ExerciseRow } from '@/components/ExerciseRow';
-import { Card, Chip, Screen, Section, T } from '@/components/ui';
+import { Button, Card, Chip, Screen, Section, T } from '@/components/ui';
 import { catalogById, exerciseName, type View3 } from '@/lib/catalog';
 import { muscleById } from '@/lib/muscles';
 import { useApp } from '@/state/AppState';
@@ -58,6 +58,10 @@ export default function ExerciseDetail() {
           ))}
         </View>
       </View>
+
+      {e.pattern === 'squat' && (
+        <Button title={t('camera.cardTitle')} icon="videocam-outline" variant="secondary" onPress={() => router.push('/camera')} />
+      )}
 
       {/* Steckbrief */}
       <Card style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.lg, columnGap: 0 }}>

@@ -30,6 +30,20 @@ export default function Training() {
           <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
         </Card>
       </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/camera')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.fitnessSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="videocam-outline" size={20} color={colors.fitness} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="h3">{t('camera.cardTitle')}</T>
+            <T variant="small" muted>
+              {t('camera.cardText')}
+            </T>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+        </Card>
+      </Pressable>
       <View style={{ gap: spacing.md }}>
         {plan.days.map((day, i) => {
           const isToday = today?.id === day.id;
