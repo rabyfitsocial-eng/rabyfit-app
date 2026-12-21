@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, View } from 'react-native';
+import { areaOfPattern } from '@/lib/areas';
 
 import { T, type IconName } from '@/components/ui';
 import { exerciseName, type CatalogExercise } from '@/lib/catalog';
@@ -9,11 +10,7 @@ import { useApp } from '@/state/AppState';
 import { radius, spacing } from '@/theme/colors';
 
 /** Bereich einer Übung für Farbe und Symbol: Recovery (Beweglichkeit, Büro), Prevention (Rumpf), sonst Fitness */
-export function areaOf(pattern: Pattern): 'fitness' | 'recovery' | 'prevention' {
-  if (pattern === 'mobility' || pattern === 'office') return 'recovery';
-  if (pattern === 'core') return 'prevention';
-  return 'fitness';
-}
+export const areaOf = areaOfPattern;
 
 const ICON: Record<'fitness' | 'recovery' | 'prevention', IconName> = {
   fitness: 'barbell-outline',
