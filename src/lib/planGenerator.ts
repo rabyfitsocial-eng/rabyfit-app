@@ -490,3 +490,17 @@ export function nutritionTargets(p: Profile, body?: { weightKg: number; heightCm
   const waterMl = Math.round((body.weightKg * 35) / 250) * 250;
   return { kcal: Math.round(kcal / 10) * 10, protein, carbs, fat, waterMl };
 }
+
+/**
+ * Trainingssteuerung: eine geplante Einheit an die heute verfügbare Zeit anpassen.
+ * Gleiche Regel wie beim Planen: erst Sätze, dann Pausen, dann die letzten Übungen kürzen.
+ * Mehr Zeit als geplant ändert nichts (der Plan bleibt die Obergrenze).
+ */
+export function fitDayToMinutes(day: PlanDay, minutes: SessionMinutes): PlanDay {
+  if (minutes >= day.minutes) return day;
+  const time = TIME[minutes];
+  const cooldown = day.cooldown.slice(0, Math.max(1, Math.round(time.cooldown / 1.5)));
+  const exercises = fitToTime(day.exercises, cooldown, time.warmup, minutes);
+  const est = Math.min(minutes, Math.max(5, Math.ceil(dayMinutes(exercises, cooldown, time.warmup))));
+  return { ...day, exercises, cooldown, minutes: est };
+}

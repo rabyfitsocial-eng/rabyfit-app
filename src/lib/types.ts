@@ -86,7 +86,7 @@ export type Plan = {
   hints: { de: string; en: string }[];
 };
 
-export type LoggedSet = { reps: number; weight: number; done: boolean };
+export type LoggedSet = { reps: number; weight: number; done: boolean; /** Wiederholungen im Tank (0–4), freiwillig */ rir?: number };
 
 export type WorkoutLog = {
   id: string;

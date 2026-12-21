@@ -3,7 +3,9 @@ import { View } from 'react-native';
 
 import { AreaBars } from '@/components/AreaBars';
 import { FEATURES } from '@/config/features';
-import { AreaChart, Card, Chip, Divider, Metric, Screen, Section, T } from '@/components/ui';
+import { AreaChart, Card, Chip, Divider, Metric, ProgressBar, Screen, Section, T } from '@/components/ui';
+import { MUSCLE_GROUPS } from '@/lib/muscles';
+import { loadTrend, setsPerMuscle, weekStart } from '@/lib/training';
 import { AREAS } from '@/lib/areas';
 import { exerciseById } from '@/lib/exercises';
 import { summarize, type Period } from '@/lib/progress';
@@ -13,6 +15,11 @@ import { spacing } from '@/theme/colors';
 
 export default function Progress() {
   const { t, lang, weights, logs, plan, checkins, colors } = useApp();
+  const volume = useMemo(() => {
+    const ws = weekStart();
+    return Object.entries(setsPerMuscle(logs, ws, new Date(ws.getTime() + 7 * 86400000))).sort((a, b) => b[1] - a[1]);
+  }, [logs]);
+  const load = useMemo(() => loadTrend(logs), [logs]);
   const [period, setPeriod] = useState<Period>('week');
   const sum = useMemo(() => summarize(logs, checkins, period), [logs, checkins, period]);
   const prs = personalRecords(logs);
@@ -138,6 +145,42 @@ export default function Progress() {
           unit={sum.checkIns ? t('progress.checkIns', { n: sum.checkIns }) : undefined}
         />
       </Card>
+
+      {/* Trainingssteuerung: Sätze je Muskel und Belastung */}
+      <Section title={t('steer.volumeTitle')}>
+        <Card style={{ gap: spacing.md }}>
+          {volume.length === 0 ? (
+            <T variant="small" muted>
+              {t('steer.volumeEmpty')}
+            </T>
+          ) : (
+            volume.map(([m, n]) => (
+              <View key={m} style={{ gap: 4 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <T variant="small">{MUSCLE_GROUPS.find((g) => g.id === m)?.name[lang] ?? m}</T>
+                  <T variant="small" muted>
+                    {fmt(n, n % 1 ? 1 : 0)}
+                  </T>
+                </View>
+                <ProgressBar progress={n / Math.max(10, volume[0][1])} height={4} />
+              </View>
+            ))
+          )}
+          <T variant="small" faint>
+            {t('steer.volumeHint')}
+          </T>
+          <Divider />
+          <T variant="h3">{t('steer.loadTitle')}</T>
+          <T variant="small" muted>
+            {t('steer.loadText', { now: load.thisWeek, avg: load.avg })}
+          </T>
+          {load.jump && (
+            <T variant="small" accent>
+              {t('steer.loadJump')}
+            </T>
+          )}
+        </Card>
+      </Section>
 
       <Section title={t('progress.prs')}>
         {prs.length === 0 ? (

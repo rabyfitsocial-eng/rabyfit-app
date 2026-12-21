@@ -8,9 +8,10 @@ import { MoveDemo } from '@/components/MoveDemo';
 import { Button, IconButton, ProgressBar, Screen, T } from '@/components/ui';
 import { areaOfPattern } from '@/lib/areas';
 import { exerciseById } from '@/lib/exercises';
-import { estimateMinutes, isDeloadWeek } from '@/lib/planGenerator';
+import { estimateMinutes, fitDayToMinutes, isDeloadWeek } from '@/lib/planGenerator';
 import { lastSetsFor } from '@/lib/stats';
-import type { LoggedSet } from '@/lib/types';
+import { alternativesFor, RIR_OPTIONS, suggestNext } from '@/lib/training';
+import type { LoggedSet, PlannedExercise, SessionMinutes } from '@/lib/types';
 import { useApp } from '@/state/AppState';
 import { font, radius, spacing } from '@/theme/colors';
 
@@ -18,25 +19,44 @@ export default function Workout() {
   const { day: dayId, light } = useLocalSearchParams<{ day: string; light?: string }>();
   const { t, lang, colors, plan, profile, logs, addLog } = useApp();
   const insets = useSafeAreaInsets();
-  const day = plan?.days.find((d) => d.id === dayId);
+  const baseDay = plan?.days.find((d) => d.id === dayId);
   const startedAt = useRef(Date.now());
 
   // Alltag „Körperlich schwer“: jede 4. Woche 1 Satz weniger
   // Leichter trainieren: Entlastungswoche oder Empfehlung aus dem Recovery-Tages-Check
   const deload = (!!plan && !!profile && isDeloadWeek(plan, profile)) || light === '1';
+
+  // Trainingssteuerung: verfügbare Zeit heute und getauschte Übungen
+  const [minutes, setMinutes] = useState<SessionMinutes | null>(null);
+  const [swaps, setSwaps] = useState<Record<string, string>>({});
+  const [swapOpen, setSwapOpen] = useState<string | null>(null);
+  const fitted = baseDay && minutes ? fitDayToMinutes(baseDay, minutes) : baseDay;
+  const day = fitted && { ...fitted, exercises: fitted.exercises.map((e) => (swaps[e.exerciseId] ? { ...e, exerciseId: swaps[e.exerciseId] } : e)) };
+
+  const buildSets = (e: PlannedExercise): LoggedSet[] => {
+    const last = lastSetsFor(logs, e.exerciseId);
+    const next = suggestNext(e, last, { lowReadiness: light === '1' });
+    const count = deload ? Math.max(2, e.sets - 1) : e.sets;
+    return Array.from({ length: count }, () => ({ reps: next.reps, weight: next.weight, done: false }));
+  };
   const [sets, setSets] = useState<Record<string, LoggedSet[]>>(() => {
     const init: Record<string, LoggedSet[]> = {};
-    day?.exercises.forEach((e) => {
-      const last = lastSetsFor(logs, e.exerciseId);
-      const count = deload ? Math.max(2, e.sets - 1) : e.sets;
-      init[e.exerciseId] = Array.from({ length: count }, (_, i) => ({
-        reps: last?.[i]?.reps ?? e.reps,
-        weight: last?.[i]?.weight ?? 0,
-        done: false,
-      }));
-    });
+    day?.exercises.forEach((e) => (init[e.exerciseId] = buildSets(e)));
     return init;
   });
+  // Neue Übungen (Zeitwahl, Tausch) bekommen ihre Sätze nach; erledigte Sätze bleiben erhalten
+  useEffect(() => {
+    if (!day) return;
+    setSets((prev) => {
+      const out: Record<string, LoggedSet[]> = {};
+      day.exercises.forEach((e) => {
+        const had = prev[e.exerciseId];
+        out[e.exerciseId] = had && had.some((x) => x.done) ? had : buildSets(e);
+      });
+      return out;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minutes, swaps]);
 
   const [restLeft, setRestLeft] = useState(0);
   useEffect(() => {
@@ -45,7 +65,7 @@ export default function Workout() {
     return () => clearTimeout(id);
   }, [restLeft]);
 
-  if (!day) {
+  if (!day || !profile) {
     return (
       <Screen showHeaderActions={false} onBack={() => router.back()}>
         <T>{t('workout.notFound')}</T>
@@ -94,6 +114,32 @@ export default function Workout() {
           </View>
         </View>
         <ProgressBar progress={all.length ? doneCount / all.length : 0} height={4} />
+        {doneCount === 0 && baseDay && baseDay.minutes > 15 && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <T variant="label" muted>
+              {t('steer.timeToday')}
+            </T>
+            {([15, 30, 45, 60] as SessionMinutes[])
+              .filter((m) => m < baseDay.minutes)
+              .concat([null as unknown as SessionMinutes])
+              .map((m) => {
+                const active = (minutes ?? null) === (m ?? null);
+                return (
+                  <Pressable
+                    key={String(m)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setMinutes(m ?? null)}
+                    style={[styles.chip, { backgroundColor: active ? colors.accent : colors.surface }]}
+                  >
+                    <T variant="label" style={{ color: active ? colors.onAccent : colors.text, letterSpacing: 0 }}>
+                      {m ? `${m}` : t('steer.full', { min: baseDay.minutes })}
+                    </T>
+                  </Pressable>
+                );
+              })}
+          </View>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingBottom: 180, gap: spacing.xxl }} keyboardShouldPersistTaps="handled">
@@ -126,6 +172,51 @@ export default function Workout() {
                   {t('workout.target', { sets: sets[e.exerciseId]?.length ?? e.sets, reps: timed ? `${e.reps} s` : e.reps })}
                   {ex?.perSide ? ` ${t('workout.perSide')}` : ''} · {t('workout.rest')} {e.restSec} s
                 </T>
+                {(() => {
+                  const sug = suggestNext(e, lastSetsFor(logs, e.exerciseId), { lowReadiness: light === '1' });
+                  if (sug.reason === 'first') return null;
+                  const val = timed ? `${sug.reps} s` : weighted && sug.weight ? `${fmtKg(sug.weight, lang)} kg × ${sug.reps}` : `${sug.reps}×`;
+                  return (
+                    <T variant="small" accent>
+                      {t('steer.today', { val })} · {t(`steer.reason.${sug.reason}`)}
+                    </T>
+                  );
+                })()}
+                {!sets[e.exerciseId]?.some((x) => x.done) && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setSwapOpen(swapOpen === e.exerciseId ? null : e.exerciseId)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 }}
+                  >
+                    <Ionicons name="swap-horizontal" size={16} color={colors.textMuted} />
+                    <T variant="label" muted>
+                      {t('steer.swap')}
+                    </T>
+                  </Pressable>
+                )}
+                {swapOpen === e.exerciseId && (
+                  <View style={{ backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.sm, gap: 2 }}>
+                    {alternativesFor(e.exerciseId, profile, day.exercises.map((x) => x.exerciseId)).map((alt) => (
+                      <Pressable
+                        key={alt.id}
+                        accessibilityRole="button"
+                        onPress={() => {
+                          const original = Object.keys(swaps).find((k) => swaps[k] === e.exerciseId) ?? e.exerciseId;
+                          setSwaps((p) => ({ ...p, [original]: alt.id }));
+                          setSwapOpen(null);
+                        }}
+                        style={{ paddingVertical: spacing.sm, paddingHorizontal: spacing.sm }}
+                      >
+                        <T>{alt.name[lang]}</T>
+                      </Pressable>
+                    ))}
+                    {alternativesFor(e.exerciseId, profile, day.exercises.map((x) => x.exerciseId)).length === 0 && (
+                      <T variant="small" muted style={{ padding: spacing.sm }}>
+                        {t('steer.noAlt')}
+                      </T>
+                    )}
+                  </View>
+                )}
               </View>
               {ex && (
                 <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: spacing.md, gap: spacing.xs }}>
@@ -180,6 +271,41 @@ export default function Workout() {
                     </Pressable>
                   </View>
                 ))}
+                {(() => {
+                  // RIR für den zuletzt abgehakten Satz (freiwillig)
+                  const list = sets[e.exerciseId] ?? [];
+                  const i = list.map((x) => x.done).lastIndexOf(true);
+                  if (i < 0 || timed) return null;
+                  return (
+                    <View style={{ paddingHorizontal: spacing.sm, paddingTop: spacing.sm, gap: spacing.sm }}>
+                      <T variant="small" muted>
+                        {t('steer.rirQuestion', { n: i + 1 })}
+                      </T>
+                      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                        {RIR_OPTIONS.map((r) => {
+                          const active = list[i].rir === r;
+                          return (
+                            <Pressable
+                              key={r}
+                              accessibilityRole="button"
+                              accessibilityLabel={t('steer.rirLabel', { n: r })}
+                              accessibilityState={{ selected: active }}
+                              onPress={() => update(e.exerciseId, i, { rir: active ? undefined : r })}
+                              style={[styles.rir, { backgroundColor: active ? colors.accent : colors.surfaceAlt }]}
+                            >
+                              <T variant="label" style={{ color: active ? colors.onAccent : colors.text, letterSpacing: 0 }}>
+                                {r === 4 ? '4+' : String(r)}
+                              </T>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <T variant="small" faint>
+                        {t('steer.rirHint')}
+                      </T>
+                    </View>
+                  );
+                })()}
               </View>
             </View>
           );
@@ -234,6 +360,8 @@ export default function Workout() {
   );
 }
 
+const fmtKg = (n: number, lang: string) => (lang === 'de' ? String(n).replace('.', ',') : String(n));
+
 function NumberInput({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
   const { colors, lang } = useApp();
   // Eingabetext separat halten, damit "2," beim Tippen von 2,5 nicht verschwindet
@@ -272,5 +400,7 @@ const styles = StyleSheet.create({
   input: { height: 48, borderRadius: radius.sm },
   check: { width: 48, height: 48, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.xl, paddingTop: spacing.md, gap: spacing.md },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
+  rir: { flex: 1, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   rest: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, borderWidth: 1 },
 });
