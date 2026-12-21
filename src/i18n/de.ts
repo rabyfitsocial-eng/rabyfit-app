@@ -50,7 +50,7 @@ export const de = {
     mistakes: 'Typische Fehler',
     pending: 'Ausführungshinweise und typische Fehler folgen, sobald sie fachlich geprüft und freigegeben sind.',
     alternatives: 'Alternativen',
-    placeholder: 'Platzhalter. Die Animation mit {{figure}} folgt.',
+    placeholder: 'Platzhalter. Die 3D-Animation mit {{figure}} von vorne, seitlich und hinten folgt.',
     views: { front: 'Vorne', side: 'Seite', back: 'Hinten' },
     provisional: 'Level, Ziel und Ort sind vorläufig eingeordnet und werden mit den geprüften Inhalten ersetzt.',
     notFound: 'Diese Übung gibt es nicht.',
@@ -339,6 +339,12 @@ export const de = {
     water: 'Wasser',
     soon: 'Foto-Scan, Barcode und deutsche Lebensmitteldatenbank kommen im nächsten Schritt.',
     estimate: 'Schätzung nach Mifflin-St-Jeor, angepasst an Ziel und Trainingstage.',
+  },
+  demo: {
+    caption: 'Bewegungsablauf, vereinfacht dargestellt. Farbig: Hauptmuskeln.',
+    hold: 'Halteübung: Position ruhig halten und gleichmäßig atmen.',
+    show: 'Ablauf zeigen',
+    hide: 'Ablauf ausblenden',
   },
   progress: {
     title: 'Fortschritt',

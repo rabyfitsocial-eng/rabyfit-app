@@ -33,7 +33,7 @@ export default function Health() {
           <Chip label={t('bodymap.front')} selected={view === 'front'} onPress={() => setView('front')} />
           <Chip label={t('bodymap.back')} selected={view === 'back'} onPress={() => setView('back')} />
         </View>
-        <BodyMap view={view} selected={muscle} color={colors.prevention} onSelect={(m) => setMuscle(m === muscle ? null : m)} />
+        <BodyMap view={view} selected={muscle} color={colors.prevention} height={340} onSelect={(m) => setMuscle(m === muscle ? null : m)} />
         <T variant="small" muted style={{ textAlign: 'center' }}>
           {muscle ? muscleById(muscle)?.name[lang] : t('bodymap.tapHint')}
         </T>

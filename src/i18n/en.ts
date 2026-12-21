@@ -52,7 +52,7 @@ export const en: Dictionary = {
     mistakes: 'Common mistakes',
     pending: 'Coaching cues and common mistakes will appear once they have been reviewed and approved.',
     alternatives: 'Alternatives',
-    placeholder: 'Placeholder. The animation with {{figure}} is coming.',
+    placeholder: 'Placeholder. The 3D animation with {{figure}} from the front, side and back is coming.',
     views: { front: 'Front', side: 'Side', back: 'Back' },
     provisional: 'Level, goal and place are provisional and will be replaced by reviewed content.',
     notFound: 'This exercise does not exist.',
@@ -341,6 +341,12 @@ export const en: Dictionary = {
     water: 'Water',
     soon: 'Photo scan, barcode and a German food database come next.',
     estimate: 'Mifflin-St Jeor estimate, adjusted for goal and training days.',
+  },
+  demo: {
+    caption: 'Movement pattern, simplified. Coloured: main muscles.',
+    hold: 'Hold: keep the position steady and breathe evenly.',
+    show: 'Show movement',
+    hide: 'Hide movement',
   },
   progress: {
     title: 'Progress',

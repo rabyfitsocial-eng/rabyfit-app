@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MoveDemo } from '@/components/MoveDemo';
 import { Button, IconButton, ProgressBar, Screen, T } from '@/components/ui';
+import { areaOfPattern } from '@/lib/areas';
 import { exerciseById } from '@/lib/exercises';
 import { estimateMinutes, isDeloadWeek } from '@/lib/planGenerator';
 import { lastSetsFor } from '@/lib/stats';
@@ -59,6 +61,7 @@ export default function Workout() {
 
   // Ohne erledigten Satz wird nichts gespeichert (sonst zählt ein leeres Training als erledigt)
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [demoOpen, setDemoOpen] = useState<Record<string, boolean>>({});
 
   const finish = () => {
     if (doneCount === 0) {
@@ -97,6 +100,11 @@ export default function Workout() {
         {day.exercises.map((e, idx) => {
           const ex = exerciseById(e.exerciseId);
           const timed = !!ex?.timed;
+          // kg-Feld nur bei Übungen mit Zusatzgewicht
+          const weighted = !timed && !!ex?.needs.some((q) => ['dumbbells', 'barbell', 'machines', 'kettlebell', 'medball'].includes(q));
+          // Ablauf automatisch bei der Übung zeigen, die gerade dran ist
+          const currentId = day.exercises.find((x) => sets[x.exerciseId]?.some((st) => !st.done))?.exerciseId;
+          const showDemo = demoOpen[e.exerciseId] ?? e.exerciseId === currentId;
           return (
             <View key={e.exerciseId} style={{ gap: spacing.md }}>
               <View style={{ gap: 4 }}>
@@ -119,12 +127,27 @@ export default function Workout() {
                   {ex?.perSide ? ` ${t('workout.perSide')}` : ''} · {t('workout.rest')} {e.restSec} s
                 </T>
               </View>
+              {ex && (
+                <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: spacing.md, gap: spacing.xs }}>
+                  {showDemo && <MoveDemo exerciseId={e.exerciseId} color={colors[areaOfPattern(ex.pattern)]} height={170} />}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setDemoOpen((p) => ({ ...p, [e.exerciseId]: !showDemo }))}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 }}
+                  >
+                    <Ionicons name={showDemo ? 'chevron-up' : 'play-circle-outline'} size={18} color={colors.accentText} />
+                    <T variant="label" accent>
+                      {showDemo ? t('demo.hide') : t('demo.show')}
+                    </T>
+                  </Pressable>
+                </View>
+              )}
               <View style={[styles.table, { backgroundColor: colors.surface }]}>
                 <View style={styles.row}>
                   <T variant="label" faint style={[styles.colSet, { letterSpacing: 0 }]}>
                     #
                   </T>
-                  {!timed && (
+                  {weighted && (
                     <T variant="label" faint style={styles.col}>
                       {t('workout.weight')}
                     </T>
@@ -139,7 +162,7 @@ export default function Workout() {
                     <T variant="numberSm" style={[styles.colSet, { color: s.done ? colors.accentText : colors.textMuted }]}>
                       {i + 1}
                     </T>
-                    {!timed && (
+                    {weighted && (
                       <NumberInput value={s.weight} onChange={(n) => update(e.exerciseId, i, { weight: n })} label={`${t('workout.weight')} ${i + 1}`} />
                     )}
                     <NumberInput value={s.reps} onChange={(n) => update(e.exerciseId, i, { reps: n })} label={`${t('workout.reps')} ${i + 1}`} />

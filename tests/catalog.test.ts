@@ -51,3 +51,19 @@ test('Körperkarte: jede Fläche hat eine gültige Muskel-Kennung mit Übungen',
     assert.ok(filterExercises(CATALOG, { muscles: [id] }, 'de').length > 0, `keine Übung für ${id}`);
   }
 });
+
+test('Bewegungsablauf: jede Übung hat eine Animation mit gültigen Punkten', async () => {
+  const { EXERCISES } = await import('../src/lib/exercises');
+  const { moveFor, poseAt, joints } = await import('../src/lib/moves');
+  for (const e of EXERCISES) {
+    const m = moveFor(e.id);
+    assert.ok(m, `keine Animation für ${e.id}`);
+    for (let ms = 0; ms < m!.cycleMs; ms += m!.cycleMs / 8) {
+      const j = joints(poseAt(m!, ms));
+      for (const [k, p] of Object.entries(j)) {
+        assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y), `${e.id} ${k} ungültig`);
+        assert.ok(p.x > -20 && p.x < 220 && p.y > -10 && p.y < 215, `${e.id} ${k} außerhalb des Bildes (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
+      }
+    }
+  }
+});

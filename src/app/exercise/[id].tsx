@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
 import { BodyMap } from '@/components/BodyMap';
+import { MoveDemo } from '@/components/MoveDemo';
 import { areaOf, ExerciseRow } from '@/components/ExerciseRow';
 import { Button, Card, Chip, Screen, Section, T } from '@/components/ui';
 import { catalogById, exerciseName, type View3 } from '@/lib/catalog';
@@ -39,10 +40,15 @@ export default function ExerciseDetail() {
 
   return (
     <Screen onBack={() => router.back()} showHeaderActions={false} title={exerciseName(e, lang)}>
+      {/* Bewegungsablauf (eigene Animation) */}
+      <Card style={{ alignItems: 'center', gap: spacing.xs }}>
+        <MoveDemo exerciseId={e.id} color={color} height={200} />
+      </Card>
+
       {/* Bild/Animation */}
       <View style={{ gap: spacing.sm }}>
         <View style={{ borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface, aspectRatio: 1.15 }}>
-          <Image source={FIGURES[figure]} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel={figure} />
+          <Image source={FIGURES[figure]} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel={figure} />
           <View style={{ position: 'absolute', left: spacing.md, bottom: spacing.md, right: spacing.md, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: 'rgba(36,21,14,0.78)' }}>
             <T variant="small" style={{ color: BRAND.cream }}>
               {t('library.placeholder', { figure })}
@@ -53,7 +59,8 @@ export default function ExerciseDetail() {
           {(['MO', 'NIA'] as const).map((f) => (
             <Chip key={f} label={f} selected={figure === f} onPress={() => setFigure(f)} />
           ))}
-          <View style={{ width: spacing.md }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
           {(['front', 'side', 'back'] as const).map((v) => (
             <Chip key={v} label={t(`library.views.${v}`)} selected={view === v} onPress={() => setView(v)} />
           ))}

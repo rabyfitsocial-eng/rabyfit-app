@@ -72,7 +72,7 @@ export function BodyMap({
   onSelect?: (muscle: string) => void;
   height?: number;
 }) {
-  const { colors, lang } = useApp();
+  const { colors, lang, t } = useApp();
   const shapes = view === 'front' ? FRONT : BACK;
   const base = colors.surfaceAlt;
   const idle = colors.textFaint + '66';
@@ -102,7 +102,7 @@ export function BodyMap({
 
   return (
     <View style={{ alignItems: 'center' }}>
-      <Svg width={width} height={height} viewBox="0 0 200 440" accessibilityLabel={view}>
+      <Svg width={width} height={height} viewBox="0 0 200 440" accessibilityLabel={`${t('bodymap.musclesTitle')}: ${t(`bodymap.${view}`)}`}>
         <Circle cx={100} cy={34} r={20} fill={base} />
         {half(false)}
         {half(true)}
