@@ -12,7 +12,9 @@ import { palettes, type ColorScheme, type Palette } from '@/theme/colors';
 import { APP_NAME, STORAGE_KEY } from '@/config/brand';
 
 
-type Settings = { language: 'system' | Lang; theme: 'system' | ColorScheme };
+/** design: Version des Looks. Bei einem neuen Look wird einmalig auf das dunkle Markendesign umgestellt. */
+type Settings = { language: 'system' | Lang; theme: 'system' | ColorScheme; design?: number };
+const DESIGN_VERSION = 2;
 
 type Persisted = {
   settings: Settings;
@@ -27,7 +29,7 @@ type Persisted = {
 };
 
 const initial: Persisted = {
-  settings: { language: 'system', theme: 'dark' },
+  settings: { language: 'system', theme: 'dark', design: DESIGN_VERSION },
   profile: null,
   plan: null,
   logs: [],
@@ -82,7 +84,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const saved = JSON.parse(raw) as Partial<Persisted>;
         // Profile aus der Zeit vor den neuen Fragen (ohne Alltag) werden neu abgefragt
         const outdated = !!saved.profile && !('lifestyle' in saved.profile);
-        setState({ ...initial, ...saved, ...(outdated ? { profile: null, plan: null } : {}) });
+        // Ältere Versionen standen auf „wie das Handy“ und wirkten im hellen Modus blass: einmalig auf das dunkle Markendesign
+        const settings =
+          saved.settings && saved.settings.design !== DESIGN_VERSION
+            ? { ...saved.settings, theme: 'dark' as const, design: DESIGN_VERSION }
+            : saved.settings ?? initial.settings;
+        setState({ ...initial, ...saved, settings, ...(outdated ? { profile: null, plan: null } : {}) });
       })
       .catch(() => undefined)
       .finally(() => setReady(true));
