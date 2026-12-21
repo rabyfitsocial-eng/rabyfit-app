@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Logo } from '@/components/Logo';
 import { Button, Card, Chip, Divider, Metric, Screen, Section, T } from '@/components/ui';
@@ -10,7 +10,7 @@ import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
 export default function Profile() {
-  const { t, lang, profile, settings, setSettings, resetAll, completeOnboarding, cloudAvailable, account } = useApp();
+  const { t, lang, profile, settings, setSettings, resetAll, completeOnboarding, cloudAvailable, account, visionSets, clearVisionSets } = useApp();
   const [confirm, setConfirm] = useState<null | 'revoke' | 'delete'>(null);
   const wipe = () => {
     resetAll();
@@ -51,6 +51,21 @@ export default function Profile() {
             <Chip label={t('profile.dark')} selected={settings.theme === 'dark'} onPress={() => setSettings({ theme: 'dark' })} />
             <Chip label={t('profile.light')} selected={settings.theme === 'light'} onPress={() => setSettings({ theme: 'light' })} />
           </View>
+          <Divider />
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: settings.vision !== false }} onPress={() => setSettings({ vision: settings.vision === false })}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T variant="h3">{t('vision.settingTitle')}</T>
+                <T variant="small" muted>
+                  {t('vision.settingText')}
+                </T>
+              </View>
+              <T variant="label" accent>
+                {settings.vision !== false ? t('vision.on') : t('vision.off')}
+              </T>
+            </View>
+          </Pressable>
+          {visionSets.length > 0 && <Button title={t('vision.clearData', { n: visionSets.length })} variant="ghost" onPress={clearVisionSets} />}
         </Card>
       </Section>
 

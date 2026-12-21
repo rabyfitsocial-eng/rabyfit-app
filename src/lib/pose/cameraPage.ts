@@ -4,10 +4,10 @@
  * Es wird kein Bild und kein Video gespeichert oder verschickt. Geladen werden nur die
  * Programmdateien (jsDelivr) und das Modell (Google), danach liegen sie im Cache.
  */
-export const MEDIAPIPE_VERSION = '1.5.0';
+export const MEDIAPIPE_VERSION = "1.5.0";
 export const MEDIAPIPE_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}`;
 export const POSE_MODEL_URL =
-  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
 export type CameraPageOptions = {
   base?: string;
@@ -20,19 +20,33 @@ export type CameraPageOptions = {
 
 /** Verbindungen, die als Linien gezeichnet werden (Körperseiten, Schultern, Hüfte) */
 const LINES = [
-  [11, 12], [11, 23], [12, 24], [23, 24],
-  [11, 13], [13, 15], [12, 14], [14, 16],
-  [23, 25], [25, 27], [27, 29], [29, 31], [27, 31],
-  [24, 26], [26, 28], [28, 30], [30, 32], [28, 32],
+  [11, 12],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [23, 25],
+  [25, 27],
+  [27, 29],
+  [29, 31],
+  [27, 31],
+  [24, 26],
+  [26, 28],
+  [28, 30],
+  [30, 32],
+  [28, 32],
 ];
 const POINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
 
 export function cameraHtml(o: CameraPageOptions = {}) {
   const base = o.base ?? MEDIAPIPE_BASE;
   const model = o.model ?? POSE_MODEL_URL;
-  const line = o.lineColor ?? '#FF6A1A';
-  const point = o.pointColor ?? '#FBF1E2';
-  const bg = o.background ?? '#24150E';
+  const line = o.lineColor ?? "#FF6A1A";
+  const point = o.pointColor ?? "#FBF1E2";
+  const bg = o.background ?? "#24150E";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>html,body{margin:0;height:100%;background:${bg};overflow:hidden}#wrap{position:fixed;inset:0}video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.mirror{transform:scaleX(-1)}</style></head>
 <body><div id="wrap"><video id="v" playsinline muted autoplay></video><canvas id="c"></canvas></div>

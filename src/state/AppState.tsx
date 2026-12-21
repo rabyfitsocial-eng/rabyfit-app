@@ -7,6 +7,7 @@ import { de, type Dictionary } from '@/i18n/de';
 import { en } from '@/i18n/en';
 import { generatePlan } from '@/lib/planGenerator';
 import type { LevelTestRun } from '@/lib/levelTest';
+import type { VisionSetRecord } from '@/lib/pose/summary';
 import type { CheckIn } from '@/lib/readiness';
 import { supabase } from '@/lib/supabase';
 import { deleteAccount as deleteRemoteAccount, download, mergeHealth, pickNewer, upload, type SyncedData } from '@/lib/sync';
@@ -16,7 +17,15 @@ import { APP_NAME, STORAGE_KEY } from '@/config/brand';
 
 
 /** design: Version des Looks. Bei einem neuen Look wird einmalig auf das dunkle Markendesign umgestellt. */
-type Settings = { language: 'system' | Lang; theme: 'system' | ColorScheme; design?: number };
+type Settings = {
+  language: 'system' | Lang;
+  theme: 'system' | ColorScheme;
+  design?: number;
+  /** RABYFIT Vision: Kamera-Analyse anbieten (Standard an, jederzeit abschaltbar) */
+  vision?: boolean;
+  /** Sprachansagen während der Kamera-Analyse */
+  visionVoice?: boolean;
+};
 const DESIGN_VERSION = 2;
 
 type Persisted = {
@@ -31,6 +40,8 @@ type Persisted = {
   checkins: CheckIn[];
   /** Level-Tests, neueste zuerst */
   levelTests: LevelTestRun[];
+  /** Kamera-Auswertungen (nur Zahlen, kein Bild), nur auf dem Handy, neueste zuerst */
+  visionSets: VisionSetRecord[];
   /** Zeitpunkt der letzten Änderung an synchronisierten Daten (für "neuester gewinnt") */
   changedAt?: string;
 };
@@ -45,6 +56,7 @@ const initial: Persisted = {
   chat: [],
   checkins: [],
   levelTests: [],
+  visionSets: [],
 };
 
 export const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -65,6 +77,8 @@ type Ctx = Persisted & {
   saveCheckIn: (c: CheckIn) => void;
   /** Speichert den Test, übernimmt das Level ins Profil und passt den Plan an */
   saveLevelTest: (r: LevelTestRun) => void;
+  saveVisionSet: (r: VisionSetRecord) => void;
+  clearVisionSets: () => void;
   resetAll: () => void;
   /** Online-Konto (nur wenn Supabase eingerichtet ist) */
   cloudAvailable: boolean;
@@ -230,6 +244,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const profile = p.profile ? { ...p.profile, level: r.level } : p.profile;
         return { ...p, levelTests: [r, ...p.levelTests].slice(0, 24), profile, plan: profile ? generatePlan(profile) : p.plan };
       }),
+    saveVisionSet: (r) => setState((p) => ({ ...p, visionSets: [r, ...(p.visionSets ?? [])].slice(0, 300) })),
+    clearVisionSets: () => setState((p) => ({ ...p, visionSets: [] })),
     regeneratePlan: () => setState((p) => (p.profile ? { ...p, plan: generatePlan(p.profile) } : p)),
     addLog: (l) => setState((p) => ({ ...p, logs: [l, ...p.logs] })),
     addWeight: (kg) =>

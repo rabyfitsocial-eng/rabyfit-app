@@ -43,7 +43,7 @@ const rep = (bottom: number, lean: number, steps = 20): [number, number][] => {
 };
 
 test('Kniebeuge: saubere Wiederholungen werden gezählt', () => {
-  const st = run([...rep(85, 30), ...rep(85, 30), ...rep(85, 30)]);
+  const st = run([...rep(75, 30), ...rep(75, 30), ...rep(75, 30)]);
   assert.equal(st.reps, 3);
   assert.equal(st.goodReps, 3);
   assert.equal(st.cue, 'good');
@@ -51,8 +51,8 @@ test('Kniebeuge: saubere Wiederholungen werden gezählt', () => {
 
 test('Kniebeuge: zu flach, zu weit vorgebeugt, zu schnell', () => {
   assert.deepEqual(run(rep(110, 30)).lastRep?.cues, ['goDeeper']);
-  assert.ok(run(rep(85, 65)).lastRep?.cues.includes('chestUp'));
-  assert.ok(run(rep(85, 30, 4)).lastRep?.cues.includes('slowDown'));
+  assert.ok(run(rep(75, 65)).lastRep?.cues.includes('chestUp'));
+  assert.ok(run(rep(75, 30, 4)).lastRep?.cues.includes('slowDown'));
   assert.equal(run(rep(140, 20)).reps, 0, 'halbe Kniebeuge zählt nicht');
 });
 
