@@ -10,7 +10,7 @@ import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
 export default function Profile() {
-  const { t, lang, profile, settings, setSettings, resetAll } = useApp();
+  const { t, lang, profile, settings, setSettings, resetAll, completeOnboarding } = useApp();
   const [confirm, setConfirm] = useState<null | 'revoke' | 'delete'>(null);
   const wipe = () => {
     resetAll();
@@ -51,6 +51,27 @@ export default function Profile() {
             <Chip label={t('profile.dark')} selected={settings.theme === 'dark'} onPress={() => setSettings({ theme: 'dark' })} />
             <Chip label={t('profile.light')} selected={settings.theme === 'light'} onPress={() => setSettings({ theme: 'light' })} />
           </View>
+        </Card>
+      </Section>
+
+      <Section title={t('health.profileTitle')}>
+        <Card style={{ gap: spacing.md }}>
+          <T muted>
+            {profile?.health
+              ? t('health.profileSaved', { date: new Date(profile.health.consentAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })
+              : t('health.profileNone')}
+          </T>
+          <Button title={t('health.edit')} variant="secondary" onPress={() => router.push('/onboarding')} />
+          {profile?.health ? (
+            <Button
+              title={t('health.delete')}
+              variant="ghost"
+              onPress={() => {
+                const { health: _removed, ...rest } = profile;
+                completeOnboarding(rest);
+              }}
+            />
+          ) : null}
         </Card>
       </Section>
 

@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Option, T, type IconName } from '@/components/ui';
+import { HealthStep, healthComplete, healthDraftFrom, healthFromDraft, type HealthDraft } from '@/components/HealthStep';
 import { Logo } from '@/components/Logo';
 import { exerciseById, type Equipment } from '@/lib/exercises';
 import { generatePlan } from '@/lib/planGenerator';
@@ -67,8 +68,8 @@ const SEXES: Sex[] = ['male', 'female', 'unspecified'];
 /** Antworten während des Onboardings: nichts vorausgewählt */
 type Draft = Partial<Omit<Profile, 'level' | 'consentAt'>> & { consent?: boolean };
 
-const QUESTIONS = 8;
-/** Schritt 0 = Begrüßung, 1–8 = Fragen, 9 = Plan-Vorschau */
+const QUESTIONS = 9;
+/** Schritt 0 = Begrüßung, 1–8 = Fragen, 9 = Gesundheits-Check, 10 = Plan-Vorschau */
 const LAST = QUESTIONS + 1;
 
 function toProfile(d: Draft): Profile | null {
@@ -107,7 +108,13 @@ export default function Onboarding() {
       : {},
   );
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((prev) => ({ ...prev, [k]: v }));
-  const profile = useMemo(() => toProfile(d), [d]);
+  const [hd, setHd] = useState<HealthDraft>(() => healthDraftFrom(existing?.health));
+  const profile = useMemo(() => {
+    const p = toProfile(d);
+    if (!p) return null;
+    const health = healthFromDraft(hd, existing?.health?.consentAt);
+    return health ? { ...p, health } : p;
+  }, [d, hd, existing]);
   const preview = useMemo(() => (step === LAST && profile ? generatePlan(profile) : null), [step, profile]);
 
   const answered: Record<number, boolean> = {
@@ -120,7 +127,8 @@ export default function Onboarding() {
     6: !!d.location && (d.location === 'gym' || (d.equipment?.length ?? 0) > 0),
     7: !!d.ageGroup && !!d.sex,
     8: !!d.consent,
-    9: !!profile,
+    9: healthComplete(hd),
+    10: !!profile,
   };
 
   const next = () => {
@@ -335,6 +343,13 @@ export default function Onboarding() {
           <T variant="small" muted>
             {t('onboarding.disclaimer')}
           </T>
+        </Step>
+      );
+      break;
+    case 9:
+      content = (
+        <Step n={9} title={t('health.title')} hint={t('health.hint')}>
+          <HealthStep d={hd} onChange={setHd} />
         </Step>
       );
       break;

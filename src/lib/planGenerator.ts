@@ -1,5 +1,6 @@
 import { EXERCISES, LEG_PATTERNS, exerciseById, type Equipment, type Exercise, type Pattern } from './exercises';
 import type { Goal, Level, Lifestyle, Plan, PlanDay, PlannedExercise, Profile, SessionMinutes, WorkoutLog } from './types';
+import { allowedForHealth, recentRegions, suggestCheckup, type BodyRegion } from './health';
 
 /**
  * Regelbasierter Planer (ohne KI). Die Regeln sind von Ramy als Trainer freigegeben
@@ -198,9 +199,12 @@ function rank(ex: Exercise) {
   return score;
 }
 
+const HEALTH_FALLBACK: Pattern[] = ['core', 'pull_h', 'push_h', 'hinge', 'squat', 'mobility'];
+
 function pick(slot: Slot, profile: Profile, used: Set<string>, athleticDay: boolean): Exercise | undefined {
   const eq: Equipment[] = [...profile.equipment, 'bodyweight'];
-  const allowed = (e: Exercise) => available(e, eq) && !used.has(e.id) && !(profile.lifestyle === 'heavy' && e.heavyLoad);
+  const allowed = (e: Exercise) =>
+    available(e, eq) && !used.has(e.id) && !(profile.lifestyle === 'heavy' && e.heavyLoad) && allowedForHealth(e, profile.health);
   for (const id of slot.prefer ?? []) {
     const e = exerciseById(id);
     if (e && allowed(e)) return e;
@@ -211,7 +215,15 @@ function pick(slot: Slot, profile: Profile, used: Set<string>, athleticDay: bool
   if (found) return found;
   // Ohne Band, Kabelzug oder Stange gibt es keine Zieh-Übung: dann eine Rückenübung am Boden
   if (slot.pattern === 'pull_h' || slot.pattern === 'pull_v') {
-    return ['back_extension', 'bird_dog'].map((id) => exerciseById(id)).find((e): e is Exercise => !!e && allowed(e));
+    const floor = ['back_extension', 'bird_dog'].map((id) => exerciseById(id)).find((e): e is Exercise => !!e && allowed(e));
+    if (floor) return floor;
+  }
+  // Gesundheits-Check hat das Muster ausgeschlossen: schonende Ersatzübung aus Rumpf, Ziehen oder Drücken
+  if (profile.health) {
+    for (const pattern of HEALTH_FALLBACK) {
+      const alt = EXERCISES.filter((e) => e.pattern === pattern && allowed(e) && !e.manualOnly && !e.sport).sort((a, b) => rank(b) - rank(a))[0];
+      if (alt) return alt;
+    }
   }
   return undefined;
 }
@@ -263,7 +275,13 @@ function cooldownFor(profile: Profile): PlannedExercise[] {
   // 15 Minuten: Beweglichkeit nur, wenn der Alltag es verlangt
   if (profile.sessionMinutes === 15 && profile.lifestyle !== 'sitting' && profile.lifestyle !== 'standing') return [];
   // Eine Übung pro Minute (30 s je Seite bzw. ca. 6 ruhige Wiederholungen)
-  return COOLDOWN[profile.lifestyle].slice(0, TIME[profile.sessionMinutes].cooldown).map((id) => {
+  return COOLDOWN[profile.lifestyle]
+    .filter((id) => {
+      const ex = exerciseById(id);
+      return !ex || allowedForHealth(ex, profile.health);
+    })
+    .slice(0, TIME[profile.sessionMinutes].cooldown)
+    .map((id) => {
     const ex = exerciseById(id);
     return { exerciseId: id, sets: 1, reps: ex?.timed ? 30 : 6, restSec: 0 };
   });
@@ -350,6 +368,16 @@ function buildDay(id: string, title: Text, focus: PlanDay['focus'], slots: Slot[
   return { id, title, focus, exercises: fitted, cooldown, minutes, ...(note ? { note } : {}) };
 }
 
+const REGION_NAMES: Record<BodyRegion, Text> = {
+  neck: { de: 'den Nacken', en: 'neck' },
+  shoulder: { de: 'die Schulter', en: 'shoulder' },
+  elbow_wrist: { de: 'Ellbogen und Handgelenk', en: 'elbow and wrist' },
+  back: { de: 'den Rücken', en: 'back' },
+  hip: { de: 'die Hüfte', en: 'hip' },
+  knee: { de: 'das Knie', en: 'knee' },
+  ankle_foot: { de: 'Sprunggelenk und Fuß', en: 'ankle and foot' },
+};
+
 export function generatePlan(profile: Profile): Plan {
   const days = Math.min(6, Math.max(1, profile.daysPerWeek));
   const program = athleticProgram(profile);
@@ -381,6 +409,19 @@ export function generatePlan(profile: Profile): Plan {
         en: 'With your job, 3 to 4 sessions are often enough. More is fine, but keep a rest day between two sessions.',
       });
     }
+  }
+  if (suggestCheckup(profile.health)) {
+    hints.unshift({
+      de: 'Wegen deiner Angaben im Gesundheits-Check: Bitte kläre vor dem Start ärztlich ab, ob und wie du trainieren kannst. RABYFIT ersetzt keine ärztliche Beratung.',
+      en: 'Because of your health check answers: please check with a doctor before you start whether and how you can train. RABYFIT does not replace medical advice.',
+    });
+  }
+  const regions = recentRegions(profile.health);
+  if (regions.length) {
+    hints.push({
+      de: `Übungen, die ${regions.map((r) => REGION_NAMES[r].de).join(', ')} stark belasten, haben wir vorerst weggelassen. Bei Schmerzen eine Übung sofort abbrechen.`,
+      en: `We left out exercises that put a lot of load on your ${regions.map((r) => REGION_NAMES[r].en).join(', ')} for now. Stop any exercise right away if it hurts.`,
+    });
   }
   if (profile.lifestyle === 'shift') {
     hints.push({

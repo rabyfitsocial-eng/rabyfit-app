@@ -1,3 +1,4 @@
+import type { HealthCheck } from './health';
 import type { Equipment } from './exercises';
 
 export type Goal = 'muscle' | 'fatloss' | 'strength' | 'fitness' | 'athletic';
@@ -50,6 +51,8 @@ export type Profile = {
   sex: Sex;
   /** Zeitpunkt der Einwilligung (ISO). Ohne Einwilligung kein Profil. */
   consentAt: string;
+  /** Freiwilliger Gesundheits-Check mit eigener Einwilligung (Art. 9 DSGVO). Fehlt er, wird nichts angepasst. */
+  health?: HealthCheck;
 };
 
 export type PlannedExercise = {
