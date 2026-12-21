@@ -32,6 +32,7 @@ export const de = {
     results: '{{n}} Übungen',
     result: '1 Übung',
     noResults: 'Keine Übung passt. Nimm einen Filter heraus.',
+    more: '{{n}} weitere anzeigen',
     muscle: 'Muskelgruppe',
     goal: 'Ziel',
     equipment: 'Gerät',

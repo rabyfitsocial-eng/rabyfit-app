@@ -34,6 +34,7 @@ export const en: Dictionary = {
     results: '{{n}} exercises',
     result: '1 exercise',
     noResults: 'No exercise matches. Remove a filter.',
+    more: 'Show {{n}} more',
     muscle: 'Muscle group',
     goal: 'Goal',
     equipment: 'Equipment',

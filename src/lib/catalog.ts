@@ -6,15 +6,32 @@
  * VORLÄUFIG: Level, Ziele und Orte werden hier per Regel aus Bewegungsmuster und Geräten abgeleitet,
  * bis die geprüften Inhalte aus der Datenbank kommen. Der erste Muskel gilt als Hauptmuskel.
  */
-import { EXERCISES, type Equipment, type Exercise, type Pattern } from './exercises';
-import { LEGACY_MUSCLE_MAP } from './muscles';
-import type { Lang } from './types';
+import {
+  EXERCISES,
+  type Equipment,
+  type Exercise,
+  type Pattern,
+} from "./exercises";
+import { LEGACY_MUSCLE_MAP } from "./muscles";
+import type { Lang } from "./types";
 
-export type CatalogLevel = 'beginner' | 'intermediate' | 'advanced';
-export type CatalogGoal = 'strength' | 'muscle' | 'fatloss' | 'fitness' | 'athletic' | 'mobility' | 'recovery';
-export type CatalogLocation = 'gym' | 'home' | 'outdoor' | 'office';
-export type ExerciseStatus = 'entwurf' | 'in_pruefung' | 'freigegeben' | 'deaktiviert' | 'veraltet';
-export type View3 = 'front' | 'side' | 'back';
+export type CatalogLevel = "beginner" | "intermediate" | "advanced";
+export type CatalogGoal =
+  | "strength"
+  | "muscle"
+  | "fatloss"
+  | "fitness"
+  | "athletic"
+  | "mobility"
+  | "recovery";
+export type CatalogLocation = "gym" | "home" | "outdoor" | "office";
+export type ExerciseStatus =
+  | "entwurf"
+  | "in_pruefung"
+  | "freigegeben"
+  | "deaktiviert"
+  | "veraltet";
+export type View3 = "front" | "side" | "back";
 
 export type ExerciseText = {
   name: string;
@@ -44,29 +61,48 @@ export type CatalogExercise = {
   alternatives: string[];
 };
 
-const STRENGTH: Pattern[] = ['squat', 'hinge', 'push_h', 'push_v', 'pull_h', 'pull_v', 'lunge', 'calf', 'arms'];
+const STRENGTH: Pattern[] = [
+  "squat",
+  "hinge",
+  "push_h",
+  "push_v",
+  "pull_h",
+  "pull_v",
+  "lunge",
+  "calf",
+  "arms",
+];
 
 function levelFor(e: Exercise): CatalogLevel {
-  if (['power', 'speed', 'combat'].includes(e.pattern) || e.heavyLoad || e.needs.includes('barbell') || e.id === 'pullup') return 'advanced';
-  if (['mobility', 'office'].includes(e.pattern) || e.needs.length === 0) return 'beginner';
-  return 'intermediate';
+  if (
+    ["power", "speed", "combat"].includes(e.pattern) ||
+    e.heavyLoad ||
+    e.needs.includes("barbell") ||
+    e.id === "pullup"
+  )
+    return "advanced";
+  if (["mobility", "office"].includes(e.pattern) || e.needs.length === 0)
+    return "beginner";
+  return "intermediate";
 }
 
 function goalsFor(e: Exercise): CatalogGoal[] {
-  if (e.pattern === 'mobility') return ['mobility', 'recovery'];
-  if (e.pattern === 'office') return ['mobility', 'recovery', 'fitness'];
-  if (['power', 'speed', 'combat'].includes(e.pattern)) return ['athletic'];
-  if (e.pattern === 'conditioning') return ['fatloss', 'fitness', 'athletic'];
-  if (e.pattern === 'core') return ['fitness', 'strength'];
-  if (STRENGTH.includes(e.pattern)) return ['strength', 'muscle', 'fitness'];
-  return ['fitness'];
+  if (e.pattern === "mobility") return ["mobility", "recovery"];
+  if (e.pattern === "office") return ["mobility", "recovery", "fitness"];
+  if (["power", "speed", "combat"].includes(e.pattern)) return ["athletic"];
+  if (e.pattern === "conditioning") return ["fatloss", "fitness", "athletic"];
+  if (e.pattern === "core") return ["fitness", "strength"];
+  if (STRENGTH.includes(e.pattern)) return ["strength", "muscle", "fitness"];
+  return ["fitness"];
 }
 
 function locationsFor(e: Exercise): CatalogLocation[] {
-  if (e.pattern === 'office') return ['office', 'home'];
-  if (e.needs.length === 0) return ['home', 'outdoor', 'gym'];
-  const home = e.needs.some((n) => ['dumbbells', 'kettlebell', 'bands', 'pullupbar', 'medball'].includes(n));
-  return home ? ['home', 'gym'] : ['gym'];
+  if (e.pattern === "office") return ["office", "home"];
+  if (e.needs.length === 0) return ["home", "outdoor", "gym"];
+  const home = e.needs.some((n) =>
+    ["dumbbells", "kettlebell", "bands", "pullupbar", "medball"].includes(n),
+  );
+  return home ? ["home", "gym"] : ["gym"];
 }
 
 function muscles(list: string[]) {
@@ -75,10 +111,12 @@ function muscles(list: string[]) {
 
 function fromLegacy(e: Exercise): CatalogExercise {
   const primary = muscles(e.muscles.slice(0, 1));
-  const secondary = muscles(e.muscles.slice(1)).filter((m) => !primary.includes(m));
+  const secondary = muscles(e.muscles.slice(1)).filter(
+    (m) => !primary.includes(m),
+  );
   return {
     id: e.id,
-    status: 'freigegeben',
+    status: "freigegeben",
     pattern: e.pattern,
     equipment: e.needs,
     primaryMuscles: primary,
@@ -101,24 +139,32 @@ function withAlternatives(list: CatalogExercise[]): CatalogExercise[] {
   return list.map((e) => ({
     ...e,
     alternatives: list
-      .filter((o) => o.id !== e.id && o.pattern === e.pattern && o.primaryMuscles.some((m) => e.primaryMuscles.includes(m)))
+      .filter(
+        (o) =>
+          o.id !== e.id &&
+          o.pattern === e.pattern &&
+          o.primaryMuscles.some((m) => e.primaryMuscles.includes(m)),
+      )
       .slice(0, 4)
       .map((o) => o.id),
   }));
 }
 
 /** Nur freigegebene Übungen sind in der App sichtbar. */
-export const CATALOG: CatalogExercise[] = withAlternatives(EXERCISES.map(fromLegacy)).filter((e) => e.status === 'freigegeben');
+export const CATALOG: CatalogExercise[] = withAlternatives(
+  EXERCISES.map(fromLegacy),
+).filter((e) => e.status === "freigegeben");
 
 export const catalogById = (id: string) => CATALOG.find((e) => e.id === id);
 
-export const exerciseName = (e: CatalogExercise, lang: Lang) => e.texts[lang]?.name ?? e.texts.de?.name ?? e.id;
+export const exerciseName = (e: CatalogExercise, lang: Lang) =>
+  e.texts[lang]?.name ?? e.texts.de?.name ?? e.id;
 
 export type ExerciseFilter = {
   query?: string;
   muscles?: string[];
   goals?: CatalogGoal[];
-  equipment?: (Equipment | 'none')[];
+  equipment?: (Equipment | "none")[];
   levels?: CatalogLevel[];
   locations?: CatalogLocation[];
 };
@@ -127,29 +173,61 @@ export type ExerciseFilter = {
 const norm = (s: string) =>
   s
     .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ß/g, 'ss');
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ß/g, "ss");
 
 /**
  * Filtert lokal auf dem Handy. Innerhalb eines Filters gilt „oder“, zwischen Filtern „und“.
  * Muskel trifft Haupt- und Hilfsmuskeln.
  */
-export function filterExercises(list: CatalogExercise[], f: ExerciseFilter, lang: Lang): CatalogExercise[] {
-  const q = f.query ? norm(f.query.trim()) : '';
+/** Suchtext je Übung wird einmal berechnet und gemerkt (schnell auch bei Tausenden Übungen) */
+const haystacks = new WeakMap<CatalogExercise, string>();
+function haystack(e: CatalogExercise) {
+  let h = haystacks.get(e);
+  if (h === undefined) {
+    h = Object.values(e.texts)
+      .flatMap((t) => [t?.name ?? "", ...(t?.synonyms ?? [])])
+      .map(norm)
+      .join(" ");
+    haystacks.set(e, h);
+  }
+  return h;
+}
+
+export function filterExercises(
+  list: CatalogExercise[],
+  f: ExerciseFilter,
+  _lang: Lang,
+): CatalogExercise[] {
+  const words = f.query
+    ? norm(f.query.trim()).split(/\s+/).filter(Boolean)
+    : [];
   return list.filter((e) => {
-    if (q) {
-      const t = e.texts[lang] ?? e.texts.de;
-      const hay = [t?.name ?? '', ...(t?.synonyms ?? []), e.texts.de?.name ?? '', e.texts.en?.name ?? ''].map(norm).join(' ');
-      if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
+    if (words.length) {
+      const hay = haystack(e);
+      if (!words.every((w) => hay.includes(w))) return false;
     }
-    if (f.muscles?.length && !f.muscles.some((m) => e.primaryMuscles.includes(m) || e.secondaryMuscles.includes(m))) return false;
-    if (f.goals?.length && !f.goals.some((g) => e.goals.includes(g))) return false;
+    if (
+      f.muscles?.length &&
+      !f.muscles.some(
+        (m) => e.primaryMuscles.includes(m) || e.secondaryMuscles.includes(m),
+      )
+    )
+      return false;
+    if (f.goals?.length && !f.goals.some((g) => e.goals.includes(g)))
+      return false;
     if (f.levels?.length && !f.levels.includes(e.level)) return false;
-    if (f.locations?.length && !f.locations.some((l) => e.locations.includes(l))) return false;
+    if (
+      f.locations?.length &&
+      !f.locations.some((l) => e.locations.includes(l))
+    )
+      return false;
     if (f.equipment?.length) {
-      const noneOk = f.equipment.includes('none') && e.equipment.length === 0;
-      const eqOk = e.equipment.some((q2) => (f.equipment as string[]).includes(q2));
+      const noneOk = f.equipment.includes("none") && e.equipment.length === 0;
+      const eqOk = e.equipment.some((q2) =>
+        (f.equipment as string[]).includes(q2),
+      );
       if (!noneOk && !eqOk) return false;
     }
     return true;
@@ -157,7 +235,11 @@ export function filterExercises(list: CatalogExercise[], f: ExerciseFilter, lang
 }
 
 /** Sortierung: Hauptmuskel-Treffer zuerst, dann alphabetisch */
-export function sortExercises(list: CatalogExercise[], lang: Lang, muscles?: string[]) {
+export function sortExercises(
+  list: CatalogExercise[],
+  lang: Lang,
+  muscles?: string[],
+) {
   return [...list].sort((a, b) => {
     if (muscles?.length) {
       const pa = a.primaryMuscles.some((m) => muscles.includes(m)) ? 0 : 1;

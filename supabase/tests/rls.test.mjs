@@ -8,7 +8,7 @@ create role anon; create role authenticated; create role service_role;
 create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.uid', true),'')::uuid $$;
 grant usage on schema auth to authenticated, anon; grant execute on function auth.uid() to authenticated, anon;`);
 const dir = new URL('../migrations/', import.meta.url);
-for (const f of ['0001_init.sql', '0002_coach_limit.sql', '0003_user_data.sql']) await db.exec(fs.readFileSync(new URL(f, dir), 'utf8'));
+for (const f of ['0001_init.sql', '0002_coach_limit.sql', '0003_user_data.sql', '0004_exercises.sql']) await db.exec(fs.readFileSync(new URL(f, dir), 'utf8'));
 const A='11111111-1111-1111-1111-111111111111', B='22222222-2222-2222-2222-222222222222';
 await db.exec(`insert into auth.users values ('${A}'),('${B}'); grant usage on schema public to authenticated, anon; grant select, insert, update, delete on public.user_data to anon; -- wie Supabase-Standard`);
 const as = async (uid, role='authenticated') => db.exec(`reset role; select set_config('request.jwt.uid','${uid}',false); set role ${role};`);
@@ -31,5 +31,15 @@ await db.exec('reset role');
 const users=(await db.query('select id from auth.users')).rows.map(x=>x.id);
 const data=(await db.query('select user_id from public.user_data')).rows.map(x=>x.user_id);
 check('Konto löschen: A und seine Daten weg, B bleibt', !users.includes(A) && users.includes(B) && !data.includes(A) && data.includes(B));
+
+// Übungsbibliothek: alle lesen nur freigegebene, niemand schreibt aus der App
+await db.exec(`reset role; insert into public.exercises(id,status,pattern,level) values ('ok1','freigegeben','squat','beginner'),('draft1','entwurf','squat','beginner'),('old1','veraltet','squat','beginner'); grant insert, update, delete on public.exercises to anon, authenticated; -- wie Supabase-Standard`);
+await as('', 'anon'); rows=(await db.query('select id from public.exercises order by id')).rows.map(x=>x.id);
+check('Bibliothek: Entwürfe sind unsichtbar', !rows.includes('draft1') && rows.includes('ok1') && rows.includes('old1'));
+try { await db.query(`insert into public.exercises(id,status,pattern,level) values ('x','freigegeben','squat','beginner')`); check('Bibliothek: niemand kann aus der App Übungen anlegen', false);} catch { check('Bibliothek: niemand kann aus der App Übungen anlegen', true); }
+await as(B); r=await db.query(`update public.exercises set status='entwurf' where id='ok1'`); check('Bibliothek: angemeldete Nutzer können nichts ändern', r.affectedRows===0);
+r=await db.query(`delete from public.exercises where id='ok1'`); check('Bibliothek: angemeldete Nutzer können nichts löschen', r.affectedRows===0);
+await db.exec(`reset role; update public.exercises set pattern='hinge' where id='ok1'`);
+rows=(await db.query(`select version from public.exercises where id='ok1'`)).rows; check('Bibliothek: Änderung erhöht die Version', rows[0].version===2);
 console.log(out.join('\n'));
 if (out.some((l) => l.startsWith('FAIL'))) process.exit(1);

@@ -14,6 +14,7 @@ import { useColorScheme } from "react-native";
 
 import { de, type Dictionary } from "@/i18n/de";
 import { en } from "@/i18n/en";
+import { loadCachedCatalog, refreshCatalog } from "@/lib/exerciseStore";
 import { generatePlan } from "@/lib/planGenerator";
 import type { LevelTestRun } from "@/lib/levelTest";
 import type { VisionSetRecord } from "@/lib/pose/summary";
@@ -173,6 +174,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         () => undefined,
       );
   }, [state, ready]);
+
+  // Übungsbibliothek: zuerst den Stand vom Handy, dann (falls verbunden) nur die Änderungen aus der Datenbank
+  useEffect(() => {
+    loadCachedCatalog().then(() =>
+      supabase ? refreshCatalog(supabase) : undefined,
+    );
+  }, []);
 
   // ---------- Online-Konto und Sicherung ----------
   const [account, setAccount] = useState<{ id: string; email: string } | null>(
