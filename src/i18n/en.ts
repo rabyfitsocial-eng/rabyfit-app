@@ -237,7 +237,7 @@ export const en: Dictionary = {
   levelTest: {
     eyebrow: 'About 10 minutes',
     title: 'Level test',
-    intro: 'Five short tests show where you are right now. Then we adjust sets and exercises to your level. You can repeat it any time.',
+    intro: 'Five short tests show where you are right now. Then we adjust the volume of your plan to your level. You can repeat it any time.',
     notNow: 'not now',
     skippedHealth: 'Because of your health check answers, we skip the greyed-out tests for now.',
     blockedRedFlag: 'Because of your health check answers: please check with a doctor before the test whether and how you can train.',
@@ -260,7 +260,7 @@ export const en: Dictionary = {
     levelText: {
       beginner: 'Good starting point! We start with a few fewer sets and build up step by step.',
       intermediate: 'Solid base. Your plan stays at the normal volume.',
-      advanced: 'Strong numbers! Your plan gets one more set per exercise.',
+      advanced: 'Strong numbers! Your plan gets more volume, as far as your training time allows.',
     },
     band: 'Average: {{low}} to {{high}}',
     provisional: 'These limits are provisional and are still being reviewed by our coach. This is a fitness rating, not a health measurement.',

@@ -235,7 +235,7 @@ export const de = {
   levelTest: {
     eyebrow: 'Ca. 10 Minuten',
     title: 'Level-Test',
-    intro: 'Fünf kurze Tests zeigen, wo du gerade stehst. Danach passen wir Sätze und Übungen an dein Level an. Du kannst den Test jederzeit wiederholen.',
+    intro: 'Fünf kurze Tests zeigen, wo du gerade stehst. Danach passen wir den Umfang deines Plans an dein Level an. Du kannst den Test jederzeit wiederholen.',
     notNow: 'nicht jetzt',
     skippedHealth: 'Wegen deiner Angaben im Gesundheits-Check lassen wir ausgegraute Tests vorerst weg.',
     blockedRedFlag: 'Wegen deiner Angaben im Gesundheits-Check: Bitte kläre vor dem Test ärztlich ab, ob und wie du trainieren kannst.',
@@ -258,7 +258,7 @@ export const de = {
     levelText: {
       beginner: 'Guter Startpunkt! Wir beginnen mit etwas weniger Sätzen und bauen Schritt für Schritt auf.',
       intermediate: 'Solide Basis. Dein Plan bleibt beim normalen Umfang.',
-      advanced: 'Starke Werte! Dein Plan bekommt einen Satz mehr pro Übung.',
+      advanced: 'Starke Werte! Dein Plan bekommt mehr Umfang, soweit deine Trainingszeit es zulässt.',
     },
     band: 'Mittel: {{low}} bis {{high}}',
     provisional: 'Die Grenzwerte sind vorläufig und werden noch von unserem Trainer geprüft. Das ist eine Fitness-Einstufung, keine Gesundheitsmessung.',

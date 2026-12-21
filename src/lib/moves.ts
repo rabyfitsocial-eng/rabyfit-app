@@ -29,7 +29,7 @@ export type Pose = {
   hy?: number;
 };
 
-export type Prop = 'none' | 'bar' | 'dumbbell' | 'pullupBar' | 'bench';
+export type Prop = 'none' | 'bar' | 'dumbbell' | 'pullupBar' | 'bench' | 'chair';
 export type Segment = 'shin' | 'thigh' | 'torso' | 'arm';
 
 export type Move = {
@@ -200,6 +200,31 @@ const BY_EXERCISE: Record<string, Partial<Move>> = {
   },
 };
 
+// Vorbeugen mit gestreckten Beinen (Beweglichkeitstest, Dehnung hinten)
+BY_EXERCISE.mob_hamstring = {
+  a: P({ ax: 110, upperArm: 180, forearm: 180 }),
+  b: P({ ax: 110, thigh: -8, torso: 115, upperArm: 200, forearm: 200 }),
+  cycleMs: 4000,
+  focus: ['thigh', 'torso'],
+};
+// Aufstehen und Hinsetzen auf einen Stuhl
+BY_EXERCISE.office_sit_stand = {
+  a: P({ upperArm: 135, forearm: 45 }),
+  b: P({ shin: 8, thigh: -90, torso: 25, upperArm: 120, forearm: 60 }),
+  cycleMs: 2400,
+  prop: 'chair',
+  focus: ['thigh'],
+};
+// Einbeinstand (nur für den Level-Test, keine Übung im Katalog)
+BY_EXERCISE.test_single_leg = {
+  a: P({ thigh2: 125, shin2: 200, upperArm: 160, forearm: 20 }),
+  b: P({ thigh2: 122, shin2: 196, torso: 2, upperArm: 158, forearm: 25 }),
+  cycleMs: 3000,
+  hold: true,
+  prop: 'none',
+  focus: ['shin', 'thigh'],
+};
+
 // Brücken-Varianten nutzen denselben Ablauf
 BY_EXERCISE.glute_bridge_single = BY_EXERCISE.glute_bridge;
 BY_EXERCISE.hip_thrust = BY_EXERCISE.glute_bridge;
@@ -207,7 +232,8 @@ BY_EXERCISE.db_bench = { ...BY_EXERCISE.bench, prop: 'dumbbell' };
 
 export function moveFor(exerciseId: string): Move | null {
   const ex = exerciseById(exerciseId);
-  if (!ex) return null;
+  const own = BY_EXERCISE[exerciseId];
+  if (!ex) return own?.a && own.b ? ({ cycleMs: 3000, prop: 'none', focus: [], ...own } as Move) : null;
   const base = BY_PATTERN[ex.pattern];
   return { ...base, ...(BY_EXERCISE[exerciseId] ?? {}) };
 }

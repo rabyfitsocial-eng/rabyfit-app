@@ -25,7 +25,7 @@ export const TEST_DEMO: Record<TestId, string | null> = {
   pushups: 'pushup',
   sitToStand: 'office_sit_stand',
   plank: 'plank',
-  singleLeg: null,
+  singleLeg: 'test_single_leg',
   reach: 'mob_hamstring',
 };
 

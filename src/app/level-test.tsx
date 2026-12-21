@@ -83,7 +83,12 @@ export default function LevelTest() {
     const kind = TEST_KIND[id];
     const demo = TEST_DEMO[id];
     const value = values[id];
-    const setValue = (v: number | undefined) => setValues((p) => ({ ...p, [id]: v }));
+    const setValue = (v: number | undefined) => {
+      // Einbeinstand höchstens 60 s; ein eingetragener Wert hebt „übersprungen“ wieder auf
+      const clean = v !== undefined && id === 'singleLeg' ? Math.min(60, v) : v;
+      setValues((p) => ({ ...p, [id]: clean }));
+      setUserSkipped((p) => p.filter((x) => x !== id));
+    };
     const next = () => go(phase.index + 1);
     return (
       <Screen
@@ -98,7 +103,7 @@ export default function LevelTest() {
           </Card>
         )}
         <T>{t(`levelTest.tests.${id}.how`)}</T>
-        {id === 'pushups' && sex !== 'male' && (
+        {id === 'pushups' && sex === 'female' && (
           <T variant="small" muted>
             {t('levelTest.tests.pushups.kneeHint')}
           </T>
@@ -141,16 +146,18 @@ export default function LevelTest() {
       <Card style={{ gap: spacing.md }}>
         {results.map((r) => (
           <View key={r.id} style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.md }}>
               <T style={{ flex: 1 }}>{t(`levelTest.tests.${r.id}.name`)}</T>
-              <T variant="numberSm">{format(r, t)}</T>
+              <T variant={r.id === 'reach' ? 'h3' : 'numberSm'} style={{ flexShrink: 1, textAlign: 'right' }}>
+                {format(r, t)}
+              </T>
             </View>
             <RatingBar rating={r.rating} />
             {r.id !== 'reach' && (
               <T variant="label" faint>
                 {(() => {
                   const [low, high] = bandFor(r.id, age, sex);
-                  return t('levelTest.band', { low, high });
+                  return t('levelTest.band', { low, high: high - 1 });
                 })()}
               </T>
             )}
@@ -260,8 +267,9 @@ function Stopwatch({ max, onStop }: { max: number; onStop: (s: number) => void }
   const { t, colors } = useApp();
   const [start, setStart] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [last, setLast] = useState(0);
   const stopped = useRef(false);
-  const elapsed = start ? Math.min(max, Math.floor((now - start) / 1000)) : 0;
+  const elapsed = start ? Math.min(max, Math.floor((now - start) / 1000)) : last;
   useEffect(() => {
     if (!start) return;
     const id = setInterval(() => setNow(Date.now()), 200);
@@ -271,6 +279,7 @@ function Stopwatch({ max, onStop }: { max: number; onStop: (s: number) => void }
     if (start && elapsed >= max && !stopped.current) {
       stopped.current = true;
       onStop(max);
+      setLast(max);
       setStart(null);
     }
   }, [elapsed, max, start, onStop]);
@@ -284,6 +293,7 @@ function Stopwatch({ max, onStop }: { max: number; onStop: (s: number) => void }
           onPress={() => {
             stopped.current = true;
             onStop(elapsed);
+            setLast(elapsed);
             setStart(null);
           }}
         />

@@ -88,6 +88,13 @@ function Figure({
     <Svg width={height * (200 / 210)} height={height} viewBox="0 0 200 210">
       <Line x1={6} x2={194} y1={GROUND + 5} y2={GROUND + 5} stroke={line} strokeWidth={2} strokeLinecap="round" />
       {move.prop === 'pullupBar' && <Line x1={40} x2={160} y1={14} y2={14} stroke={prop} strokeWidth={5} strokeLinecap="round" />}
+      {move.prop === 'chair' && (
+        <>
+          <Rect x={46} y={GROUND - 42} width={46} height={7} rx={3} fill={prop} opacity={0.6} />
+          <Line x1={50} y1={GROUND - 36} x2={50} y2={GROUND + 4} stroke={prop} strokeWidth={4} opacity={0.6} />
+          <Line x1={88} y1={GROUND - 36} x2={88} y2={GROUND + 4} stroke={prop} strokeWidth={4} opacity={0.6} />
+        </>
+      )}
       {move.prop === 'bench' && <Rect x={20} y={GROUND - 26} width={120} height={8} rx={4} fill={prop} opacity={0.6} />}
       {/* hinteres Bein */}
       <G opacity={0.55}>
