@@ -155,7 +155,7 @@ export const de = {
   },
   onboarding: {
     welcomeTitle: 'Training, das in deinen Alltag passt.',
-    welcomeText: 'Ob Büro, Schicht oder Verein: 8 kurze Fragen, dann steht dein Plan. Er richtet sich nach deinem Leben, nicht umgekehrt.',
+    welcomeText: 'Ob Büro, Schicht oder Verein: 9 kurze Fragen, dann steht dein Plan. Er richtet sich nach deinem Leben, nicht umgekehrt.',
     start: "Los geht's",
     language: 'Sprache',
     stepOf: 'Frage {{n}} von {{total}}',

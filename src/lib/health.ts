@@ -53,7 +53,7 @@ const REGION_LOAD: Record<BodyRegion, { patterns: Pattern[]; ids: string[] }> = 
     ids: ['deadlift', 'back_squat', 'kb_swing', 'row_bb', 'ohp', 'russian_twist', 'mb_rot_throw', 'back_extension'],
   },
   hip: { patterns: ['power', 'speed', 'lunge'], ids: ['deadlift', 'back_squat', 'kb_swing'] },
-  knee: { patterns: ['power', 'speed', 'conditioning', 'lunge'], ids: ['back_squat', 'leg_press', 'mob_lunge_rot'] },
+  knee: { patterns: ['squat', 'power', 'speed', 'conditioning', 'lunge'], ids: ['leg_press', 'mob_lunge_rot', 'office_sit_stand', 'burpee_iv', 'sprawl_iv'] },
   ankle_foot: { patterns: ['power', 'speed', 'conditioning', 'calf'], ids: ['walking_lunge', 'split_squat', 'office_calf'] },
 };
 

@@ -157,7 +157,7 @@ export const en: Dictionary = {
   },
   onboarding: {
     welcomeTitle: 'Training that fits your everyday life.',
-    welcomeText: 'Office, shifts or team practice: 8 short questions and your plan is ready. It adapts to your life, not the other way round.',
+    welcomeText: 'Office, shifts or team practice: 9 short questions and your plan is ready. It adapts to your life, not the other way round.',
     start: "Let's go",
     language: 'Language',
     stepOf: 'Question {{n}} of {{total}}',

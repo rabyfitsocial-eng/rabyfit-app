@@ -32,7 +32,7 @@ test('Gesundheit: frische Knieverletzung lässt Sprünge, Sprints und Ausfallsch
   const ids = planIds({ ...base, health: hc({ injuries: [{ region: 'knee', kinds: ['surgery'], status: 'recent' }] }) });
   for (const id of ids) {
     const p = exerciseById(id)!.pattern;
-    assert.ok(!['power', 'speed', 'lunge', 'conditioning'].includes(p), `${id} sollte bei frischer Knieverletzung fehlen`);
+    assert.ok(!['squat', 'power', 'speed', 'lunge', 'conditioning'].includes(p), `${id} sollte bei frischer Knieverletzung fehlen`);
   }
   assert.ok(generatePlan({ ...base, health: hc({ injuries: [{ region: 'knee', kinds: ['surgery'], status: 'recent' }] }) }).hints.some((h) => h.de.includes('Knie')));
 });
