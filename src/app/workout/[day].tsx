@@ -235,16 +235,27 @@ export default function Workout() {
 }
 
 function NumberInput({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
-  const { colors } = useApp();
+  const { colors, lang } = useApp();
+  // Eingabetext separat halten, damit "2," beim Tippen von 2,5 nicht verschwindet
+  const shown = value ? (lang === 'de' ? String(value).replace('.', ',') : String(value)) : '';
+  const [text, setText] = useState(shown);
+  useEffect(() => {
+    if (Number(text.replace(',', '.')) !== value) setText(shown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
   return (
     <TextInput
       accessibilityLabel={label}
-      keyboardType="numeric"
+      keyboardType="decimal-pad"
       selectTextOnFocus
-      value={value ? String(value) : ''}
+      value={text}
       placeholder="–"
       placeholderTextColor={colors.textFaint}
-      onChangeText={(s) => onChange(Number(s.replace(',', '.')) || 0)}
+      onChangeText={(s) => {
+        const clean = s.replace(/[^0-9.,]/g, '');
+        setText(clean);
+        onChange(Number(clean.replace(',', '.')) || 0);
+      }}
       style={[font.numberSm, styles.col, styles.input, { color: colors.text, backgroundColor: colors.surfaceAlt }]}
     />
   );

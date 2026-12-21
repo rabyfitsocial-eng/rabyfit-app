@@ -78,6 +78,7 @@ export const de = {
     why: 'Warum diese Zahl?',
     whyText: '{{score}} ist der Durchschnitt deiner 4 Angaben ({{avg}} von 5). Keine Gesundheitsmessung.',
     advice: {
+      doneToday: 'Heute schon trainiert, stark! Jetzt zählt Erholung: etwas Beweglichkeit, genug trinken und gut schlafen.',
       train: 'Gute Voraussetzungen. Trainier heute wie geplant.',
       trainLighter: 'Trainier heute etwas leichter: 1 Satz weniger pro Übung, und am Ende 5 Minuten Beweglichkeit.',
       recover: 'Heute lieber Erholung: lockere Beweglichkeit, ein Spaziergang oder die Büro-Pause. Dein Plan wartet auf morgen.',

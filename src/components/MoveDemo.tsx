@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 import Svg, { Circle, G, Line, Rect } from 'react-native-svg';
 
 import { T } from '@/components/ui';
@@ -15,9 +15,21 @@ export function MoveDemo({ exerciseId, color, height = 170, caption = true }: { 
   const { t, colors } = useApp();
   const move = useMemo(() => moveFor(exerciseId), [exerciseId]);
   const [ms, setMs] = useState(0);
+  const [reduce, setReduce] = useState(false);
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (!move) return;
+    if (reduce) {
+      // Bewegung reduziert: Endposition stehend zeigen
+      setMs(move.hold ? 0 : move.cycleMs / 2);
+      return;
+    }
     let raf = 0;
     let last = 0;
     const start = Date.now();
@@ -32,7 +44,7 @@ export function MoveDemo({ exerciseId, color, height = 170, caption = true }: { 
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [move]);
+  }, [move, reduce]);
 
   if (!move) return null;
   return (

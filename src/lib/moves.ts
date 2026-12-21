@@ -63,8 +63,8 @@ const BY_PATTERN: Record<Pattern, Move> = {
     focus: ['thigh', 'torso'],
   },
   push_h: {
-    a: P({ ax: 30, ay: GROUND - 4, shin: 65, thigh: 65, torso: 65, hx: 141, hy: GROUND }),
-    b: P({ ax: 30, ay: GROUND - 4, shin: 80, thigh: 80, torso: 80, hx: 141, hy: GROUND }),
+    a: P({ ax: 30, ay: GROUND - 11, shin: 65, thigh: 65, torso: 65, hx: 141, hy: GROUND, foot: 150 }),
+    b: P({ ax: 30, ay: GROUND - 11, shin: 80, thigh: 80, torso: 80, hx: 141, hy: GROUND, foot: 150 }),
     cycleMs: 2600,
     prop: 'none',
     focus: ['torso', 'arm'],
@@ -106,8 +106,8 @@ const BY_PATTERN: Record<Pattern, Move> = {
   },
   core: {
     // Unterarmstütz
-    a: P({ ax: 30, ay: GROUND - 4, shin: 78, thigh: 78, torso: 78, upperArm: 180, forearm: 90, foot: 170 }),
-    b: P({ ax: 30, ay: GROUND - 4, shin: 77, thigh: 77, torso: 79, upperArm: 180, forearm: 90, foot: 170 }),
+    a: P({ ax: 30, ay: GROUND - 11, shin: 78, thigh: 78, torso: 78, upperArm: 180, forearm: 90, foot: 150 }),
+    b: P({ ax: 30, ay: GROUND - 11, shin: 77, thigh: 77, torso: 79, upperArm: 180, forearm: 90, foot: 150 }),
     cycleMs: 3000,
     hold: true,
     prop: 'none',

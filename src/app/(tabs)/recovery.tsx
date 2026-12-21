@@ -173,9 +173,11 @@ function Rating({ k, value, onChange }: { k: Key; value?: number; onChange: (v: 
 }
 
 function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; onTrain: (light: boolean) => void }) {
-  const { t, colors, lang } = useApp();
+  const { t, colors, lang, logs } = useApp();
   const score = readinessScore(c);
   const advice = adviceFor(c);
+  // Heute schon trainiert? Dann keine erneute Trainingsaufforderung
+  const trainedToday = logs.some((l) => localDay(new Date(l.date)) === localDay());
   const avg = ((c.form + c.sleep + c.muscles + c.load) / 4).toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 });
   return (
     <View style={{ gap: spacing.md }}>
@@ -202,8 +204,8 @@ function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; onTrai
         {t('recovery.whyText', { score, avg })}
       </T>
       <Card style={{ gap: spacing.md, backgroundColor: colors.recoverySoft }}>
-        <T>{t(`recovery.advice.${advice}`)}</T>
-        {advice === 'recover' ? (
+        <T>{trainedToday ? t('recovery.advice.doneToday') : t(`recovery.advice.${advice}`)}</T>
+        {trainedToday || advice === 'recover' ? (
           <Button title={t('recovery.startMobility')} icon="leaf-outline" onPress={() => router.push('/office-break')} />
         ) : (
           <Button title={advice === 'trainLighter' ? t('recovery.startLight') : t('recovery.startTraining')} icon="arrow-forward" onPress={() => onTrain(advice === 'trainLighter')} />

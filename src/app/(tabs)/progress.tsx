@@ -152,7 +152,7 @@ export default function Progress() {
                     {exerciseById(pr.exerciseId)?.name[lang]}
                   </T>
                   <T variant="numberSm" accent>
-                    {pr.weight} kg × {pr.reps}
+                    {pr.weight > 0 ? `${pr.weight} kg × ${pr.reps}` : exerciseById(pr.exerciseId)?.timed ? `${pr.reps} s` : `${pr.reps} ${t('workout.reps')}`}
                   </T>
                 </View>
               </View>

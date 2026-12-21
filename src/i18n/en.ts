@@ -80,6 +80,7 @@ export const en: Dictionary = {
     why: 'Why this number?',
     whyText: '{{score}} is the average of your 4 answers ({{avg}} out of 5). Not a health measurement.',
     advice: {
+      doneToday: 'Already trained today, nice! Now recovery counts: some mobility, enough water and good sleep.',
       train: 'Good conditions. Train as planned today.',
       trainLighter: 'Go a bit lighter today: 1 set less per exercise, plus 5 minutes of mobility at the end.',
       recover: 'Better recover today: easy mobility, a walk or the office break. Your plan will wait for tomorrow.',

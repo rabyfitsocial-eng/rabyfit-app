@@ -32,16 +32,16 @@ export function totalVolume(log: WorkoutLog) {
   );
 }
 
-/** Beste Last pro Übung (höchstes Gewicht eines erledigten Satzes). */
+/** Beste Leistung pro Übung: höchstes Gewicht eines erledigten Satzes, ohne Gewicht die meisten Wiederholungen. */
 export function personalRecords(logs: WorkoutLog[]) {
   const best = new Map<string, { weight: number; reps: number; date: string }>();
   for (const log of logs) {
     for (const ex of log.exercises) {
       for (const s of ex.sets) {
-        if (!s.done || s.weight <= 0) continue;
+        if (!s.done || (s.weight <= 0 && s.reps <= 0)) continue;
         const cur = best.get(ex.exerciseId);
         if (!cur || s.weight > cur.weight || (s.weight === cur.weight && s.reps > cur.reps)) {
-          best.set(ex.exerciseId, { weight: s.weight, reps: s.reps, date: log.date });
+          best.set(ex.exerciseId, { weight: Math.max(0, s.weight), reps: s.reps, date: log.date });
         }
       }
     }
