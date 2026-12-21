@@ -40,3 +40,14 @@ test('Filter: Suche, Kombination und Sortierung', () => {
   assert.ok(sorted[0].primaryMuscles.includes('triceps'), 'Hauptmuskel-Treffer zuerst');
   assert.equal(filterExercises(CATALOG, {}, 'de').length, CATALOG.length);
 });
+
+test('Körperkarte: jede Fläche hat eine gültige Muskel-Kennung mit Übungen', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(require.resolve('../../src/components/BodyMap.tsx'), 'utf8');
+  const ids = [...src.matchAll(/^\s{2}([a-z_]+): \[\{ kind/gm)].map((m) => m[1]);
+  assert.ok(ids.length >= 15, `zu wenige Flächen: ${ids.length}`);
+  for (const id of ids) {
+    assert.ok(muscleById(id), `unbekannte Kennung ${id}`);
+    assert.ok(filterExercises(CATALOG, { muscles: [id] }, 'de').length > 0, `keine Übung für ${id}`);
+  }
+});

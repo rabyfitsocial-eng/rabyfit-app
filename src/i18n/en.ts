@@ -129,6 +129,16 @@ export const en: Dictionary = {
       slowDown: 'Slower on the way down',
     },
   },
+  bodymap: {
+    intro: 'Tap a muscle to see every exercise that trains it.',
+    front: 'Front',
+    back: 'Back',
+    tapHint: 'Tap a muscle group',
+    exercisesFor: 'Exercises for {{muscle}}',
+    showAll: 'Show all {{n}} exercises',
+    recentTitle: 'Load over the last 3 days',
+    musclesTitle: 'Muscles worked',
+  },
   areas: {
     recoveryEyebrow: 'Recovery and mobility',
     recoveryIntro: 'Short sessions that loosen you up and help you get ready for your next workout.',

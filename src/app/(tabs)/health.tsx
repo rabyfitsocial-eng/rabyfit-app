@@ -1,38 +1,60 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { ExerciseList } from '@/components/ExerciseList';
-import { Card, Screen, Section, T } from '@/components/ui';
+import { BodyMap, type BodyView } from '@/components/BodyMap';
+import { ExerciseRow } from '@/components/ExerciseRow';
+import { Button, Card, Chip, Screen, Section, T } from '@/components/ui';
+import { CATALOG, filterExercises, sortExercises } from '@/lib/catalog';
+import { muscleById } from '@/lib/muscles';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
 /**
- * Health & Prevention: Stabilität, Haltung und Belastbarkeit (Fitness-Wording, keine medizinischen Aussagen).
- * Die Körperkarte kommt in einem eigenen Ausbauschritt.
+ * Health & Prevention mit interaktiver Körperkarte: Muskel antippen, passende Übungen sehen.
+ * Fitness-Wording, keine medizinischen Aussagen.
  */
-const STABILITY = ['bird_dog', 'dead_bug', 'side_plank', 'glute_bridge', 'back_extension', 'plank'];
-
 export default function Health() {
-  const { t, colors } = useApp();
+  const { t, lang, colors } = useApp();
+  const [view, setView] = useState<BodyView>('front');
+  const [muscle, setMuscle] = useState<string | null>(null);
+
+  const matches = useMemo(
+    () => (muscle ? sortExercises(filterExercises(CATALOG, { muscles: [muscle] }, lang), lang, [muscle]) : []),
+    [muscle, lang],
+  );
+
   return (
     <Screen eyebrow={t('areas.healthEyebrow')} title={t('tabs.health')}>
-      <T muted>{t('areas.healthIntro')}</T>
+      <T muted>{t('bodymap.intro')}</T>
 
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.preventionSoft }}>
-        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="body-outline" size={22} color={colors.prevention} />
+      <Card style={{ gap: spacing.md, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Chip label={t('bodymap.front')} selected={view === 'front'} onPress={() => setView('front')} />
+          <Chip label={t('bodymap.back')} selected={view === 'back'} onPress={() => setView('back')} />
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <T variant="h3">{t('areas.bodyMap')}</T>
-          <T variant="small" muted>
-            {t('areas.bodyMapSoon')}
-          </T>
-        </View>
+        <BodyMap view={view} selected={muscle} color={colors.prevention} onSelect={(m) => setMuscle(m === muscle ? null : m)} />
+        <T variant="small" muted style={{ textAlign: 'center' }}>
+          {muscle ? muscleById(muscle)?.name[lang] : t('bodymap.tapHint')}
+        </T>
       </Card>
 
-      <Section title={t('areas.stability')}>
-        <ExerciseList ids={STABILITY} color={colors.prevention} />
-      </Section>
+      {muscle && (
+        <Section title={t('bodymap.exercisesFor', { muscle: muscleById(muscle)?.name[lang] ?? '' })}>
+          <View style={{ gap: spacing.sm }}>
+            {matches.slice(0, 5).map((e) => (
+              <ExerciseRow key={e.id} exercise={e} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.id } })} />
+            ))}
+            {matches.length > 5 && (
+              <Button
+                title={t('bodymap.showAll', { n: matches.length })}
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/exercises', params: { muscle } })}
+              />
+            )}
+          </View>
+        </Section>
+      )}
 
       <T variant="small" faint>
         {t('areas.noMedical')}

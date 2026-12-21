@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { BodyMap } from '@/components/BodyMap';
 import { ExerciseList } from '@/components/ExerciseList';
 import { ReadinessRing } from '@/components/ReadinessRing';
 import { Button, Card, Screen, Section, T } from '@/components/ui';
@@ -25,6 +26,8 @@ export default function Recovery() {
   const [draft, setDraft] = useState<Partial<Record<Key, number>>>({});
   const mobility = EXERCISES.filter((e) => e.pattern === 'mobility').map((e) => e.id);
   const recent = recentMuscleLoad(logs, catalogById).slice(0, 8);
+  const maxLoad = Math.max(1, ...recent.map((r) => r.sets));
+  const loadMap = Object.fromEntries(recent.map((r) => [r.muscle, 0.3 + (0.7 * r.sets) / maxLoad]));
 
   const showForm = !today || editing;
   const complete = KEYS.every((k) => draft[k]);
@@ -59,6 +62,19 @@ export default function Recovery() {
           }}
           onTrain={(light) => plan && router.push({ pathname: '/workout/[day]', params: { day: nextPlanDay(plan, logs).id, ...(light ? { light: '1' } : {}) } })}
         />
+      )}
+
+      {recent.length > 0 && (
+        <Card style={{ alignItems: 'center', gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', gap: spacing.lg }}>
+            {(['front', 'back'] as const).map((v) => (
+              <BodyMap key={v} view={v} height={220} color={colors.recovery} highlight={loadMap} onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })} />
+            ))}
+          </View>
+          <T variant="small" muted>
+            {t('bodymap.recentTitle')}
+          </T>
+        </Card>
       )}
 
       <Section title={t('recovery.recent')}>

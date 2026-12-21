@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
+import { BodyMap } from '@/components/BodyMap';
 import { areaOf, ExerciseRow } from '@/components/ExerciseRow';
 import { Button, Card, Chip, Screen, Section, T } from '@/components/ui';
 import { catalogById, exerciseName, type View3 } from '@/lib/catalog';
@@ -73,6 +74,23 @@ export default function ExerciseDetail() {
       </Card>
 
       {/* Muskeln */}
+      <Card style={{ alignItems: 'center', gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', gap: spacing.lg }}>
+          {(['front', 'back'] as const).map((v) => (
+            <BodyMap
+              key={v}
+              view={v}
+              height={220}
+              color={color}
+              highlight={Object.fromEntries([...e.secondaryMuscles.map((m) => [m, 0.4]), ...e.primaryMuscles.map((m) => [m, 1])])}
+              onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })}
+            />
+          ))}
+        </View>
+        <T variant="small" muted>
+          {t('bodymap.musclesTitle')}
+        </T>
+      </Card>
       <Section title={t('library.primary')}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {e.primaryMuscles.map((m) => (

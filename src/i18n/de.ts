@@ -127,6 +127,16 @@ export const de = {
       slowDown: 'Langsamer nach unten',
     },
   },
+  bodymap: {
+    intro: 'Tippe auf einen Muskel und sieh alle Übungen, die ihn trainieren.',
+    front: 'Vorne',
+    back: 'Hinten',
+    tapHint: 'Tippe auf eine Muskelgruppe',
+    exercisesFor: 'Übungen für {{muscle}}',
+    showAll: 'Alle {{n}} Übungen zeigen',
+    recentTitle: 'Belastung der letzten 3 Tage',
+    musclesTitle: 'Beanspruchte Muskeln',
+  },
   areas: {
     recoveryEyebrow: 'Erholung und Beweglichkeit',
     recoveryIntro: 'Kurze Einheiten, die dich lockerer machen und dir helfen, fürs nächste Training bereit zu sein.',
