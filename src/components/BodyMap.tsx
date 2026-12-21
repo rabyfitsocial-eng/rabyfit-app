@@ -50,7 +50,7 @@ const BASE_LEFT = [
 
 function ShapeEl({ s, fill, stroke }: { s: Shape; fill: string; stroke: string }) {
   if (s.kind === 'ellipse')
-    return <Ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} fill={fill} stroke={stroke} strokeWidth={1} rotation={s.rot ?? 0} origin={`${s.cx}, ${s.cy}`} />;
+    return <Ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} fill={fill} stroke={stroke} strokeWidth={1} transform={s.rot ? `rotate(${s.rot} ${s.cx} ${s.cy})` : undefined} />;
   if (s.kind === 'rect') return <Rect x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} fill={fill} stroke={stroke} strokeWidth={1} />;
   return <Path d={s.d} fill={fill} stroke={stroke} strokeWidth={1} />;
 }

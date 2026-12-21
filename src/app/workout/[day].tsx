@@ -76,8 +76,18 @@ export default function Workout() {
     setSets((prev) => {
       const out: Record<string, LoggedSet[]> = {};
       day.exercises.forEach((e) => {
+        // Eingetragene Werte bleiben erhalten; nur die Anzahl der Sätze passt sich an (Zeitwahl)
         const had = prev[e.exerciseId];
-        out[e.exerciseId] = had && had.some((x) => x.done) ? had : buildSets(e);
+        if (!had) {
+          out[e.exerciseId] = buildSets(e);
+          return;
+        }
+        const count = Math.max(deload ? Math.max(2, e.sets - 1) : e.sets, had.filter((x) => x.done).length);
+        const last = had[had.length - 1];
+        out[e.exerciseId] =
+          count <= had.length
+            ? had.slice(0, count)
+            : [...had, ...Array.from({ length: count - had.length }, () => ({ reps: last.reps, weight: last.weight, done: false }))];
       });
       return out;
     });
