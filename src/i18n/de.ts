@@ -129,6 +129,11 @@ export const de = {
     },
   },
   vision: {
+    goalReached: 'Ziel erreicht',
+    minus: 'Eine Wiederholung weniger',
+    plus: 'Eine Wiederholung mehr',
+    correctHint: 'Falsch gezählt? Hier korrigieren.',
+    corrected: 'Kamera: {{counted}}, korrigiert auf {{n}}',
     title: 'Kamera-Technik-Check',
     kinds: { squat: 'Kniebeuge', pushup: 'Liegestütz' },
     intro: {

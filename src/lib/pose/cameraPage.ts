@@ -96,7 +96,7 @@ function loop() {
     send({ t: 'status', s: 'model' });
     const { FilesetResolver, PoseLandmarker } = await import('${base}/vision_bundle.mjs');
     const files = await FilesetResolver.forVisionTasks('${base}/wasm');
-    const opts = (delegate) => ({ baseOptions: { modelAssetPath: '${model}', delegate }, runningMode: 'VIDEO', numPoses: 1 });
+    const opts = (delegate) => ({ baseOptions: { modelAssetPath: '${model}', delegate }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
     try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
     catch (e) { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
     send({ t: 'status', s: 'ready' });

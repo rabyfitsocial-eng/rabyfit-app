@@ -131,6 +131,11 @@ export const en: Dictionary = {
     },
   },
   vision: {
+    goalReached: 'Target reached',
+    minus: 'One rep less',
+    plus: 'One rep more',
+    correctHint: 'Miscounted? Correct it here.',
+    corrected: 'Camera: {{counted}}, corrected to {{n}}',
     title: 'Camera technique check',
     kinds: { squat: 'Squat', pushup: 'Push-up' },
     intro: {

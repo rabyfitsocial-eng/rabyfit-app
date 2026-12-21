@@ -25,6 +25,8 @@ type Settings = {
   vision?: boolean;
   /** Sprachansagen während der Kamera-Analyse */
   visionVoice?: boolean;
+  /** Einführung schon gesehen: aus dem Training direkt live starten */
+  visionIntroSeen?: boolean;
 };
 const DESIGN_VERSION = 2;
 

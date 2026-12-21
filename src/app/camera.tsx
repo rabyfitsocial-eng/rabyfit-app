@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCameraPermissions } from "expo-camera";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Speech from "expo-speech";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -44,6 +44,12 @@ import {
   summarizeSquat,
   type SetSummary,
 } from "@/lib/pose/summary";
+import {
+  initialStable,
+  smoothLandmarks,
+  stabilize,
+  type StableQuality,
+} from "@/lib/pose/filter";
 import { publishVision } from "@/lib/pose/visionBus";
 import { useApp } from "@/state/AppState";
 import { BRAND, radius, spacing } from "@/theme/colors";
@@ -84,7 +90,13 @@ export default function CameraCheck() {
   const fromWorkout = params.from === "workout";
   const voice = settings.visionVoice !== false;
 
-  const [started, setStarted] = useState(false);
+  // Aus dem Training und schon einmal gesehen: direkt live starten (weniger Klicks)
+  const [started, setStarted] = useState(
+    fromWorkout && !!settings.visionIntroSeen && Platform.OS !== "web",
+  );
+  const [adjust, setAdjust] = useState(0);
+  const smoothed = useRef<Landmark[] | null>(null);
+  const stable = useRef<StableQuality>(initialStable());
   const [status, setStatus] = useState<"camera" | "model" | "ready" | "error">(
     "camera",
   );
@@ -112,6 +124,18 @@ export default function CameraCheck() {
     [],
   );
 
+  // Direktstart aus dem Training: Kamera-Erlaubnis trotzdem prüfen
+  useEffect(() => {
+    if (!started || !permission || permission.granted) return;
+    if (!permission.canAskAgain) {
+      setStarted(false);
+      return;
+    }
+    requestPermission().then((p) => {
+      if (!p.granted) setStarted(false);
+    });
+  }, [started, permission, requestPermission]);
+
   const say = (text: string) => {
     if (!voice) return;
     Speech.stop();
@@ -121,8 +145,12 @@ export default function CameraCheck() {
     });
   };
 
-  const onPose = (lms: Landmark[] | null, ts: number) => {
-    const qa = assessQuality(kind, lms);
+  const onPose = (raw: Landmark[] | null, ts: number) => {
+    const lms = raw ? smoothLandmarks(smoothed.current, raw) : null;
+    smoothed.current = lms;
+    const qa0 = assessQuality(kind, lms);
+    stable.current = stabilize(stable.current, qa0.quality, qa0.reason);
+    const qa = { quality: stable.current.shown, reason: stable.current.reason };
     setQuality({ q: qa.quality, reason: qa.reason });
     if (!lms || qa.quality === "none") {
       setLive((l) => ({ ...l, cue: "notVisible" }));
@@ -159,7 +187,11 @@ export default function CameraCheck() {
         cue !== "good" && cue !== "notVisible"
           ? `. ${t(`vision.cues.${cue}`)}`
           : "";
-      say(`${reps}${hint}`);
+      const goal =
+        target && reps + adjust === target
+          ? `. ${t("vision.goalReached")}`
+          : "";
+      say(`${reps + adjust}${hint}${goal}`);
       lastSpoken.current = reps;
     }
   };
@@ -193,6 +225,8 @@ export default function CameraCheck() {
     squat.current = initialSquat();
     push.current = initialPushup();
     lastSpoken.current = 0;
+    smoothed.current = null;
+    setAdjust(0);
     setLive({ reps: 0, cue: "good", main: null });
   };
 
@@ -203,6 +237,7 @@ export default function CameraCheck() {
         ? summarizeSquat(squat.current.history, squat.current.reps)
         : summarizePushup(push.current.history, push.current.reps);
     setSummary(s);
+    if (!settings.visionIntroSeen) setSettings({ visionIntroSeen: true });
     if (s.reps > 0)
       saveVisionSet({
         id: `${Date.now()}`,
@@ -329,16 +364,18 @@ export default function CameraCheck() {
         summary={summary}
         exerciseId={exerciseId}
         fromWorkout={fromWorkout}
+        adjust={adjust}
+        onAdjust={(d) => setAdjust((a) => Math.max(-summary.reps, a + d))}
         onAgain={() => {
           resetCounters();
           setSummary(null);
         }}
         onDone={() => {
-          if (fromWorkout && summary.reps > 0)
+          if (fromWorkout && summary.reps + adjust > 0)
             publishVision({
               exerciseId,
               setIndex: Number(params.set) || 0,
-              reps: summary.reps,
+              reps: summary.reps + adjust,
             });
           router.back();
         }}
@@ -429,7 +466,7 @@ export default function CameraCheck() {
             fontFamily: "Inter_700Bold",
           }}
         >
-          {live.reps}
+          {live.reps + adjust}
           {target ? (
             <T style={{ color: "#B09A85", fontSize: 20 }}> / {target}</T>
           ) : null}
@@ -440,6 +477,23 @@ export default function CameraCheck() {
             ? ` · ${t(`vision.main.${kind}`)} ${live.main}°`
             : ""}
         </T>
+      </View>
+      <View style={[styles.adjust, { top: insets.top + 150 }]}>
+        {[-1, 1].map((d) => (
+          <Pressable
+            key={d}
+            accessibilityRole="button"
+            accessibilityLabel={t(d < 0 ? "vision.minus" : "vision.plus")}
+            onPress={() => setAdjust((a) => Math.max(-live.reps, a + d))}
+            style={styles.adjustBtn}
+          >
+            <Ionicons
+              name={d < 0 ? "remove" : "add"}
+              size={20}
+              color={BRAND.cream}
+            />
+          </Pressable>
+        ))}
       </View>
       <View style={[styles.privacy, { top: insets.top + 64 }]}>
         <T variant="small" style={{ color: "#D4C3AF", fontSize: 11 }}>
@@ -523,13 +577,18 @@ export function VisionSummary({
   onAgain,
   onDone,
   fromWorkout,
+  adjust = 0,
+  onAdjust,
 }: {
   summary: SetSummary;
   exerciseId: string;
   onAgain: () => void;
   onDone: () => void;
   fromWorkout: boolean;
+  adjust?: number;
+  onAdjust?: (d: number) => void;
 }) {
+  const reps = summary.reps + adjust;
   const { t, lang, colors } = useApp();
   const insets = useSafeAreaInsets();
   const fmtS = (ms: number) =>
@@ -563,7 +622,7 @@ export function VisionSummary({
         </View>
 
         <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          <Kpi value={String(summary.reps)} label={t("vision.kpiReps")} />
+          <Kpi value={String(reps)} label={t("vision.kpiReps")} />
           <Kpi
             value={summary.avgBottom !== null ? `${summary.avgBottom}°` : "–"}
             label={t(`vision.kpiBottom.${summary.kind}`)}
@@ -575,6 +634,36 @@ export function VisionSummary({
             label={t("vision.kpiDown")}
           />
         </View>
+        {onAdjust && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+            }}
+          >
+            <T variant="small" muted style={{ flex: 1 }}>
+              {adjust
+                ? t("vision.corrected", { counted: summary.reps, n: reps })
+                : t("vision.correctHint")}
+            </T>
+            {[-1, 1].map((d) => (
+              <Pressable
+                key={d}
+                accessibilityRole="button"
+                accessibilityLabel={t(d < 0 ? "vision.minus" : "vision.plus")}
+                onPress={() => onAdjust(d)}
+                style={[styles.adjustBtn, { backgroundColor: colors.surface }]}
+              >
+                <Ionicons
+                  name={d < 0 ? "remove" : "add"}
+                  size={20}
+                  color={colors.text}
+                />
+              </Pressable>
+            ))}
+          </View>
+        )}
         {summary.rated < summary.reps && (
           <T variant="small" muted>
             {t("vision.ratedOf", { rated: summary.rated, reps: summary.reps })}
@@ -679,8 +768,8 @@ export function VisionSummary({
       >
         <Button
           title={
-            fromWorkout && summary.reps > 0
-              ? t("vision.takeOver", { n: summary.reps })
+            fromWorkout && reps > 0
+              ? t("vision.takeOver", { n: reps })
               : t("vision.done")
           }
           onPress={onDone}
@@ -760,6 +849,20 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 10,
+  },
+  adjust: {
+    position: "absolute",
+    left: spacing.lg,
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  adjustBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(23,13,8,0.78)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   privacy: {
     position: "absolute",

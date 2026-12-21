@@ -80,3 +80,22 @@ test('Regeldatei: alles vorläufig, nur bekannte Übungen', () => {
   assert.equal(visionKindFor('pushup'), 'pushup');
   assert.equal(visionKindFor('bench'), undefined);
 });
+
+import { initialStable, smoothLandmarks, stabilize } from '../src/lib/pose/filter';
+
+test('Glättung und ruhige Ampel', () => {
+  const a = [{ x: 0.5, y: 0.5, visibility: 1 }];
+  const b = [{ x: 0.6, y: 0.5, visibility: 1 }];
+  assert.ok(Math.abs(smoothLandmarks(a, b)[0].x - 0.56) < 1e-9);
+  assert.equal(smoothLandmarks(a, [{ x: 0.9, y: 0.5, visibility: 1 }])[0].x, 0.9, 'großer Sprung direkt');
+  let s = initialStable();
+  for (let i = 0; i < 4; i++) s = stabilize(s, 'good', 'ok');
+  assert.equal(s.shown, 'none', 'noch nicht umgeschaltet');
+  s = stabilize(s, 'good', 'ok');
+  assert.equal(s.shown, 'good');
+  s = stabilize(s, 'none', 'jointsHidden');
+  s = stabilize(s, 'none', 'jointsHidden');
+  assert.equal(s.shown, 'good');
+  s = stabilize(s, 'none', 'jointsHidden');
+  assert.equal(s.shown, 'none', 'Verschlechterung schneller');
+});
