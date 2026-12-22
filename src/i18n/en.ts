@@ -307,7 +307,7 @@ export const en: Dictionary = {
     title: 'Open workout',
     text: '{{done}} of {{total}} sets done, last on {{when}}. Everything is saved.',
     continue: 'Continue workout',
-    save: 'Save as is',
+    save: 'Save',
     discard: 'Discard',
     discardConfirm: 'Really discard? You will lose {{n}} completed sets.',
     gate: 'You still have another workout open. First decide what should happen with it.',

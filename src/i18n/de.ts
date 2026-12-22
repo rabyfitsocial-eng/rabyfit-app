@@ -305,7 +305,7 @@ export const de = {
     title: 'Offenes Training',
     text: '{{done}} von {{total}} Sätzen erledigt, zuletzt {{when}}. Alles ist gesichert.',
     continue: 'Weitertrainieren',
-    save: 'So speichern',
+    save: 'Speichern',
     discard: 'Verwerfen',
     discardConfirm: 'Wirklich verwerfen? {{n}} erledigte Sätze gehen verloren.',
     gate: 'Du hast noch ein anderes Training offen. Entscheide zuerst, was damit passieren soll.',

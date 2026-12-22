@@ -29,13 +29,19 @@ const allowed = (p: Notifications.NotificationPermissionsStatus) =>
   p.granted ||
   p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 
+/** Android-Kanal anlegen. Klappt das nicht (in Expo Go 58 der Fall), geht die Mitteilung über den Standardkanal. */
 const ensureChannel = async (name: string) => {
-  if (Platform.OS === "android")
+  if (Platform.OS !== "android") return undefined;
+  try {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
       name,
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: PATTERN,
     });
+    return CHANNEL;
+  } catch {
+    return undefined;
+  }
 };
 
 // Planen und Abbrechen nacheinander, damit nach „Pause überspringen“ keine alte Mitteilung übrig bleibt
@@ -54,14 +60,14 @@ export function scheduleRest(
     if (!allowed(await Notifications.getPermissionsAsync())) return;
     const seconds = Math.round((endsAt - Date.now()) / 1000);
     if (seconds < 1) return;
-    await ensureChannel(text.channel);
+    const channelId = await ensureChannel(text.channel);
     await Notifications.scheduleNotificationAsync({
       identifier: ID,
       content: { title: text.title, body: text.body, sound: "default" },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds,
-        channelId: CHANNEL,
+        ...(channelId ? { channelId } : {}),
       },
     });
   });

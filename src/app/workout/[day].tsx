@@ -266,7 +266,9 @@ function Session({
     }));
   const toggleSet = (e: PlannedExercise, i: number) => {
     const done = !live.current.sets[e.exerciseId][i].done;
-    const restEndsAt = done ? startRest(e.restSec) : live.current.restEndsAt;
+    // Haken zurückgenommen: Die Pause dazu endet auch
+    if (!done) cancelRest();
+    const restEndsAt = done ? startRest(e.restSec) : null;
     change((p) => ({
       ...p,
       restEndsAt,

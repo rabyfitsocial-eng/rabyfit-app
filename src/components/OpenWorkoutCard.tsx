@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { Button, Card, T } from "@/components/ui";
+import { planBlock } from "@/lib/health";
 import { doneSets, totalSets } from "@/lib/workoutDraft";
 import { useApp } from "@/state/AppState";
 import { cancelRest } from "@/state/restSignal";
@@ -17,7 +18,7 @@ export function OpenWorkoutCard({
   onContinue?: () => void;
   onClosed?: () => void;
 }) {
-  const { t, lang, colors, logs, finishWorkout } = useApp();
+  const { t, lang, colors, logs, profile, finishWorkout } = useApp();
   const draft = useWorkoutDraft();
   const [confirm, setConfirm] = useState(false);
   if (!draft || !doneSets(draft) || logs.some((l) => l.id === draft.id))
@@ -83,11 +84,14 @@ export function OpenWorkoutCard({
         </>
       ) : (
         <>
-          <Button
-            title={t("open.continue")}
-            icon="arrow-forward"
-            onPress={onContinue ?? resume}
-          />
+          {/* Nach neuen Warnzeichen nur noch speichern oder verwerfen */}
+          {!planBlock(profile?.health) && (
+            <Button
+              title={t("open.continue")}
+              icon="arrow-forward"
+              onPress={onContinue ?? resume}
+            />
+          )}
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <Button
               title={t("open.save")}
