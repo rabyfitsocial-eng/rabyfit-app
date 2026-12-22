@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { AreaBars } from '@/components/AreaBars';
 import { FEATURES } from '@/config/features';
-import { AreaChart, Card, Chip, Divider, Metric, ProgressBar, Screen, Section, T } from '@/components/ui';
+import { AreaChart, Card, Chip, Divider, Metric, Row, Screen, Slashes, Section, T } from '@/components/ui';
 import { MUSCLE_GROUPS } from '@/lib/muscles';
 import { loadTrend, setsPerMuscle, weekStart } from '@/lib/training';
 import { AREAS } from '@/lib/areas';
 import { exerciseById } from '@/lib/exercises';
-import { summarize, type Period } from '@/lib/progress';
+import { bestGain, summarize, type Period } from '@/lib/progress';
 import { personalRecords } from '@/lib/stats';
 import { useApp } from '@/state/AppState';
-import { spacing } from '@/theme/colors';
+import { font, spacing } from '@/theme/colors';
 
 export default function Progress() {
   const { t, lang, weights, logs, plan, checkins, colors } = useApp();
@@ -23,11 +23,12 @@ export default function Progress() {
   const [period, setPeriod] = useState<Period>('week');
   const sum = useMemo(() => summarize(logs, checkins, period), [logs, checkins, period]);
   const prs = personalRecords(logs);
+  const gain = useMemo(() => bestGain(logs), [logs]);
   const last = weights[weights.length - 1];
   const first = weights[0];
   const diff = last && first ? last.kg - first.kg : 0;
   const locale = lang === 'de' ? 'de-DE' : 'en-GB';
-  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' }).replace(' ', '\u00A0');
   const fmt = (n: number, d = 1) => n.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
 
   const now = new Date();
@@ -49,7 +50,23 @@ export default function Progress() {
   const delta = sum.workouts - sum.previousWorkouts;
 
   return (
-    <Screen title={t('progress.title')}>
+    <Screen title={gain ? undefined : t('progress.title')}>
+      {/* Größte Steigerung der letzten 8 Wochen, nur wenn es eine gibt */}
+      {gain && (
+        <View style={{ gap: spacing.sm }}>
+          <Text
+            maxFontSizeMultiplier={1}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[font.giant, { color: colors.text, marginLeft: -4 }]}
+          >
+            +{fmt(gain.delta, gain.delta % 1 ? 1 : 0)}
+          </Text>
+          <T variant="h2" style={{ maxWidth: 320 }}>
+            {t(`progress.gain.${gain.kind}`, { name: exerciseById(gain.exerciseId)?.name[lang] ?? '', date: fmtDate(gain.since) })}
+          </T>
+        </View>
+      )}
       {FEATURES.nutrition && (
         <Card style={{ gap: spacing.md }}>
           <T variant="label" muted>
@@ -114,7 +131,7 @@ export default function Progress() {
             {AREAS.map((a) => (
               <View key={a} style={{ flex: 1, gap: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors[a] }} />
+                  <Slashes done={1} total={1} height={13} color={colors[a]} />
                   <T variant="label" muted numberOfLines={1}>
                     {t(`progress.area.${a}`)}
                   </T>
@@ -148,28 +165,22 @@ export default function Progress() {
 
       {/* Trainingssteuerung: Sätze je Muskel und Belastung */}
       <Section title={t('steer.volumeTitle')}>
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: volume.length ? 0 : spacing.md }}>
           {volume.length === 0 ? (
             <T variant="small" muted>
               {t('steer.volumeEmpty')}
             </T>
           ) : (
             volume.map(([m, n]) => (
-              <View key={m} style={{ gap: 4 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <T variant="small">{MUSCLE_GROUPS.find((g) => g.id === m)?.name[lang] ?? m}</T>
-                  <T variant="small" muted>
-                    {fmt(n, n % 1 ? 1 : 0)}
-                  </T>
-                </View>
-                <ProgressBar progress={n / Math.max(10, volume[0][1])} height={4} />
-              </View>
+              <Row key={m} title={MUSCLE_GROUPS.find((g) => g.id === m)?.name[lang] ?? m} value={fmt(n, n % 1 ? 1 : 0)}>
+                {/* Ein Strich je vollem Satz */}
+                <Slashes done={Math.min(12, Math.floor(n))} total={Math.max(1, Math.min(12, Math.floor(n)))} />
+              </Row>
             ))
           )}
-          <T variant="small" faint>
+          <T variant="small" faint style={{ marginBottom: spacing.xl }}>
             {t('steer.volumeHint')}
           </T>
-          <Divider />
           <T variant="h3">{t('steer.loadTitle')}</T>
           <T variant="small" muted>
             {t('steer.loadText', { now: load.thisWeek, avg: load.avg })}
@@ -179,14 +190,14 @@ export default function Progress() {
               {t('steer.loadJump')}
             </T>
           )}
-        </Card>
+        </View>
       </Section>
 
       <Section title={t('progress.prs')}>
         {prs.length === 0 ? (
           <T muted>{t('progress.noPrs')}</T>
         ) : (
-          <Card style={{ gap: 0, paddingVertical: spacing.sm }}>
+          <Card style={{ gap: 0, paddingTop: 0 }}>
             {prs.map((pr, i) => (
               <View key={pr.exerciseId}>
                 {i > 0 && <Divider />}
@@ -206,7 +217,7 @@ export default function Progress() {
 
       {logs.length > 0 && (
         <Section title={t('progress.history')}>
-          <Card style={{ gap: 0, paddingVertical: spacing.sm }}>
+          <Card style={{ gap: 0, paddingTop: 0 }}>
             {logs.slice(0, 10).map((l, i) => (
               <View key={l.id}>
                 {i > 0 && <Divider />}

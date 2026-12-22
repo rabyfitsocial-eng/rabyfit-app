@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -6,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { BodyMap } from '@/components/BodyMap';
 import { ExerciseList } from '@/components/ExerciseList';
 import { ReadinessRing } from '@/components/ReadinessRing';
-import { Button, Card, Screen, Section, T } from '@/components/ui';
+import { Button, Card, Row, Screen, Section, T } from '@/components/ui';
 import { catalogById } from '@/lib/catalog';
 import { EXERCISES } from '@/lib/exercises';
 import { muscleById } from '@/lib/muscles';
@@ -83,43 +82,23 @@ export default function Recovery() {
             {t('recovery.recentEmpty')}
           </T>
         ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <View>
             {recent.map(({ muscle, sets }) => (
-              <Pressable
+              <Row
                 key={muscle}
-                accessibilityRole="button"
+                title={muscleById(muscle)?.name[lang] ?? muscle}
+                value={Math.max(1, Math.round(sets)) === 1 ? t('recovery.set') : t('recovery.sets', { n: Math.round(sets) })}
                 onPress={() => router.push({ pathname: '/exercises', params: { muscle } })}
-                style={{ backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 8, flexDirection: 'row', gap: 6 }}
-              >
-                <T variant="small" style={{ fontFamily: 'Inter_600SemiBold' }}>
-                  {muscleById(muscle)?.name[lang] ?? muscle}
-                </T>
-                <T variant="small" muted>
-                  {Math.max(1, Math.round(sets)) === 1 ? t('recovery.set') : t('recovery.sets', { n: Math.round(sets) })}
-                </T>
-              </Pressable>
+              />
             ))}
           </View>
         )}
       </Section>
 
-      <Pressable accessibilityRole="button" onPress={() => router.push('/office-break')}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.recoverySoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="cafe-outline" size={22} color={colors.recovery} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T variant="h3">{t('today.officeBreak')}</T>
-            <T variant="small" muted>
-              {t('today.officeBreakText')}
-            </T>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-        </Card>
-      </Pressable>
+      <Row title={t('today.officeBreak')} hint={t('today.officeBreakText')} onPress={() => router.push('/office-break')} />
 
       <Section title={t('areas.mobility')}>
-        <ExerciseList ids={mobility} color={colors.recovery} />
+        <ExerciseList ids={mobility} />
       </Section>
 
       <T variant="small" faint>
@@ -203,12 +182,12 @@ function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; /** Fe
       <T variant="small" muted>
         {t('recovery.whyText', { score, avg })}
       </T>
-      <Card style={{ gap: spacing.md, backgroundColor: colors.recoverySoft }}>
+      <Card style={{ gap: spacing.md, borderTopWidth: 2, borderTopColor: colors.recovery }}>
         <T>{trainedToday ? t('recovery.advice.doneToday') : !onTrain ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`)}</T>
         {trainedToday || !onTrain || advice === 'recover' ? (
-          <Button title={t('recovery.startMobility')} icon="leaf-outline" onPress={() => router.push('/office-break')} />
+          <Button title={t('recovery.startMobility')} onPress={() => router.push('/office-break')} />
         ) : (
-          <Button title={advice === 'trainLighter' ? t('recovery.startLight') : t('recovery.startTraining')} icon="arrow-forward" onPress={() => onTrain(advice === 'trainLighter')} />
+          <Button title={advice === 'trainLighter' ? t('recovery.startLight') : t('recovery.startTraining')} onPress={() => onTrain(advice === 'trainLighter')} />
         )}
       </Card>
       <Pressable accessibilityRole="button" onPress={onEdit} style={{ alignSelf: 'flex-start', paddingVertical: spacing.xs }}>

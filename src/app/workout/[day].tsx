@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from "react-native";
@@ -13,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MoveDemo } from "@/components/MoveDemo";
 import { NoPlanCard } from "@/components/NoPlanCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
-import { Button, IconButton, ProgressBar, Screen, T } from "@/components/ui";
+import { Button, IconButton, ProgressBar, Screen, Slashes, T } from "@/components/ui";
 import { areaOfPattern } from "@/lib/areas";
 import { exerciseById } from "@/lib/exercises";
 import {
@@ -371,16 +372,15 @@ function Session({
                     style={[
                       styles.chip,
                       {
-                        backgroundColor: active
-                          ? colors.accent
-                          : colors.surface,
+                        borderColor: active ? colors.text : colors.line,
+                        backgroundColor: active ? colors.text : "transparent",
                       },
                     ]}
                   >
                     <T
                       variant="label"
                       style={{
-                        color: active ? colors.onAccent : colors.text,
+                        color: active ? colors.bg : colors.text,
                         letterSpacing: 0,
                       }}
                     >
@@ -553,9 +553,6 @@ function Session({
               {ex && (
                 <View
                   style={{
-                    backgroundColor: colors.surface,
-                    borderRadius: radius.lg,
-                    paddingVertical: spacing.md,
                     gap: spacing.xs,
                   }}
                 >
@@ -563,7 +560,7 @@ function Session({
                     <MoveDemo
                       exerciseId={e.exerciseId}
                       color={colors[areaOfPattern(ex.pattern)]}
-                      height={170}
+                      height={210}
                     />
                   )}
                   <Pressable
@@ -615,8 +612,7 @@ function Session({
                     style={[
                       styles.vision,
                       {
-                        borderColor: colors.accentText,
-                        backgroundColor: colors.accentSoft,
+                        borderColor: colors.line,
                       },
                     ]}
                   >
@@ -628,19 +624,54 @@ function Session({
                     <T variant="label" accent style={{ flex: 1 }}>
                       {t("vision.withCamera")}
                     </T>
-                    <T
-                      variant="label"
-                      style={{
-                        color: colors.textMuted,
-                        fontSize: 10,
-                        letterSpacing: 1.4,
-                      }}
-                    >
-                      VISION
-                    </T>
                   </Pressable>
                 )}
-              <View style={[styles.table, { backgroundColor: colors.surface }]}>
+              {/* Der nächste Satz groß: ein Tipp genügt */}
+              {e.exerciseId === currentId &&
+                (() => {
+                  const list = sets[e.exerciseId];
+                  const i = list.findIndex((x) => !x.done);
+                  return (
+                    <View style={{ gap: spacing.md }}>
+                      <View style={styles.focus}>
+                        <Text
+                          maxFontSizeMultiplier={1}
+                          style={[font.giant, { color: colors.text }]}
+                        >
+                          {list[i].reps}
+                        </Text>
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <T variant="h3">
+                            {timed
+                              ? t("workout.secondsLong")
+                              : t("workout.repsLong")}
+                          </T>
+                          {weighted && list[i].weight > 0 && (
+                            <T variant="h3">
+                              {fmtKg(list[i].weight, lang)} kg
+                            </T>
+                          )}
+                          <T muted style={{ marginBottom: spacing.sm }}>
+                            {t("workout.setOf", {
+                              n: i + 1,
+                              total: list.length,
+                            })}
+                          </T>
+                          <Slashes
+                            done={list.filter((x) => x.done).length}
+                            total={list.length}
+                            height={24}
+                          />
+                        </View>
+                      </View>
+                      <Button
+                        title={t("workout.setDone")}
+                        onPress={() => toggleSet(e, i)}
+                      />
+                    </View>
+                  );
+                })()}
+              <View style={styles.table}>
                 <View style={styles.row}>
                   <T
                     variant="label"
@@ -939,9 +970,8 @@ function Session({
         ) : (
           <Button
             title={t("workout.finish")}
-            icon="flag"
             onPress={finish}
-            variant={doneCount ? "primary" : "secondary"}
+            variant={doneCount === total ? "primary" : "secondary"}
           />
         )}
       </View>
@@ -1015,7 +1045,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     gap: spacing.md,
   },
-  table: { borderRadius: radius.lg, padding: spacing.sm, gap: 2 },
+  focus: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  table: { gap: 2, marginHorizontal: -spacing.sm },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -1052,7 +1083,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.sm, borderWidth: 1 },
   rir: {
     flex: 1,
     height: 40,

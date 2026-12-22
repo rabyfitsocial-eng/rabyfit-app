@@ -68,7 +68,7 @@ export default function Health() {
             muscle: muscleById(muscle)?.name[lang] ?? "",
           })}
         >
-          <View style={{ gap: spacing.sm }}>
+          <View>
             {matches.slice(0, 5).map((e) => (
               <ExerciseRow
                 key={e.id}

@@ -44,9 +44,9 @@ const POINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
 export function cameraHtml(o: CameraPageOptions = {}) {
   const base = o.base ?? MEDIAPIPE_BASE;
   const model = o.model ?? POSE_MODEL_URL;
-  const line = o.lineColor ?? "#FF6A1A";
-  const point = o.pointColor ?? "#FBF1E2";
-  const bg = o.background ?? "#24150E";
+  const line = o.lineColor ?? "#D98A55";
+  const point = o.pointColor ?? "#EFE6D8";
+  const bg = o.background ?? "#17100C";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>html,body{margin:0;height:100%;background:${bg};overflow:hidden}#wrap{position:fixed;inset:0}video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.mirror{transform:scaleX(-1)}</style></head>
 <body><div id="wrap"><video id="v" playsinline muted autoplay></video><canvas id="c"></canvas></div>

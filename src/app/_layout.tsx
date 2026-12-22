@@ -1,10 +1,3 @@
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-} from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -18,11 +11,11 @@ import { spacing } from '@/theme/colors';
 function RootNavigator() {
   const { ready, loadFailed, retryLoad, scheme, colors, t } = useApp();
   const [fontsLoaded] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
+    Archivo_400Regular: require('../../assets/fonts/Archivo_400Regular.ttf'),
+    Archivo_500Medium: require('../../assets/fonts/Archivo_500Medium.ttf'),
+    Archivo_600SemiBold: require('../../assets/fonts/Archivo_600SemiBold.ttf'),
+    Archivo_700Bold: require('../../assets/fonts/Archivo_700Bold.ttf'),
+    ArchivoExpanded_700Bold: require('../../assets/fonts/ArchivoExpanded_700Bold.ttf'),
   });
   // Speicher nicht lesbar: nichts überschreiben, sondern noch einmal versuchen lassen
   if (loadFailed && fontsLoaded)

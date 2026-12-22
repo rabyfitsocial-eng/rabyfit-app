@@ -150,3 +150,46 @@ export function summarize(logs: WorkoutLog[], checkins: CheckIn[], period: Perio
     previousWorkouts,
   };
 }
+
+export type Gain = { exerciseId: string; kind: 'reps' | 'weight' | 'seconds'; delta: number; since: string };
+
+/**
+ * Größte Steigerung einer Übung in den letzten 8 Wochen: bester Satz der ersten gegen besten Satz der letzten Einheit.
+ * Mit Gewicht zählt das Gewicht. Ist es gleich, zählen die Wiederholungen. Verglichen wird prozentual.
+ * Ohne echte Steigerung gibt es kein Ergebnis, damit nichts schöngerechnet wird.
+ */
+export function bestGain(logs: WorkoutLog[], now = new Date()): Gain | null {
+  const from = new Date(now);
+  from.setDate(from.getDate() - 56);
+  type Best = { weight: number; reps: number; date: string };
+  const seen = new Map<string, { first: Best; last: Best }>();
+  const sorted = logs
+    .filter((l) => new Date(l.date) >= from && new Date(l.date) <= now)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  for (const log of sorted) {
+    for (const ex of log.exercises) {
+      const done = ex.sets.filter((s) => s.done && s.reps > 0);
+      if (!done.length) continue;
+      const top = done.reduce((a, s) => (s.weight > a.weight || (s.weight === a.weight && s.reps > a.reps) ? s : a));
+      const best = { weight: top.weight, reps: top.reps, date: log.date };
+      const cur = seen.get(ex.exerciseId);
+      if (cur) cur.last = best;
+      else seen.set(ex.exerciseId, { first: best, last: best });
+    }
+  }
+  let result: (Gain & { rel: number }) | null = null;
+  for (const [exerciseId, { first, last }] of seen) {
+    const byWeight = first.weight > 0 && last.weight !== first.weight;
+    // Vorher ohne, jetzt mit Gewicht (oder umgekehrt): nicht vergleichbar
+    if (!byWeight && first.weight !== last.weight) continue;
+    const a = byWeight ? first.weight : first.reps;
+    const delta = (byWeight ? last.weight : last.reps) - a;
+    const rel = delta / a;
+    if (delta <= 0 || (result && rel <= result.rel)) continue;
+    const kind = byWeight ? 'weight' : exerciseById(exerciseId)?.timed ? 'seconds' : 'reps';
+    result = { exerciseId, kind, delta: Math.round(delta * 100) / 100, since: first.date, rel };
+  }
+  if (!result) return null;
+  const { rel: _rel, ...gain } = result;
+  return gain;
+}

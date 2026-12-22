@@ -1,11 +1,11 @@
 import { View } from 'react-native';
-import Svg, { Line, Rect } from 'react-native-svg';
+import Svg, { Line, Path } from 'react-native-svg';
 
 import { T } from '@/components/ui';
 import { AREAS, type Area } from '@/lib/areas';
 import type { Bucket } from '@/lib/progress';
 import { useApp } from '@/state/AppState';
-import { spacing } from '@/theme/colors';
+import { SLANT, spacing } from '@/theme/colors';
 
 /**
  * Gestapelte Balken: erledigte Sätze je Bereich (Fitness unten, Recovery Mitte, Prevention oben).
@@ -26,8 +26,15 @@ export function AreaBars({
   const { colors } = useApp();
   const width = 320;
   const n = buckets.length;
-  const gap = n > 8 ? 6 : 12;
-  const barW = (width - gap * (n - 1)) / n;
+  const gap = n > 8 ? 5 : 9;
+  // Balken lehnen sich wie das Logo nach rechts, oben bleibt dafür Platz
+  const lean = height * SLANT;
+  const barW = (width - lean - gap * (n - 1)) / n;
+  const bar = (x: number, bottom: number, h: number) => {
+    const at = (y: number) => x + (height - y) * SLANT;
+    const top = bottom - h;
+    return `M${at(top)} ${top}H${at(top) + barW}L${at(bottom) + barW} ${bottom}H${at(bottom)}Z`;
+  };
   const totals = buckets.map((b) => AREAS.reduce((s, a) => s + b.sets[a], 0));
   const max = Math.max(1, ...totals);
   const usable = height - 4;
@@ -40,18 +47,19 @@ export function AreaBars({
         {buckets.map((b, i) => {
           const x = i * (barW + gap);
           if (totals[i] === 0) {
-            return <Rect key={i} x={x} y={height - 4} width={barW} height={3} rx={1.5} fill={colors.surfaceAlt} />;
+            return <Path key={i} d={bar(x, height, 3)} fill={colors.line} />;
           }
           let y = height;
           return AREAS.map((a) => {
             const h = (b.sets[a] / max) * usable;
             if (h <= 0) return null;
+            const d = bar(x, y, h);
             y -= h;
-            return <Rect key={`${i}-${a}`} x={x} y={y} width={barW} height={h} rx={3} fill={color[a]} opacity={highlight === undefined || highlight === i ? 1 : 0.75} />;
+            return <Path key={`${i}-${a}`} d={d} fill={color[a]} opacity={highlight === undefined || highlight === i ? 1 : 0.5} />;
           });
         })}
       </Svg>
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{ flexDirection: 'row', paddingRight: `${(lean / width) * 100}%` }}>
         {labels.map((l, i) => (
           <T
             key={i}

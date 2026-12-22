@@ -69,11 +69,11 @@ export default function LevelTest() {
             {allBlocked ? t('levelTest.blockedRedFlag') : t('levelTest.skippedHealth')}
           </T>
         )}
-        <Card style={{ gap: spacing.sm, backgroundColor: colors.fitnessSoft }}>
+        <Card style={{ gap: spacing.sm, borderTopWidth: 2, borderTopColor: colors.accent }}>
           <T variant="h3">{t('levelTest.safetyTitle')}</T>
           <T variant="small">{t('levelTest.safety')}</T>
         </Card>
-        {!allBlocked && <Button title={t('levelTest.start')} icon="arrow-forward" onPress={() => go(0)} />}
+        {!allBlocked && <Button title={t('levelTest.start')} onPress={() => go(0)} />}
       </Screen>
     );
   }
@@ -126,7 +126,7 @@ export default function LevelTest() {
           />
         )}
 
-        <Button title={t('common.next')} icon="arrow-forward" disabled={value === undefined} onPress={next} />
+        <Button title={t('common.next')} disabled={value === undefined} onPress={next} />
         <Button
           title={t('levelTest.skipTest')}
           variant="ghost"
@@ -179,10 +179,10 @@ export default function LevelTest() {
         />
       ) : (
         <>
-          <Card style={{ backgroundColor: colors.fitnessSoft }}>
+          <Card style={{ borderTopWidth: 2, borderTopColor: colors.accent }}>
             <T>{t('levelTest.applied')}</T>
           </Card>
-          <Button title={t('levelTest.toPlan')} icon="arrow-forward" onPress={() => router.replace('/training')} />
+          <Button title={t('levelTest.toPlan')} onPress={() => router.replace('/training')} />
         </>
       )}
     </Screen>

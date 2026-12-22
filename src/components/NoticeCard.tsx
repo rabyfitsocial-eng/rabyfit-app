@@ -7,7 +7,7 @@ export function NoticeCard() {
   const { t, colors, notice, dismissNotice } = useApp();
   if (!notice) return null;
   return (
-    <Card style={{ gap: spacing.md, backgroundColor: colors.accentSoft }}>
+    <Card style={{ gap: spacing.md, borderTopWidth: 2, borderTopColor: colors.accent }}>
       <T variant="h3">{t(`notice.${notice}.title`)}</T>
       <T variant="small">{t(`notice.${notice}.text`)}</T>
       <Button

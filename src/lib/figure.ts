@@ -9,15 +9,15 @@ type Pt = { x: number; y: number };
 export type Shape = { d: string; fill: string; opacity?: number };
 
 const COL = {
-  skin: "#D29B74",
-  skinFar: "#A97855",
-  hair: "#3A2A22",
-  shirt: "#8A97A8",
-  shirtFar: "#66717F",
-  shorts: "#4A5768",
-  shortsFar: "#3A4553",
-  shoe: "#C7CED6",
-  shoeFar: "#939BA5",
+  skin: "#A8714A",
+  skinFar: "#74492F",
+  hair: "#4A2F20",
+  shirt: "#6E5846",
+  shirtFar: "#4F3E31",
+  shorts: "#4A3A2F",
+  shortsFar: "#382B22",
+  shoe: "#D9CBB8",
+  shoeFar: "#8F8070",
 };
 
 const n = (v: number) => Math.round(v * 10) / 10;

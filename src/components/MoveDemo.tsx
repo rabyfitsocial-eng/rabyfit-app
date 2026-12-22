@@ -60,12 +60,26 @@ export function MoveDemo({ exerciseId, color, height = 170, caption = true }: { 
   );
 }
 
+/** Höchster Punkt des ganzen Ablaufs (Kopf, Hände, Gerät), damit der Ausschnitt nicht springt */
+function topOf(move: Move) {
+  if (move.prop === 'pullupBar') return 0;
+  let y = move.prop === 'chair' ? GROUND - 76 : GROUND - 30;
+  for (let i = 0; i <= 16; i++) {
+    const j = joints(poseAt(move, (move.cycleMs * i) / 16));
+    for (const p of Object.values(j)) y = Math.min(y, p.y - 18);
+  }
+  return Math.max(0, Math.floor(y));
+}
+
 function Figure({ move, ms, color, line, prop, height }: { move: Move; ms: number; color: string; line: string; prop: string; height: number }) {
   const pose = poseAt(move, ms);
   const { hand } = joints(pose);
   const floor = GROUND + 5;
+  // Leeren Raum über liegenden und knienden Übungen weglassen
+  const top = useMemo(() => topOf(move), [move]);
+  const scale = height / 210;
   return (
-    <Svg width={height * (200 / 210)} height={height} viewBox="0 0 200 210">
+    <Svg width={200 * scale} height={(210 - top) * scale} viewBox={`0 ${top} 200 ${210 - top}`}>
       <Line x1={6} x2={194} y1={floor + 1} y2={floor + 1} stroke={line} strokeWidth={2} strokeLinecap="round" />
       {move.prop === 'pullupBar' && <Line x1={40} x2={160} y1={14} y2={14} stroke={prop} strokeWidth={5} strokeLinecap="round" />}
       {move.prop === 'chair' && (

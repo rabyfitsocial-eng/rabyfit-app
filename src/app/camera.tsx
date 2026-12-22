@@ -118,7 +118,7 @@ export default function CameraCheck() {
   const html = useMemo(
     () =>
       cameraHtml({
-        lineColor: BRAND.orange,
+        lineColor: BRAND.copper,
         pointColor: BRAND.cream,
         background: BRAND.brown,
       }),
@@ -288,12 +288,10 @@ export default function CameraCheck() {
         <Card style={{ gap: spacing.md }}>
           {howKeys.map((k, i) => (
             <View key={k} style={{ flexDirection: "row", gap: spacing.md }}>
-              <View
-                style={[styles.num, { backgroundColor: colors.fitnessSoft }]}
-              >
+              <View style={styles.num}>
                 <T
                   variant="small"
-                  style={{ color: colors.fitness, fontFamily: "Inter_700Bold" }}
+                  style={{ color: colors.fitness, fontFamily: "Archivo_700Bold" }}
                 >
                   {i + 1}
                 </T>
@@ -306,7 +304,8 @@ export default function CameraCheck() {
           style={{
             flexDirection: "row",
             gap: spacing.md,
-            backgroundColor: colors.recoverySoft,
+            borderTopWidth: 2,
+            borderTopColor: colors.recovery,
           }}
         >
           <Ionicons
@@ -402,7 +401,7 @@ export default function CameraCheck() {
     quality.q === "good"
       ? colors.success
       : quality.q === "limited"
-        ? BRAND.orange
+        ? BRAND.copper
         : colors.danger;
   const cueText =
     status !== "ready"
@@ -477,15 +476,15 @@ export default function CameraCheck() {
             color: BRAND.cream,
             fontSize: 40,
             lineHeight: 44,
-            fontFamily: "Inter_700Bold",
+            fontFamily: "Archivo_700Bold",
           }}
         >
           {live.reps + adjust}
           {target ? (
-            <T style={{ color: "#B09A85", fontSize: 20 }}> / {target}</T>
+            <T style={{ color: "#A08F7D", fontSize: 20 }}> / {target}</T>
           ) : null}
         </T>
-        <T variant="small" style={{ color: "#D4C3AF" }}>
+        <T variant="small" style={{ color: "#C3B4A1" }}>
           {t("camera.reps")}
           {live.main !== null
             ? ` · ${t(`vision.main.${kind}`)} ${live.main}°`
@@ -510,7 +509,7 @@ export default function CameraCheck() {
         ))}
       </View>
       <View style={[styles.privacy, { top: insets.top + 64 }]}>
-        <T variant="small" style={{ color: "#D4C3AF", fontSize: 11 }}>
+        <T variant="small" style={{ color: "#C3B4A1", fontSize: 11 }}>
           {t("vision.privacyShort")}
         </T>
       </View>
@@ -720,7 +719,7 @@ export function VisionSummary({
                 <View style={[styles.status, { backgroundColor: bg }]}>
                   <T
                     variant="small"
-                    style={{ color: fg, fontFamily: "Inter_700Bold" }}
+                    style={{ color: fg, fontFamily: "Archivo_700Bold" }}
                   >
                     {label}
                   </T>
@@ -750,8 +749,7 @@ export function VisionSummary({
                     flex: 1,
                     height: Math.max(8, 70 * (1 - b / maxB) + 10),
                     backgroundColor: colors.accent,
-                    borderRadius: 5,
-                  }}
+                    }}
                 />
               ))}
             </View>
@@ -828,7 +826,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(23,13,8,0.78)",
+    backgroundColor: "rgba(23,16,12,0.78)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -837,20 +835,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "rgba(23,13,8,0.78)",
+    backgroundColor: "rgba(23,16,12,0.78)",
     borderRadius: 14,
     paddingHorizontal: 12,
     height: 40,
   },
   badge: {
-    backgroundColor: "#FF8A47",
+    backgroundColor: "#D98A55",
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
   badgeLarge: {
     alignSelf: "flex-start",
-    backgroundColor: "#FF8A47",
+    backgroundColor: "#D98A55",
     borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -859,7 +857,7 @@ const styles = StyleSheet.create({
   counter: {
     position: "absolute",
     left: spacing.lg,
-    backgroundColor: "rgba(23,13,8,0.78)",
+    backgroundColor: "rgba(23,16,12,0.78)",
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -874,14 +872,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(23,13,8,0.78)",
+    backgroundColor: "rgba(23,16,12,0.78)",
     alignItems: "center",
     justifyContent: "center",
   },
   privacy: {
     position: "absolute",
     right: spacing.lg,
-    backgroundColor: "rgba(23,13,8,0.7)",
+    backgroundColor: "rgba(23,16,12,0.7)",
     borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 5,
@@ -896,7 +894,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   cue: {
-    backgroundColor: "rgba(23,13,8,0.86)",
+    backgroundColor: "rgba(23,16,12,0.86)",
     borderRadius: radius.lg,
     borderWidth: 2,
     padding: spacing.lg,
@@ -905,7 +903,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 56,
     borderRadius: 28,
-    backgroundColor: BRAND.orange,
+    backgroundColor: BRAND.copper,
     alignItems: "center",
     justifyContent: "center",
   },
