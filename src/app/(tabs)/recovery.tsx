@@ -60,7 +60,7 @@ export default function Recovery() {
             setDraft({ form: today!.form, sleep: today!.sleep, muscles: today!.muscles, load: today!.load });
             setEditing(true);
           }}
-          onTrain={(light) => plan && router.push({ pathname: '/workout/[day]', params: { day: nextPlanDay(plan, logs).id, ...(light ? { light: '1' } : {}) } })}
+          onTrain={plan ? (light) => router.push({ pathname: '/workout/[day]', params: { day: nextPlanDay(plan, logs).id, ...(light ? { light: '1' } : {}) } }) : undefined}
         />
       )}
 
@@ -172,7 +172,7 @@ function Rating({ k, value, onChange }: { k: Key; value?: number; onChange: (v: 
   );
 }
 
-function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; onTrain: (light: boolean) => void }) {
+function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; /** Fehlt, solange es keinen Plan gibt */ onTrain?: (light: boolean) => void }) {
   const { t, colors, lang, logs } = useApp();
   const score = readinessScore(c);
   const advice = adviceFor(c);
@@ -204,8 +204,8 @@ function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; onTrai
         {t('recovery.whyText', { score, avg })}
       </T>
       <Card style={{ gap: spacing.md, backgroundColor: colors.recoverySoft }}>
-        <T>{trainedToday ? t('recovery.advice.doneToday') : t(`recovery.advice.${advice}`)}</T>
-        {trainedToday || advice === 'recover' ? (
+        <T>{trainedToday ? t('recovery.advice.doneToday') : !onTrain ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`)}</T>
+        {trainedToday || !onTrain || advice === 'recover' ? (
           <Button title={t('recovery.startMobility')} icon="leaf-outline" onPress={() => router.push('/office-break')} />
         ) : (
           <Button title={advice === 'trainLighter' ? t('recovery.startLight') : t('recovery.startTraining')} icon="arrow-forward" onPress={() => onTrain(advice === 'trainLighter')} />

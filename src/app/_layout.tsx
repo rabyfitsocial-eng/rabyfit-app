@@ -11,10 +11,12 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { Button, T } from '@/components/ui';
 import { AppProvider, useApp } from '@/state/AppState';
+import { spacing } from '@/theme/colors';
 
 function RootNavigator() {
-  const { ready, scheme, colors } = useApp();
+  const { ready, loadFailed, retryLoad, scheme, colors, t } = useApp();
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -22,6 +24,15 @@ function RootNavigator() {
     Inter_700Bold,
     Inter_800ExtraBold,
   });
+  // Speicher nicht lesbar: nichts überschreiben, sondern noch einmal versuchen lassen
+  if (loadFailed && fontsLoaded)
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg }}>
+        <T variant="h1">{t('notice.loadFailed.title')}</T>
+        <T muted>{t('notice.loadFailed.text')}</T>
+        <Button title={t('notice.loadFailed.button')} icon="refresh" onPress={retryLoad} />
+      </View>
+    );
   if (!ready || !fontsLoaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;

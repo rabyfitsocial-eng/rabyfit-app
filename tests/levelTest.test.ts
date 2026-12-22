@@ -37,4 +37,6 @@ test('Level-Test: Gesundheits-Check lässt passende Tests weg', () => {
   assert.deepEqual(testsToSkip({ ...base, injuries: [{ region: 'knee', kinds: ['fracture'], status: 'recent' }] }), ['sitToStand', 'singleLeg']);
   assert.deepEqual(testsToSkip({ ...base, injuries: [{ region: 'knee', kinds: ['fracture'], status: 'old' }] }), []);
   assert.deepEqual(testsToSkip({ ...base, redFlags: ['chestPain'] }), TESTS);
+  assert.deepEqual(testsToSkip({ ...base, redFlags: ['chestPain'], clearedAt: 'x' }), TESTS);
+  assert.deepEqual(testsToSkip({ ...base, conditions: ['pregnancy'] }), TESTS);
 });

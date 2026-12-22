@@ -116,7 +116,8 @@ function fromLegacy(e: Exercise): CatalogExercise {
   );
   return {
     id: e.id,
-    status: "freigegeben",
+    // Noch von keinem Trainer abgenommen. Ramy setzt Übungen einzeln auf „freigegeben“.
+    status: "in_pruefung",
     pattern: e.pattern,
     equipment: e.needs,
     primaryMuscles: primary,
@@ -150,10 +151,10 @@ function withAlternatives(list: CatalogExercise[]): CatalogExercise[] {
   }));
 }
 
-/** Nur freigegebene Übungen sind in der App sichtbar. */
+/** Eingebaute Übungen: sichtbar, wenn sie freigegeben oder (klar gekennzeichnet) noch in Prüfung sind. */
 export const CATALOG: CatalogExercise[] = withAlternatives(
   EXERCISES.map(fromLegacy),
-).filter((e) => e.status === "freigegeben");
+).filter((e) => e.status === "freigegeben" || e.status === "in_pruefung");
 
 export const catalogById = (id: string) => CATALOG.find((e) => e.id === id);
 

@@ -69,7 +69,9 @@ export function mergeCatalog(
   const byId = new Map(builtin.map((e) => [e.id, e]));
   for (const r of rows) {
     if (r.status === "freigegeben") byId.set(r.id, rowToExercise(r));
-    else byId.delete(r.id);
+    // Entwürfe und Übungen in Prüfung ändern nichts, die eingebaute Fassung bleibt
+    else if (r.status === "deaktiviert" || r.status === "veraltet")
+      byId.delete(r.id);
   }
   return [...byId.values()];
 }

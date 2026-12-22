@@ -31,8 +31,11 @@ export type HealthCheck = {
   redFlags: RedFlag[];
   conditions: Condition[];
   injuries: Injury[];
-  /** Hat bei Warnzeichen bestätigt, dass er/sie vorher ärztlich abklärt */
-  acknowledged?: boolean;
+  /**
+   * Bei Warnzeichen: Die Person hat bestätigt, dass eine Ärztin oder ein Arzt das Training erlaubt hat (ISO-Zeit).
+   * Fehlt die Angabe, gibt es keinen Plan. Das frühere „acknowledged“ („ich kläre das noch ab“) zählt nicht als Klärung.
+   */
+  clearedAt?: string;
   /** Ausdrückliche Einwilligung für Gesundheitsangaben (ISO-Zeit) */
   consentAt: string;
 };
@@ -64,16 +67,32 @@ export function hasRedFlag(h?: HealthCheck) {
   return !!h && h.redFlags.length > 0;
 }
 
+/** Warum gerade kein Plan erstellt wird. */
+export type PlanBlock = 'redFlag' | 'pregnancy';
+
+/**
+ * Freigaberegel von Ramy (22.12.2026):
+ * - Warnzeichen: kein Plan, bis die ärztliche Klärung bestätigt ist.
+ * - Schwanger oder vor Kurzem entbunden: in Version 1 kein automatischer Plan.
+ */
+export function planBlock(h?: HealthCheck): PlanBlock | null {
+  if (!h) return null;
+  if (h.conditions.includes('pregnancy')) return 'pregnancy';
+  if (hasRedFlag(h) && !h.clearedAt) return 'redFlag';
+  return null;
+}
+
 /** Bei diesen Angaben empfehlen wir eine ärztliche Abklärung vor dem Start. */
 export function suggestCheckup(h?: HealthCheck) {
   if (!h) return false;
-  return hasRedFlag(h) || h.conditions.some((c) => c === 'heartBloodPressure' || c === 'pregnancy' || c === 'jointReplacement');
+  return (hasRedFlag(h) && !h.clearedAt) || h.conditions.some((c) => c === 'heartBloodPressure' || c === 'pregnancy' || c === 'jointReplacement');
 }
 
 /** Darf diese Übung automatisch geplant werden? Nur Vorsicht beim Auswählen, kein Verbot. */
 export function allowedForHealth(ex: Exercise, h?: HealthCheck): boolean {
   if (!h) return true;
-  const impactSensitive = h.conditions.some((c) => c === 'pregnancy' || c === 'osteoporosis' || c === 'jointReplacement');
+  // Auch nach ärztlicher Freigabe planen wir bei Warnzeichen nur schonend (ohne Sprünge, Sprints, Intervalle, schweres Heben)
+  const impactSensitive = hasRedFlag(h) || h.conditions.some((c) => c === 'pregnancy' || c === 'osteoporosis' || c === 'jointReplacement');
   if (impactSensitive && (IMPACT.includes(ex.pattern) || ex.heavyLoad)) return false;
   for (const inj of h.injuries) {
     if (inj.status !== 'recent') continue;

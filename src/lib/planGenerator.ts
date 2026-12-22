@@ -1,6 +1,6 @@
 import { EXERCISES, LEG_PATTERNS, exerciseById, type Equipment, type Exercise, type Pattern } from './exercises';
 import type { Goal, Level, Lifestyle, Plan, PlanDay, PlannedExercise, Profile, SessionMinutes, WorkoutLog } from './types';
-import { allowedForHealth, recentRegions, suggestCheckup, type BodyRegion } from './health';
+import { allowedForHealth, planBlock, recentRegions, suggestCheckup, type BodyRegion } from './health';
 
 /**
  * Regelbasierter Planer (ohne KI). Die Regeln sind von Ramy als Trainer freigegeben
@@ -201,8 +201,17 @@ function rank(ex: Exercise) {
 
 const HEALTH_FALLBACK: Pattern[] = ['core', 'pull_h', 'push_h', 'hinge', 'squat', 'mobility'];
 
+/** Einsteiger beginnen mit Geräten, Kurzhanteln und Körpergewicht. Langhantel erst nach einer Einführung. */
+export const isNovice = (p: Profile) => p.level === 'beginner' || p.experience === 'new';
+
+/** Ausrüstung, die der Plan automatisch nutzen darf */
+export const plannableEquipment = (p: Profile): Equipment[] => [
+  ...p.equipment.filter((e) => e !== 'barbell' || !isNovice(p)),
+  'bodyweight',
+];
+
 function pick(slot: Slot, profile: Profile, used: Set<string>, athleticDay: boolean): Exercise | undefined {
-  const eq: Equipment[] = [...profile.equipment, 'bodyweight'];
+  const eq = plannableEquipment(profile);
   const allowed = (e: Exercise) =>
     available(e, eq) && !used.has(e.id) && !(profile.lifestyle === 'heavy' && e.heavyLoad) && allowedForHealth(e, profile.health);
   for (const id of slot.prefer ?? []) {
@@ -378,6 +387,48 @@ const REGION_NAMES: Record<BodyRegion, Text> = {
   ankle_foot: { de: 'Sprunggelenk und Fuß', en: 'ankle and foot' },
 };
 
+/**
+ * Einziger Weg der App zu einem Plan: gibt null zurück, solange der Gesundheits-Check einen Plan ausschließt
+ * (Warnzeichen ohne ärztliche Klärung, Schwangerschaft).
+ */
+export function planFor(profile: Profile): Plan | null {
+  return planBlock(profile.health) ? null : generatePlan(profile);
+}
+
+/**
+ * Plan nach einer Änderung am Profil. War vorher wegen der Gesundheitsangaben kein Plan erlaubt, entsteht durch
+ * bloßes Löschen oder Überspringen der Angaben keiner: Der Gesundheits-Check muss neu ausgefüllt werden.
+ */
+export function nextPlan(before: { profile: Profile | null; plan: Plan | null }, profile: Profile): Plan | null {
+  const wasBlocked = !!before.profile && (!before.plan || !!planBlock(before.profile.health));
+  if (!profile.health && wasBlocked) return null;
+  return planFor(profile);
+}
+
+/** Passt ein vorhandener Plan noch zum Gesundheits-Check und zur Einsteiger-Regel? */
+export function planFits(plan: Plan, profile: Profile): boolean {
+  if (planBlock(profile.health)) return false;
+  return plan.days.every((d) =>
+    [...d.exercises, ...d.cooldown].every((e) => {
+      const ex = exerciseById(e.exerciseId);
+      if (!ex) return true;
+      if (isNovice(profile) && !available(ex, plannableEquipment(profile))) return false;
+      return allowedForHealth(ex, profile.health);
+    }),
+  );
+}
+
+/**
+ * Nach dem Laden oder Abgleichen: ein Plan, der nicht (mehr) zum Gesundheits-Check passt, wird ersetzt
+ * oder entfernt. Die Hinweise werden aus dem Profil neu berechnet, sie werden nicht gespeichert.
+ */
+export function safePlan(plan: Plan | null, profile: Profile | null): Plan | null {
+  if (!plan || !profile || plan.days.length === 0) return null;
+  if (!planFits(plan, profile)) return planFor(profile);
+  return { ...plan, hints: planHints(profile) };
+}
+
+/** Reine Berechnung. In der App immer planFor() verwenden, damit die Gesundheitsregeln gelten. */
 export function generatePlan(profile: Profile): Plan {
   const days = Math.min(6, Math.max(1, profile.daysPerWeek));
   const program = athleticProgram(profile);
@@ -397,6 +448,17 @@ export function generatePlan(profile: Profile): Plan {
     planDays.push(buildDay(`d${planDays.length + 1}`, prog.title, 'athletic', prog.slots, profile, prog.note));
   }
 
+  return {
+    createdAt: new Date().toISOString(),
+    days: planDays,
+    suggestedWeekdays: profile.lifestyle === 'shift' ? [] : suggestedWeekdays(planDays.length),
+    hints: planHints(profile),
+  };
+}
+
+/** Hinweise zum Plan. Sie lassen auf Gesundheitsangaben schließen und werden deshalb nie gespeichert oder hochgeladen. */
+export function planHints(profile: Profile): Text[] {
+  const days = Math.min(6, Math.max(1, profile.daysPerWeek));
   const hints: Text[] = [];
   if (profile.lifestyle === 'heavy') {
     hints.push({
@@ -416,6 +478,18 @@ export function generatePlan(profile: Profile): Plan {
       en: 'Because of your health check answers: please check with a doctor before you start whether and how you can train. RABYFIT does not replace medical advice.',
     });
   }
+  if (profile.health?.redFlags.length && profile.health.clearedAt) {
+    hints.unshift({
+      de: 'Du hast bestätigt, dass dein Training ärztlich geklärt ist. Wir planen trotzdem schonend, ohne Sprünge, Sprints, Intervalle und schweres Kreuzheben. Bei Schmerzen in der Brust oder Schwindel sofort aufhören und ärztliche Hilfe holen.',
+      en: 'You confirmed that a doctor has cleared you to train. We still plan gently, without jumps, sprints, intervals or heavy deadlifts. If you get chest pain or feel dizzy, stop right away and get medical help.',
+    });
+  }
+  if (isNovice(profile) && profile.equipment.includes('barbell')) {
+    hints.push({
+      de: 'Du startest mit Geräten, Kurzhanteln und Körpergewicht. Langhantel-Übungen kommen erst dazu, wenn dir jemand die Technik gezeigt hat. Ändere dann im Profil deine Trainingserfahrung.',
+      en: 'You start with machines, dumbbells and bodyweight. Barbell exercises come later, once someone has shown you the technique. Then update your training experience in your profile.',
+    });
+  }
   const regions = recentRegions(profile.health);
   if (regions.length) {
     hints.push({
@@ -430,12 +504,7 @@ export function generatePlan(profile: Profile): Plan {
     });
   }
 
-  return {
-    createdAt: new Date().toISOString(),
-    days: planDays,
-    suggestedWeekdays: profile.lifestyle === 'shift' ? [] : suggestedWeekdays(planDays.length),
-    hints,
-  };
+  return hints;
 }
 
 /** Vorschlag für Wochentage (Mo = 0). Keine Pflicht. */

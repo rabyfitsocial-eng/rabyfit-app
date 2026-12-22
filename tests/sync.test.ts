@@ -5,10 +5,15 @@ import {
   belongsToOther,
   mergeHealth,
   mergeLocal,
+  nextStamp,
   pickNewer,
+  reconcile,
   toRemote,
   type SyncedData,
 } from "../src/lib/sync";
+import type { HealthCheck } from "../src/lib/health";
+import { generatePlan } from "../src/lib/planGenerator";
+import type { Profile, WorkoutLog } from "../src/lib/types";
 
 const base = {
   logs: [],
@@ -77,6 +82,68 @@ test("Sicherung: keine Rückschlüsse auf Gesundheit (Plan-Hinweise, ausgelassen
   assert.ok(JSON.stringify(back).includes("Knie"));
   assert.deepEqual(back.levelTests[0].skipped, ["squat"]);
   assert.equal(back.checkins.length, 1);
+});
+
+// ---------- Zusammenführen ----------
+const profile = {
+  goal: "muscle", lifestyle: "standing", sportCategory: "none", experience: "mid", level: "intermediate",
+  daysPerWeek: 3, sessionMinutes: 45, location: "gym", equipment: ["dumbbells", "barbell", "machines"],
+  ageGroup: "30-39", sex: "male", consentAt: "2026-12-01T00:00:00.000Z",
+} as Profile;
+const wlog = (id: string, weight = 50): WorkoutLog => ({
+  id, dayId: "d1", date: `2026-12-${id.padStart(2, "0")}T10:00:00.000Z`, durationMin: 30,
+  exercises: [{ exerciseId: "back_squat", sets: [{ reps: 5, weight, done: true }] }],
+});
+const data = (p: Partial<SyncedData>): SyncedData => ({ ...base, profile, plan: generatePlan(profile), ...p });
+
+test("Zusammenführen: neues Handy mit frischem Fragebogen überschreibt die Sicherung nicht", () => {
+  const remote = { data: toRemote(data({ logs: [wlog("3"), wlog("2"), wlog("1")] })), at: "2026-12-10T00:00:00.000Z" };
+  const fresh = { ...profile, goal: "fitness" } as Profile;
+  const local = data({ profile: fresh, plan: generatePlan(fresh), logs: [wlog("20")] });
+  const r = reconcile(local, "2026-12-20T00:00:00.000Z", remote, false);
+  assert.deepEqual(r.data.logs.map((l) => l.id), ["20", "3", "2", "1"]);
+  assert.equal(r.data.profile!.goal, "muscle", "Profil aus der Sicherung gilt");
+  assert.equal(r.at, "2026-12-20T00:00:00.000Z");
+  // Leeres Handy
+  const empty = reconcile({ ...base, profile: null } as SyncedData, undefined, remote, false);
+  assert.equal(empty.data.logs.length, 3);
+  assert.equal(empty.at, remote.at);
+});
+
+test("Zusammenführen: zwei Handys, beide offline trainiert, nichts geht verloren", () => {
+  for (const [a, b] of [["2026-12-12T00:00:00.000Z", "2026-12-11T00:00:00.000Z"], ["2026-12-11T00:00:00.000Z", "2026-12-12T00:00:00.000Z"]]) {
+    const r = reconcile(
+      data({ logs: [wlog("5"), wlog("1")], weights: [{ date: "2026-12-05", kg: 80 }] }), a,
+      { data: data({ logs: [wlog("4"), wlog("1")], weights: [{ date: "2026-12-04", kg: 81 }] }), at: b }, true,
+    );
+    assert.deepEqual(r.data.logs.map((l) => l.id), ["5", "4", "1"]);
+    assert.deepEqual(r.data.weights.map((w) => w.kg), [81, 80]);
+    // Ein zweiter Abgleich ändert nichts mehr
+    const again = reconcile(r.data, r.at, { data: toRemote(r.data), at: r.at }, true);
+    assert.deepEqual(again.data, r.data);
+    assert.equal(again.at, r.at);
+  }
+});
+
+test("Zusammenführen: Plan aus der Sicherung wird gegen den Gesundheits-Check auf dem Handy geprüft", () => {
+  const health = { redFlags: ["chestPain"], conditions: [], injuries: [], consentAt: "x" } as unknown as HealthCheck;
+  const r = reconcile(
+    data({ profile: { ...profile, health }, plan: null }), "2026-12-01T00:00:00.000Z",
+    { data: data({}), at: "2026-12-02T00:00:00.000Z" }, true,
+  );
+  assert.deepEqual(r.data.profile!.health, health);
+  assert.equal(r.data.plan, null);
+});
+
+test("Zusammenführen: unvollständige alte Sicherung führt nicht zum Absturz", () => {
+  const r = reconcile(data({ logs: [wlog("1")] }), undefined, { data: {} as SyncedData, at: "2026-12-02T00:00:00.000Z" }, false);
+  assert.equal(r.data.logs.length, 1);
+  assert.ok(r.data.profile);
+});
+
+test("Zeitstempel laufen immer vorwärts, auch wenn die Uhr nachgeht", () => {
+  const t1 = nextStamp("2030-01-01T00:00:00.000Z", 0);
+  assert.ok(t1 > "2030-01-01T00:00:00.000Z");
 });
 
 test("Sicherung: Daten einer anderen Person werden nicht in ein neues Konto geladen", () => {

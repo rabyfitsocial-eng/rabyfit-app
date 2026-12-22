@@ -1,28 +1,19 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { Image, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { BodyMap } from "@/components/BodyMap";
 import { MoveDemo } from "@/components/MoveDemo";
 import { areaOf, ExerciseRow } from "@/components/ExerciseRow";
-import { Button, Card, Chip, Screen, Section, T } from "@/components/ui";
-import { exerciseName, type View3 } from "@/lib/catalog";
+import { Button, Card, Screen, Section, T, Tag } from "@/components/ui";
+import { exerciseName } from "@/lib/catalog";
 import { getExercise } from "@/lib/exerciseStore";
 import { muscleById } from "@/lib/muscles";
 import { useApp } from "@/state/AppState";
-import { BRAND, radius, spacing } from "@/theme/colors";
-
-// Platzhalter-Standbilder aus der eigenen MO/NIA-Pipeline, bis die Animationen je Übung fertig sind
-const FIGURES = {
-  MO: require("../../../assets/placeholder/mo.jpg"),
-  NIA: require("../../../assets/placeholder/nia.jpg"),
-};
+import { radius, spacing } from "@/theme/colors";
 
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, lang, colors } = useApp();
-  const [figure, setFigure] = useState<"MO" | "NIA">("MO");
-  const [view, setView] = useState<View3>("front");
+  const { t, lang, colors, plan } = useApp();
   const e = id ? getExercise(id) : undefined;
 
   if (!e) {
@@ -52,65 +43,16 @@ export default function ExerciseDetail() {
         <MoveDemo exerciseId={e.id} color={color} height={200} />
       </Card>
 
-      {/* Bild/Animation */}
-      <View style={{ gap: spacing.sm }}>
-        <View
-          style={{
-            borderRadius: radius.lg,
-            overflow: "hidden",
-            backgroundColor: colors.surface,
-            aspectRatio: 1.15,
-          }}
-        >
-          <Image
-            source={FIGURES[figure]}
-            style={{ width: "100%", height: "100%" }}
-            resizeMode="contain"
-            accessibilityLabel={figure}
-          />
-          <View
-            style={{
-              position: "absolute",
-              left: spacing.md,
-              bottom: spacing.md,
-              right: spacing.md,
-              padding: spacing.sm,
-              borderRadius: radius.sm,
-              backgroundColor: "rgba(36,21,14,0.78)",
-            }}
-          >
-            <T variant="small" style={{ color: BRAND.cream }}>
-              {t("library.placeholder", { figure })}
-            </T>
-          </View>
+      {e.status !== "freigegeben" && (
+        <View style={{ gap: spacing.xs }}>
+          <Tag label={t("library.notApproved")} />
+          <T variant="small" muted>
+            {t("library.notApprovedText")}
+          </T>
         </View>
-        <View
-          style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" }}
-        >
-          {(["MO", "NIA"] as const).map((f) => (
-            <Chip
-              key={f}
-              label={f}
-              selected={figure === f}
-              onPress={() => setFigure(f)}
-            />
-          ))}
-        </View>
-        <View
-          style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" }}
-        >
-          {(["front", "side", "back"] as const).map((v) => (
-            <Chip
-              key={v}
-              label={t(`library.views.${v}`)}
-              selected={view === v}
-              onPress={() => setView(v)}
-            />
-          ))}
-        </View>
-      </View>
+      )}
 
-      {e.pattern === "squat" && (
+      {plan && e.pattern === "squat" && (
         <Button
           title={t("camera.cardTitle")}
           icon="videocam-outline"

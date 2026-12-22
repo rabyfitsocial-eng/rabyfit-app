@@ -26,7 +26,10 @@ export type HealthDraft = {
   conditionsNone?: boolean;
   injuries: Injury[];
   injuriesNone?: boolean;
-  acknowledged?: boolean;
+  /** Ärztliche Freigabe bestätigt (freiwillig, ohne sie gibt es bei Warnzeichen keinen Plan) */
+  cleared?: boolean;
+  /** Zeitpunkt einer schon gespeicherten Freigabe */
+  clearedAt?: string;
   consent?: boolean;
 };
 
@@ -41,19 +44,19 @@ export function healthDraftFrom(h?: HealthCheck): HealthDraft {
     conditionsNone: h.conditions.length === 0,
     injuries: h.injuries,
     injuriesNone: h.injuries.length === 0,
-    acknowledged: h.acknowledged,
+    cleared: !!h.clearedAt,
+    clearedAt: h.clearedAt,
     consent: true,
   };
 }
 
-/** Ist der Schritt vollständig? Jede Frage braucht eine Antwort, Warnzeichen brauchen eine Bestätigung. */
+/** Ist der Schritt vollständig? Jede Frage braucht eine Antwort. Die ärztliche Freigabe darf offen bleiben. */
 export function healthComplete(d: HealthDraft) {
   if (d.skip) return true;
   const flags = d.flagsNone || d.redFlags.length > 0;
   const cond = d.conditionsNone || d.conditions.length > 0;
   const inj = d.injuriesNone || (d.injuries.length > 0 && d.injuries.every((i) => i.kinds.length > 0));
-  const ack = d.redFlags.length === 0 || !!d.acknowledged;
-  return flags && cond && inj && ack && !!d.consent;
+  return flags && cond && inj && !!d.consent;
 }
 
 export function healthFromDraft(d: HealthDraft, previousConsentAt?: string): HealthCheck | undefined {
@@ -62,7 +65,7 @@ export function healthFromDraft(d: HealthDraft, previousConsentAt?: string): Hea
     redFlags: d.redFlags,
     conditions: d.conditions,
     injuries: d.injuries,
-    ...(d.redFlags.length ? { acknowledged: !!d.acknowledged } : {}),
+    ...(d.redFlags.length && d.cleared ? { clearedAt: d.clearedAt ?? new Date().toISOString() } : {}),
     consentAt: previousConsentAt ?? new Date().toISOString(),
   };
 }
@@ -98,16 +101,22 @@ export function HealthStep({ d, onChange }: { d: HealthDraft; onChange: (d: Heal
                 key={f}
                 label={t(`health.flags.${f}`)}
                 selected={d.redFlags.includes(f)}
-                onPress={() => set({ redFlags: toggle(d.redFlags, f), flagsNone: false })}
+                // Neue Angaben brauchen eine neue Freigabe
+                onPress={() => set({ redFlags: toggle(d.redFlags, f), flagsNone: false, cleared: false, clearedAt: undefined })}
               />
             ))}
-            <Option label={t('health.none')} selected={!!d.flagsNone} onPress={() => set({ flagsNone: !d.flagsNone, redFlags: [], acknowledged: false })} />
+            <Option label={t('health.none')} selected={!!d.flagsNone} onPress={() => set({ flagsNone: !d.flagsNone, redFlags: [], cleared: false, clearedAt: undefined })} />
           </View>
 
           {d.redFlags.length > 0 && (
             <Card style={{ gap: spacing.md, backgroundColor: colors.accentSoft }}>
               <T>{t('health.warning')}</T>
-              <Option label={t('health.acknowledge')} selected={!!d.acknowledged} onPress={() => set({ acknowledged: !d.acknowledged })} />
+              <Option
+                label={t('health.cleared')}
+                hint={t('health.clearedHint')}
+                selected={!!d.cleared}
+                onPress={() => set({ cleared: !d.cleared, clearedAt: undefined })}
+              />
             </Card>
           )}
 
@@ -125,6 +134,11 @@ export function HealthStep({ d, onChange }: { d: HealthDraft; onChange: (d: Heal
               ))}
               <Chip label={t('health.none')} selected={!!d.conditionsNone} onPress={() => set({ conditionsNone: !d.conditionsNone, conditions: [] })} />
             </View>
+            {d.conditions.includes('pregnancy') && (
+              <Card style={{ backgroundColor: colors.accentSoft }}>
+                <T>{t('health.pregnancyHint')}</T>
+              </Card>
+            )}
           </View>
 
           {/* Verletzungen nach Körperregion */}

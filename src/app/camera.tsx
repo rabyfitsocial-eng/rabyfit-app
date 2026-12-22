@@ -110,6 +110,7 @@ export default function CameraCheck() {
     main: number | null;
   }>({ reps: 0, cue: "good", main: null });
   const [summary, setSummary] = useState<SetSummary | null>(null);
+  const record = useRef<{ id: string; date: string } | null>(null);
   const squat = useRef<SquatState>(initialSquat());
   const push = useRef<PushupState>(initialPushup());
   const lastSpoken = useRef(0);
@@ -238,12 +239,21 @@ export default function CameraCheck() {
         : summarizePushup(push.current.history, push.current.reps);
     setSummary(s);
     if (!settings.visionIntroSeen) setSettings({ visionIntroSeen: true });
-    if (s.reps > 0)
+    record.current = {
+      id: `${Date.now()}`,
+      date: new Date().toISOString(),
+    };
+    saveRecord(s, adjust);
+  };
+
+  /** Speichert die Auswertung mit der korrigierten Zahl. Jede weitere Korrektur ersetzt denselben Eintrag. */
+  const saveRecord = (s: SetSummary, corrected: number) => {
+    if (record.current && s.reps > 0)
       saveVisionSet({
-        id: `${Date.now()}`,
-        date: new Date().toISOString(),
+        ...record.current,
         exerciseId,
         summary: s,
+        reps: s.reps + corrected,
       });
   };
 
@@ -365,7 +375,11 @@ export default function CameraCheck() {
         exerciseId={exerciseId}
         fromWorkout={fromWorkout}
         adjust={adjust}
-        onAdjust={(d) => setAdjust((a) => Math.max(-summary.reps, a + d))}
+        onAdjust={(d) => {
+          const next = Math.max(-summary.reps, adjust + d);
+          setAdjust(next);
+          saveRecord(summary, next);
+        }}
         onAgain={() => {
           resetCounters();
           setSummary(null);

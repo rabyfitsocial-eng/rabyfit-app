@@ -10,6 +10,7 @@ import {
   type Exercise,
 } from "./exercises";
 import { allowedForHealth } from "./health";
+import { plannableEquipment } from "./planGenerator";
 import type { LoggedSet, PlannedExercise, Profile, WorkoutLog } from "./types";
 
 /** RIR = Wiederholungen „im Tank“. RPE = 10 − RIR (4+ zählt als 4). */
@@ -48,6 +49,7 @@ export type Suggestion = {
 
 /**
  * Doppelte Progression.
+ * - Gesteigert wird nur, wenn letztes Mal alle geplanten Sätze erledigt wurden, alle mit demselben Gewicht. Sonst: halten.
  * - Alle Sätze am oberen Ende des Bereichs und nicht am Limit (RIR ≥ 1 oder keine Angabe): Gewicht hoch, Wdh. auf Untergrenze.
  * - Sonst: 1 Wiederholung mehr, bis die Obergrenze erreicht ist.
  * - Letztes Mal am Limit (RIR 0) und Obergrenze nicht geschafft, oder schlechte Tagesform: halten.
@@ -72,6 +74,16 @@ export function suggestNext(
   const atLimit = done.some((s) => s.rir === 0);
 
   if (opts.lowReadiness) return { reps: minReps, weight, reason: "hold" };
+
+  // Nicht alle Sätze geschafft (oder einzelne leichter): erst einmal wiederholen
+  const complete =
+    done.length === last!.length && done.every((s) => s.weight === weight);
+  if (!complete)
+    return {
+      reps: ex.timed ? minReps : Math.min(minReps, planned.reps),
+      weight: ex.timed ? 0 : weight,
+      reason: "hold",
+    };
 
   if (ex.timed) {
     const cap = planned.reps + 30;
@@ -116,7 +128,7 @@ export function alternativesFor(
 ): Exercise[] {
   const ex = exerciseById(exerciseId);
   if (!ex) return [];
-  const eq: Equipment[] = [...profile.equipment, "bodyweight"];
+  const eq = plannableEquipment(profile);
   const mainMuscles = catalogById(ex.id)?.primaryMuscles ?? [];
   return EXERCISES.filter(
     (o) =>

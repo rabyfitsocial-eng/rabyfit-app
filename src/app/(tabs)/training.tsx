@@ -2,6 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { NoPlanCard } from "@/components/NoPlanCard";
+import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
 import { Button, Card, Screen, T, Tag } from "@/components/ui";
 import { CATALOG } from "@/lib/catalog";
 import { exerciseById } from "@/lib/exercises";
@@ -21,14 +23,18 @@ export default function Training() {
     levelTests,
     settings,
   } = useApp();
-  if (!plan || !profile) return null;
-  const today = nextPlanDay(plan, logs);
+  if (!profile) return null;
+  const today = plan && nextPlanDay(plan, logs);
 
   return (
     <Screen
-      eyebrow={t("training.perWeek", { n: plan.days.length })}
+      eyebrow={
+        plan ? t("training.perWeek", { n: plan.days.length }) : undefined
+      }
       title={t("training.yourPlan")}
     >
+      <OpenWorkoutCard />
+      {!plan && <NoPlanCard />}
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push("/exercises")}
@@ -101,7 +107,7 @@ export default function Training() {
           <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
         </Card>
       </Pressable>
-      {settings.vision !== false && (
+      {plan && settings.vision !== false && (
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push("/camera")}
@@ -183,7 +189,7 @@ export default function Training() {
         </Pressable>
       )}
       {/* Hinweise zum Plan (z. B. Gesundheits-Check), vorher auf Home */}
-      {plan.hints.length > 0 && (
+      {plan && plan.hints.length > 0 && (
         <Card style={{ gap: spacing.sm }}>
           {plan.hints.map((h) => (
             <T key={h.de} variant="small" muted>
@@ -193,7 +199,7 @@ export default function Training() {
         </Card>
       )}
       <View style={{ gap: spacing.md }}>
-        {plan.days.map((day, i) => {
+        {plan?.days.map((day, i) => {
           const isToday = today?.id === day.id;
           return (
             <Pressable
@@ -251,12 +257,14 @@ export default function Training() {
           );
         })}
       </View>
-      <Button
-        title={t("training.regenerate")}
-        variant="ghost"
-        icon="refresh"
-        onPress={regeneratePlan}
-      />
+      {plan && (
+        <Button
+          title={t("training.regenerate")}
+          variant="ghost"
+          icon="refresh"
+          onPress={regeneratePlan}
+        />
+      )}
     </Screen>
   );
 }

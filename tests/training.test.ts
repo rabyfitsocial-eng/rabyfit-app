@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { fitDayToMinutes, generatePlan } from '../src/lib/planGenerator';
 import { alternativesFor, loadTrend, rpeFromRir, setsPerMuscle, suggestNext, weekStart } from '../src/lib/training';
+import { lastSetsFor } from '../src/lib/stats';
 import type { LoggedSet, PlannedExercise, Profile, WorkoutLog } from '../src/lib/types';
 
 const sq: PlannedExercise = { exerciseId: 'back_squat', sets: 3, reps: 8, restSec: 120 };
@@ -26,6 +27,26 @@ test('Doppelte Progression mit Langhantel', () => {
   assert.notEqual(suggestNext(sq, sets(8, 60, 0)).reason, 'moreWeight');
   // Schlechte Tagesform: halten
   assert.equal(suggestNext(sq, sets(8, 60, 2), { lowReadiness: true }).reason, 'hold');
+});
+
+test('Steigerung nur, wenn alle geplanten Sätze erledigt sind', () => {
+  const partial = (n: number, reps: number, weight: number): LoggedSet[] => [0, 1, 2].map((i) => ({ reps, weight, done: i < n, rir: 3 }));
+  for (const n of [1, 2]) {
+    const s = suggestNext(sq, partial(n, 8, 60));
+    assert.deepEqual(s, { reps: 8, weight: 60, reason: 'hold' });
+  }
+  assert.equal(suggestNext(sq, partial(3, 8, 60)).reason, 'moreWeight');
+  // Ein Satz leichter als die anderen: Gewicht halten
+  assert.equal(suggestNext(sq, [...sets(8, 60).slice(0, 2), { reps: 8, weight: 50, done: true }]).reason, 'hold');
+  // Zeitübung und Körpergewicht
+  assert.equal(suggestNext({ exerciseId: 'plank', sets: 3, reps: 30, restSec: 60 }, partial(1, 30, 0)).reason, 'hold');
+  assert.equal(suggestNext({ exerciseId: 'pushup', sets: 3, reps: 10, restSec: 60 }, partial(2, 10, 0)).reason, 'hold');
+});
+
+test('Letztes Mal: Trainings ohne erledigten Satz dieser Übung zählen nicht', () => {
+  const l = (id: string, done: boolean): WorkoutLog => ({ id, dayId: 'd', date: id, durationMin: 1, exercises: [{ exerciseId: 'back_squat', sets: [{ reps: 5, weight: done ? 70 : 10, done }] }] });
+  assert.equal(lastSetsFor([l('2', false), l('1', true)], 'back_squat')![0].weight, 70);
+  assert.equal(lastSetsFor([l('2', false)], 'back_squat'), null);
 });
 
 test('Ohne Gewicht steigen Wiederholungen, gedeckelt', () => {

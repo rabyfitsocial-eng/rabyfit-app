@@ -53,7 +53,8 @@ export function personalRecords(logs: WorkoutLog[]) {
 export function lastSetsFor(logs: WorkoutLog[], exerciseId: string) {
   for (const log of logs) {
     const ex = log.exercises.find((e) => e.exerciseId === exerciseId);
-    if (ex) return ex.sets;
+    // Übungen ohne erledigten Satz zählen nicht als „letztes Mal“
+    if (ex?.sets.some((s) => s.done)) return ex.sets;
   }
   return null;
 }

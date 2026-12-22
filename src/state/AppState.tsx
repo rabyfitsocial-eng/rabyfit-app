@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
 import {
   createContext,
@@ -10,22 +9,24 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useColorScheme } from "react-native";
+import { AppState as NativeAppState, useColorScheme } from "react-native";
 
 import { de, type Dictionary } from "@/i18n/de";
 import { en } from "@/i18n/en";
 import { loadCachedCatalog, refreshCatalog } from "@/lib/exerciseStore";
-import { generatePlan } from "@/lib/planGenerator";
+import { planBlock } from "@/lib/health";
+import { nextPlan, planHints, safePlan } from "@/lib/planGenerator";
 import type { LevelTestRun } from "@/lib/levelTest";
 import type { VisionSetRecord } from "@/lib/pose/summary";
-import type { CheckIn } from "@/lib/readiness";
+import { localDay, type CheckIn } from "@/lib/readiness";
 import { supabase } from "@/lib/supabase";
 import {
   belongsToOther,
   deleteAccount as deleteRemoteAccount,
+  deleteBackup,
   download,
-  mergeLocal,
-  pickNewer,
+  nextStamp,
+  reconcile,
   upload,
   type SyncedData,
 } from "@/lib/sync";
@@ -37,8 +38,10 @@ import type {
   WeightEntry,
   WorkoutLog,
 } from "@/lib/types";
+import { draftToLog, type WorkoutDraft } from "@/lib/workoutDraft";
 import { palettes, type ColorScheme, type Palette } from "@/theme/colors";
-import { APP_NAME, STORAGE_KEY } from "@/config/brand";
+import { APP_NAME } from "@/config/brand";
+import { draftStore, stateStoreFor } from "@/state/storage";
 
 /** design: Version des Looks. Bei einem neuen Look wird einmalig auf das dunkle Markendesign umgestellt. */
 type Settings = {
@@ -68,7 +71,7 @@ type Persisted = {
   levelTests: LevelTestRun[];
   /** Kamera-Auswertungen (nur Zahlen, kein Bild), nur auf dem Handy, neueste zuerst */
   visionSets: VisionSetRecord[];
-  /** Zeitpunkt der letzten Änderung an synchronisierten Daten (für "neuester gewinnt") */
+  /** Zeitpunkt der letzten Änderung an synchronisierten Daten (entscheidet beim Abgleich über Profil und Plan) */
   changedAt?: string;
   /** Konto, zu dem die Daten auf dem Handy gehören (gesetzt beim ersten Abgleich) */
   ownerId?: string;
@@ -87,10 +90,21 @@ const initial: Persisted = {
   visionSets: [],
 };
 
-export const todayKey = () => new Date().toISOString().slice(0, 10);
+const store = stateStoreFor<Persisted>();
+
+/** Heutiger Tag in Ortszeit */
+export const todayKey = () => localDay();
+
+/** Hinweis an die Person, wenn mit den gespeicherten Daten etwas nicht stimmt */
+export type DataNotice = "recovered" | "broken" | "healthMissing" | "saveFailed";
 
 type Ctx = Persisted & {
   ready: boolean;
+  /** Der Speicher ließ sich nicht lesen. Es wird nichts überschrieben, bis das Laden klappt. */
+  loadFailed: boolean;
+  retryLoad: () => void;
+  notice: DataNotice | null;
+  dismissNotice: () => void;
   lang: Lang;
   scheme: ColorScheme;
   colors: Palette;
@@ -98,7 +112,10 @@ type Ctx = Persisted & {
   setSettings: (s: Partial<Settings>) => void;
   completeOnboarding: (p: Profile) => void;
   regeneratePlan: () => void;
-  addLog: (l: WorkoutLog) => void;
+  /** Gesundheitsangaben löschen. War deswegen kein Plan erlaubt, bleibt es ohne Plan, bis der Check neu ausgefüllt ist. */
+  deleteHealth: () => void;
+  /** Speichert das Training und löscht erst danach die Sicherung des laufenden Trainings */
+  finishWorkout: (d: WorkoutDraft) => Promise<void>;
   addWeight: (kg: number) => void;
   addWater: (ml: number) => void;
   setChat: (c: ChatMessage[]) => void;
@@ -107,7 +124,8 @@ type Ctx = Persisted & {
   saveLevelTest: (r: LevelTestRun) => void;
   saveVisionSet: (r: VisionSetRecord) => void;
   clearVisionSets: () => void;
-  resetAll: () => void;
+  /** Löscht alles, bei angemeldetem Konto auch die Online-Sicherung. Gibt bei einem Fehler den Text zurück, dann wurde nichts gelöscht. */
+  resetAll: () => Promise<string | null>;
   /** Online-Konto (nur wenn Supabase eingerichtet ist) */
   cloudAvailable: boolean;
   account: { id: string; email: string } | null;
@@ -117,6 +135,15 @@ type Ctx = Persisted & {
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<string | null>;
 };
+
+const syncedData = (p: Persisted): SyncedData => ({
+  profile: p.profile,
+  plan: p.plan,
+  logs: p.logs,
+  weights: p.weights,
+  checkins: p.checkins,
+  levelTests: p.levelTests,
+});
 
 const AppContext = createContext<Ctx | null>(null);
 
@@ -138,14 +165,36 @@ function lookup(dict: Dictionary, key: string): string | undefined {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Persisted>(initial);
-  const [ready, setReady] = useState(false);
+  const [phase, setPhase] = useState<"loading" | "ready" | "failed">("loading");
+  const [notice, setNotice] = useState<DataNotice | null>(null);
+  const ready = phase === "ready";
   const systemScheme = useColorScheme();
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (!raw) return;
-        const saved = JSON.parse(raw) as Partial<Persisted>;
+  // Immer der neueste Stand, auch zwischen zwei Bildaufbauten (wichtig für Speichern und Abgleich)
+  const latest = useRef<Persisted>(initial);
+  const update = useCallback((fn: (p: Persisted) => Persisted) => {
+    const next = fn(latest.current);
+    if (next === latest.current) return;
+    latest.current = next;
+    setState(next);
+  }, []);
+  /** Wie update, merkt aber den Zeitpunkt: für alles, was online gesichert wird */
+  const change = useCallback(
+    (fn: (p: Persisted) => Persisted) =>
+      update((p) => {
+        const next = fn(p);
+        return next === p ? p : { ...next, changedAt: nextStamp(p.changedAt) };
+      }),
+    [update],
+  );
+
+  const load = useCallback(async () => {
+    setPhase("loading");
+    try {
+      const [res] = await Promise.all([store.load(), draftStore.load()]);
+      if (res.status === "broken") setNotice("broken");
+      if (res.status === "ok") {
+        const saved = res.data;
         // Profile aus der Zeit vor den neuen Fragen (ohne Alltag) werden neu abgefragt
         const outdated = !!saved.profile && !("lifestyle" in saved.profile);
         // Ältere Versionen standen auf „wie das Handy“ und wirkten im hellen Modus blass: einmalig auf das dunkle Markendesign
@@ -157,24 +206,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 design: DESIGN_VERSION,
               }
             : (saved.settings ?? initial.settings);
-        setState({
+        const profile = outdated ? null : (saved.profile ?? null);
+        const loaded: Persisted = {
           ...initial,
           ...saved,
           settings,
-          ...(outdated ? { profile: null, plan: null } : {}),
-        });
-      })
-      .catch(() => undefined)
-      .finally(() => setReady(true));
+          profile,
+          // Ohne lesbare Gesundheitsangaben kein Plan, bis der Check neu ausgefüllt ist
+          plan: res.healthMissing
+            ? null
+            : safePlan(saved.plan ?? null, profile),
+        };
+        update(() => loaded);
+        if (res.recovered) setNotice("recovered");
+        else if (res.healthMissing) setNotice("healthMissing");
+        // Kopie des gelesenen Stands. Klappt das nicht, läuft die App trotzdem.
+        if (!res.recovered) store.backup(loaded).catch(() => undefined);
+        // Abgestürzt zwischen „Training gespeichert“ und „Sicherung gelöscht“
+        const draft = draftStore.get();
+        if (draft && loaded.logs.some((l) => l.id === draft.id))
+          draftStore.set(null).catch(() => undefined);
+      }
+      setPhase("ready");
+    } catch {
+      setPhase("failed");
+    }
+  }, [update]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const persist = useCallback(async () => {
+    try {
+      await store.save(latest.current);
+      setNotice((n) => (n === "saveFailed" ? null : n));
+      return true;
+    } catch {
+      setNotice("saveFailed");
+      return false;
+    }
   }, []);
 
   useEffect(() => {
-    if (ready)
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(
-        () => undefined,
-      );
-  }, [state, ready]);
-
+    if (ready) void persist();
+  }, [state, ready, persist]);
   // Übungsbibliothek: zuerst den Stand vom Handy, dann (falls verbunden) nur die Änderungen aus der Datenbank
   useEffect(() => {
     loadCachedCatalog().then(() =>
@@ -183,122 +259,103 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ---------- Online-Konto und Sicherung ----------
-  const [account, setAccount] = useState<{ id: string; email: string } | null>(
-    null,
-  );
+  const [account, setAccount] = useState<Ctx["account"]>(null);
   const [syncStatus, setSyncStatus] = useState<Ctx["syncStatus"]>("off");
-  const synced = useRef(false); // erster Abgleich nach dem Anmelden erledigt
-  const fromRemote = useRef(false); // nächste Änderung kam vom Server, nicht hochladen
+  const accountRef = useRef<Ctx["account"]>(null);
+  const syncing = useRef<Promise<void> | null>(null);
+  const syncAgain = useRef(false);
+  const syncPaused = useRef(false); // während alles gelöscht wird
+  const syncedAt = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      const u = data.session?.user;
-      setAccount(u ? { id: u.id, email: u.email ?? "" } : null);
-    });
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
-      const u = session?.user;
-      synced.current = false;
-      setAccount(u ? { id: u.id, email: u.email ?? "" } : null);
-    });
+    const take = (u?: { id: string; email?: string } | null) => {
+      if ((u?.id ?? null) === (accountRef.current?.id ?? null)) return;
+      accountRef.current = u ? { id: u.id, email: u.email ?? "" } : null;
+      syncedAt.current = undefined;
+      setAccount(accountRef.current);
+    };
+    supabase.auth.getSession().then(({ data }) => take(data.session?.user));
+    const { data } = supabase.auth.onAuthStateChange((_e, session) =>
+      take(session?.user),
+    );
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const syncedData = (p: Persisted): SyncedData => ({
-    profile: p.profile,
-    plan: p.plan,
-    logs: p.logs,
-    weights: p.weights,
-    checkins: p.checkins,
-    levelTests: p.levelTests,
-  });
-
-  // Erster Abgleich nach dem Anmelden: neuerer Stand gewinnt
-  useEffect(() => {
-    if (!supabase || !account || !ready || synced.current) return;
+  /** Abgleich: herunterladen, zusammenführen, hochladen. Läuft immer nur einmal gleichzeitig. */
+  const syncNow = useCallback((): Promise<void> => {
+    if (!supabase || !accountRef.current || syncPaused.current)
+      return Promise.resolve();
     const sb = supabase;
-    setSyncStatus("syncing");
-    download(sb, account.id)
-      .then(async (remote) => {
-        // Daten einer anderen Person auf diesem Handy: nicht hochladen, sondern durch den Stand dieses Kontos ersetzen
-        if (belongsToOther(state.ownerId, account.id)) {
-          const fresh: Persisted = {
-            ...initial,
-            settings: state.settings,
-            ownerId: account.id,
-          };
-          fromRemote.current = true;
-          setState(
-            remote
-              ? {
-                  ...fresh,
-                  ...mergeLocal(remote.data, syncedData(initial)),
-                  changedAt: remote.at,
-                }
-              : fresh,
-          );
-          synced.current = true;
-          setSyncStatus("saved");
-          return;
+    syncAgain.current = true;
+    syncing.current ??= (async () => {
+      setSyncStatus("syncing");
+      try {
+        while (syncAgain.current && accountRef.current && !syncPaused.current) {
+          syncAgain.current = false;
+          const id = accountRef.current.id;
+          const remote = await download(sb, id);
+          if (accountRef.current?.id !== id || syncPaused.current) {
+            syncAgain.current = true;
+            continue;
+          }
+          // Daten einer anderen Person auf diesem Handy: nicht hochladen, sondern durch den Stand dieses Kontos ersetzen
+          if (belongsToOther(latest.current.ownerId, id)) {
+            await draftStore.set(null);
+            update((p) => ({ ...initial, settings: p.settings }));
+          }
+          update((p) => {
+            const r = reconcile(
+              syncedData(p),
+              p.changedAt,
+              remote,
+              p.ownerId === id,
+            );
+            return { ...p, ...r.data, changedAt: r.at, ownerId: id };
+          });
+          const now = latest.current;
+          // Ein leeres Handy lädt nichts hoch
+          if (now.profile || now.logs.length)
+            await upload(sb, id, syncedData(now), now.changedAt ?? nextStamp());
+          syncedAt.current = now.changedAt;
+          if (latest.current.changedAt !== now.changedAt)
+            syncAgain.current = true;
         }
-        const which = pickNewer(state.changedAt, remote?.at);
-        if (remote && which === "remote") {
-          fromRemote.current = true;
-          setState((p) => ({
-            ...p,
-            ...mergeLocal(remote.data, syncedData(p)),
-            changedAt: remote.at,
-            ownerId: account.id,
-          }));
-        } else {
-          await upload(
-            sb,
-            account.id,
-            syncedData(state),
-            state.changedAt ?? new Date().toISOString(),
-          );
-          setState((p) => ({ ...p, ownerId: account.id }));
-        }
-        synced.current = true;
         setSyncStatus("saved");
-      })
-      .catch(() => setSyncStatus("error"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account, ready]);
+      } catch {
+        setSyncStatus("error");
+      } finally {
+        syncing.current = null;
+      }
+    })();
+    return syncing.current;
+  }, [update]);
 
-  // Jede Änderung merken und kurz danach hochladen
-  const firstRun = useRef(true);
+  // Nach dem Anmelden sofort, danach kurz nach jeder Änderung
+  const accountId = account?.id;
   useEffect(() => {
-    if (!ready) return;
-    if (firstRun.current) {
-      firstRun.current = false;
-      return;
-    }
-    if (fromRemote.current) {
-      fromRemote.current = false;
-      return;
-    }
-    const at = new Date().toISOString();
-    setState((p) => ({ ...p, changedAt: at }));
-    if (!supabase || !account || !synced.current) return;
-    const sb = supabase;
-    setSyncStatus("syncing");
-    const id = setTimeout(() => {
-      upload(sb, account.id, syncedData(state), at)
-        .then(() => setSyncStatus("saved"))
-        .catch(() => setSyncStatus("error"));
-    }, 1500);
+    if (!ready || !accountId) return;
+    if (syncedAt.current && state.changedAt === syncedAt.current) return;
+    const id = setTimeout(syncNow, syncedAt.current ? 1500 : 0);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    state.profile,
-    state.plan,
-    state.logs,
-    state.weights,
-    state.checkins,
-    state.levelTests,
-  ]);
+  }, [ready, accountId, state.changedAt, syncNow]);
 
+  // Beim Zurückkehren in die App: Stand von anderen Geräten holen und Fehlgeschlagenes nachholen
+  useEffect(() => {
+    if (!ready || !accountId) return;
+    const sub = NativeAppState.addEventListener("change", (s) => {
+      if (s === "active") void syncNow();
+    });
+    return () => sub.remove();
+  }, [ready, accountId, syncNow]);
+
+  /** Löscht alles auf dem Handy: Daten, Kopien, verschlüsselte Angaben, laufendes Training */
+  const wipeLocal = async () => {
+    await draftStore.set(null);
+    await store.wipe();
+    setNotice(null);
+    update((p) => ({ ...initial, settings: p.settings }));
+  };
   const lang: Lang = useMemo(() => {
     if (state.settings.language !== "system") return state.settings.language;
     const code = getLocales()[0]?.languageCode ?? "de";
@@ -329,16 +386,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     scheme,
     colors: palettes[scheme],
     t,
+    loadFailed: phase === "failed",
+    retryLoad: () => void load(),
+    notice,
+    dismissNotice: () => setNotice(null),
     setSettings: (s) =>
-      setState((p) => ({ ...p, settings: { ...p.settings, ...s } })),
+      update((p) => ({ ...p, settings: { ...p.settings, ...s } })),
     completeOnboarding: (profile) =>
-      setState((p) => ({
-        ...p,
-        profile,
-        plan: generatePlan(profile),
-      })),
+      change((p) => ({ ...p, profile, plan: nextPlan(p, profile) })),
+    deleteHealth: () =>
+      change((p) => {
+        if (!p.profile?.health) return p;
+        const { health, ...profile } = p.profile;
+        const plan =
+          p.plan && !planBlock(health)
+            ? { ...p.plan, hints: planHints(profile) }
+            : null;
+        return { ...p, profile, plan };
+      }),
     saveLevelTest: (r) =>
-      setState((p) => {
+      change((p) => {
         const profile = p.profile
           ? { ...p.profile, level: r.level }
           : p.profile;
@@ -346,22 +413,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ...p,
           levelTests: [r, ...p.levelTests].slice(0, 24),
           profile,
-          plan: profile ? generatePlan(profile) : p.plan,
+          plan: profile ? nextPlan(p, profile) : p.plan,
         };
       }),
     saveVisionSet: (r) =>
-      setState((p) => ({
-        ...p,
-        visionSets: [r, ...(p.visionSets ?? [])].slice(0, 300),
-      })),
-    clearVisionSets: () => setState((p) => ({ ...p, visionSets: [] })),
+      update((p) => {
+        // Gleiche id = korrigierte Zahl desselben Satzes
+        const at = p.visionSets.findIndex((x) => x.id === r.id);
+        return {
+          ...p,
+          visionSets:
+            at >= 0
+              ? p.visionSets.map((x, i) => (i === at ? r : x))
+              : [r, ...p.visionSets].slice(0, 300),
+        };
+      }),
+    clearVisionSets: () => update((p) => ({ ...p, visionSets: [] })),
     regeneratePlan: () =>
-      setState((p) =>
-        p.profile ? { ...p, plan: generatePlan(p.profile) } : p,
+      change((p) =>
+        p.profile ? { ...p, plan: nextPlan(p, p.profile) } : p,
       ),
-    addLog: (l) => setState((p) => ({ ...p, logs: [l, ...p.logs] })),
+    finishWorkout: async (d) => {
+      const log = draftToLog(d);
+      change((p) => ({
+        ...p,
+        logs: [log, ...p.logs.filter((l) => l.id !== log.id)].sort((a, b) =>
+          b.date.localeCompare(a.date),
+        ),
+      }));
+      // Erst wenn das Training sicher gespeichert ist, darf die Zwischensicherung weg
+      if (await persist()) await draftStore.set(null);
+    },
     addWeight: (kg) =>
-      setState((p) => ({
+      change((p) => ({
         ...p,
         weights: [
           ...p.weights.filter((w) => w.date !== todayKey()),
@@ -369,21 +453,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ].sort((a, b) => a.date.localeCompare(b.date)),
       })),
     addWater: (ml) =>
-      setState((p) => {
+      update((p) => {
         const base = p.water.date === todayKey() ? p.water.ml : 0;
         return { ...p, water: { date: todayKey(), ml: base + ml } };
       }),
-    setChat: (chat) => setState((p) => ({ ...p, chat })),
+    setChat: (chat) => update((p) => ({ ...p, chat })),
     saveCheckIn: (c) =>
-      setState((p) => ({
+      update((p) => ({
         ...p,
         checkins: [c, ...p.checkins.filter((x) => x.date !== c.date)].slice(
           0,
           90,
         ),
       })),
-    resetAll: () => setState({ ...initial, settings: state.settings }),
-    cloudAvailable: !!supabase,
+    resetAll: async () => {
+      syncPaused.current = true;
+      try {
+        await syncing.current;
+        if (supabase && accountRef.current) {
+          await deleteBackup(supabase, accountRef.current.id);
+          await supabase.auth.signOut();
+        }
+        await wipeLocal();
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : "error";
+      } finally {
+        syncPaused.current = false;
+      }
+    },    cloudAvailable: !!supabase,
     account,
     syncStatus: account ? syncStatus : "off",
     signIn: async (email, password) => {
@@ -400,16 +498,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return error ? error.message : null;
     },
     signOut: async () => {
-      if (supabase) await supabase.auth.signOut();
+      if (!supabase) return;
+      // Letzte Änderungen noch sichern, bevor die Verbindung zum Konto endet
+      await syncNow();
+      await supabase.auth.signOut();
     },
     deleteAccount: async () => {
       if (!supabase) return "offline";
+      syncPaused.current = true;
       try {
+        await syncing.current;
         await deleteRemoteAccount(supabase);
-        setState({ ...initial, settings: state.settings, ownerId: undefined });
+        await wipeLocal();
         return null;
       } catch (e) {
         return e instanceof Error ? e.message : "error";
+      } finally {
+        syncPaused.current = false;
       }
     },
   };

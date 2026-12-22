@@ -11,6 +11,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MoveDemo } from "@/components/MoveDemo";
+import { NoPlanCard } from "@/components/NoPlanCard";
+import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
 import { Button, IconButton, ProgressBar, Screen, T } from "@/components/ui";
 import { areaOfPattern } from "@/lib/areas";
 import { exerciseById } from "@/lib/exercises";
@@ -23,99 +25,224 @@ import { lastSetsFor } from "@/lib/stats";
 import { visionKindFor } from "@/lib/pose/rules";
 import { onVision, takeVision, type VisionHandoff } from "@/lib/pose/visionBus";
 import { alternativesFor, RIR_OPTIONS, suggestNext } from "@/lib/training";
-import type { LoggedSet, PlannedExercise, SessionMinutes } from "@/lib/types";
+import type {
+  LoggedSet,
+  PlanDay,
+  PlannedExercise,
+  Profile,
+  SessionMinutes,
+} from "@/lib/types";
+import {
+  addActive,
+  doneSets,
+  reflowSets,
+  totalSets,
+  type WorkoutDraft,
+} from "@/lib/workoutDraft";
 import { useApp } from "@/state/AppState";
+import {
+  cancelRest,
+  scheduleRest,
+  useRestLeft,
+  useRestPermission,
+} from "@/state/restSignal";
+import { draftStore } from "@/state/storage";
 import { font, radius, spacing } from "@/theme/colors";
 
+/**
+ * Einstieg ins Training: nimmt ein angefangenes Training wieder auf oder startet ein neues.
+ * Ist noch eine andere Einheit offen, wird erst gefragt. Nichts wird still überschrieben.
+ */
 export default function Workout() {
-  const { day: dayId, light } = useLocalSearchParams<{
+  const params = useLocalSearchParams<{
     day: string;
     light?: string;
+    resume?: string;
   }>();
-  const { t, lang, colors, plan, profile, logs, addLog, settings } = useApp();
+  const { t, plan, profile } = useApp();
+  const planned = plan?.days.find((d) => d.id === params.day);
+  // Nur beim Öffnen entscheiden: danach gehört der Bildschirm zu genau einem Training
+  const [session, setSession] = useState<{ draft: WorkoutDraft | null } | null>(
+    () => {
+      const open = draftStore.get();
+      if (!open) return { draft: null };
+      const same =
+        params.resume === "1" ||
+        JSON.stringify(open.day) === JSON.stringify(planned);
+      if (same) return { draft: open };
+      return doneSets(open) > 0 ? null : { draft: null };
+    },
+  );
+
+  if (!session)
+    return (
+      <Screen showHeaderActions={false} onBack={() => router.back()}>
+        <T>{t("open.gate")}</T>
+        <OpenWorkoutCard
+          onContinue={() => setSession({ draft: draftStore.get() })}
+          onClosed={() => setSession({ draft: null })}
+        />
+      </Screen>
+    );
+  if (!profile || (!session.draft && !planned))
+    return (
+      <Screen showHeaderActions={false} onBack={() => router.back()}>
+        {profile && !plan ? <NoPlanCard /> : <T>{t("workout.notFound")}</T>}
+      </Screen>
+    );
+  return (
+    <Session
+      key={session.draft?.id ?? "new"}
+      initial={session.draft}
+      planned={session.draft?.day ?? planned!}
+      light={params.light === "1"}
+      profile={profile}
+    />
+  );
+}
+
+function Session({
+  initial,
+  planned: baseDay,
+  light: lightParam,
+  profile,
+}: {
+  initial: WorkoutDraft | null;
+  planned: PlanDay;
+  light: boolean;
+  profile: Profile;
+}) {
+  const { t, lang, colors, plan, logs, finishWorkout, settings } = useApp();
   const insets = useSafeAreaInsets();
-  const baseDay = plan?.days.find((d) => d.id === dayId);
-  const startedAt = useRef(Date.now());
-
-  // Alltag „Körperlich schwer“: jede 4. Woche 1 Satz weniger
-  // Leichter trainieren: Entlastungswoche oder Empfehlung aus dem Recovery-Tages-Check
-  const deload =
-    (!!plan && !!profile && isDeloadWeek(plan, profile)) || light === "1";
-
-  // Trainingssteuerung: verfügbare Zeit heute und getauschte Übungen
-  const [minutes, setMinutes] = useState<SessionMinutes | null>(null);
-  const [swaps, setSwaps] = useState<Record<string, string>>({});
   const [swapOpen, setSwapOpen] = useState<string | null>(null);
-  const fitted =
-    baseDay && minutes ? fitDayToMinutes(baseDay, minutes) : baseDay;
-  const day = fitted && {
-    ...fitted,
-    exercises: fitted.exercises.map((e) =>
-      swaps[e.exerciseId] ? { ...e, exerciseId: swaps[e.exerciseId] } : e,
-    ),
-  };
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [demoOpen, setDemoOpen] = useState<Record<string, boolean>>({});
+  const trimmed = useRef<Record<string, LoggedSet[]>>({});
+  const lastAt = useRef(Date.now());
+  const closed = useRef(false);
 
-  const buildSets = (e: PlannedExercise): LoggedSet[] => {
-    const last = lastSetsFor(logs, e.exerciseId);
-    const next = suggestNext(e, last, { lowReadiness: light === "1" });
-    const count = deload ? Math.max(2, e.sets - 1) : e.sets;
-    return Array.from({ length: count }, () => ({
+  const countFor = (e: PlannedExercise, deload: boolean) =>
+    deload ? Math.max(2, e.sets - 1) : e.sets;
+  const buildSets = (
+    e: PlannedExercise,
+    light: boolean,
+    deload: boolean,
+  ): LoggedSet[] => {
+    const next = suggestNext(e, lastSetsFor(logs, e.exerciseId), {
+      lowReadiness: light,
+    });
+    return Array.from({ length: countFor(e, deload) }, () => ({
       reps: next.reps,
       weight: next.weight,
       done: false,
     }));
   };
-  const [sets, setSets] = useState<Record<string, LoggedSet[]>>(() => {
-    const init: Record<string, LoggedSet[]> = {};
-    day?.exercises.forEach((e) => (init[e.exerciseId] = buildSets(e)));
-    return init;
+
+  const [d, setD] = useState<WorkoutDraft>(() => {
+    if (initial) return initial;
+    // Alltag „Körperlich schwer“: jede 4. Woche 1 Satz weniger
+    // Leichter trainieren: Entlastungswoche oder Empfehlung aus dem Recovery-Tages-Check
+    const deload = (!!plan && isDeloadWeek(plan, profile)) || lightParam;
+    return {
+      id: `${Date.now()}`,
+      day: baseDay,
+      light: lightParam,
+      deload,
+      minutes: null,
+      swaps: {},
+      sets: Object.fromEntries(
+        baseDay.exercises.map((e) => [
+          e.exerciseId,
+          buildSets(e, lightParam, deload),
+        ]),
+      ),
+      activeMs: 0,
+      savedAt: new Date().toISOString(),
+      restEndsAt: null,
+    };
   });
-  const trimmed = useRef<Record<string, LoggedSet[]>>({});
-  // Neue Übungen (Zeitwahl, Tausch) bekommen ihre Sätze nach; erledigte Sätze bleiben erhalten
-  useEffect(() => {
-    if (!day) return;
-    setSets((prev) => {
-      const out: Record<string, LoggedSet[]> = {};
-      day.exercises.forEach((e) => {
-        // Eingetragene Werte bleiben erhalten; nur die Anzahl der Sätze passt sich an (Zeitwahl)
-        const had = prev[e.exerciseId];
-        if (!had) {
-          out[e.exerciseId] = buildSets(e);
-          return;
-        }
-        const count = Math.max(deload ? Math.max(2, e.sets - 1) : e.sets, had.filter((x) => x.done).length);
-        const last = had[had.length - 1];
-        if (count <= had.length) {
-          // Weggefallene Sätze merken, damit sie bei „voll“ mit ihren Werten zurückkommen
-          if (count < had.length) trimmed.current[e.exerciseId] = had.slice(count);
-          out[e.exerciseId] = had.slice(0, count);
-          return;
-        }
-        const back = trimmed.current[e.exerciseId] ?? [];
-        const extra = Array.from({ length: count - had.length }, (_, j) => back[j] ?? { reps: last.reps, weight: last.weight, done: false });
-        trimmed.current[e.exerciseId] = back.slice(extra.length);
-        out[e.exerciseId] = [...had, ...extra];
-      });
-      return out;
+  const live = useRef(d);
+  const { light, deload, minutes, swaps, sets } = d;
+  const day = dayOf(d);
+
+  /** Jede Eingabe geht sofort in den Handyspeicher */
+  const change = (fn: (p: WorkoutDraft) => WorkoutDraft) => {
+    const now = Date.now();
+    const activeMs = addActive(live.current.activeMs, lastAt.current, now);
+    lastAt.current = now;
+    store({
+      ...fn(live.current),
+      activeMs,
+      savedAt: new Date(now).toISOString(),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minutes, swaps]);
+  };
+  const store = (next: WorkoutDraft) => {
+    if (closed.current) return;
+    live.current = next;
+    setD(next);
+    draftStore.set(next).then(
+      () => setSaveFailed(false),
+      () => setSaveFailed(true),
+    );
+  };
+  /** Zeitwahl oder Tausch: Einheit neu zusammensetzen, eingetragene Werte bleiben */
+  const reshape = (patch: Partial<WorkoutDraft>) =>
+    change((p) => {
+      const next = { ...p, ...patch };
+      return {
+        ...next,
+        sets: reflowSets(
+          p.sets,
+          dayOf(next).exercises,
+          (e) => countFor(e, next.deload),
+          (e) => buildSets(e, next.light, next.deload),
+          trimmed.current,
+        ),
+      };
+    });
+  const setMinutes = (m: SessionMinutes | null) => reshape({ minutes: m });
+
+  const startRest = (sec: number) => {
+    if (sec <= 0) return null;
+    const endsAt = Date.now() + sec * 1000;
+    scheduleRest(endsAt, {
+      title: t("workout.restOver"),
+      body: t("workout.restOverText"),
+      channel: t("workout.rest"),
+    });
+    return endsAt;
+  };
+  const stopRest = () => {
+    cancelRest();
+    store({ ...live.current, restEndsAt: null });
+  };
+  // Am regulären Ende nicht abbrechen: Im Hintergrund soll die geplante Mitteilung noch ankommen
+  const restLeft = useRestLeft(d.restEndsAt, () =>
+    store({ ...live.current, restEndsAt: null }),
+  );
+  const restPermission = useRestPermission();
 
   // RABYFIT Vision: gezählte Wiederholungen aus der Kamera in den Satz übernehmen
   useEffect(() => {
     const apply = (h: VisionHandoff) => {
-      setSets((prev) => {
-        const list = prev[h.exerciseId];
-        if (!list?.[h.setIndex]) return prev;
-        return {
-          ...prev,
-          [h.exerciseId]: list.map((x, j) =>
+      if (!live.current.sets[h.exerciseId]?.[h.setIndex]) return;
+      const planned = dayOf(live.current).exercises.find(
+        (x) => x.exerciseId === h.exerciseId,
+      );
+      const restEndsAt = planned ? startRest(planned.restSec) : null;
+      change((p) => ({
+        ...p,
+        restEndsAt,
+        sets: {
+          ...p.sets,
+          [h.exerciseId]: p.sets[h.exerciseId].map((x, j) =>
             j === h.setIndex ? { ...x, reps: h.reps, done: true } : x,
           ),
-        };
-      });
-      const planned = day?.exercises.find((x) => x.exerciseId === h.exerciseId);
-      if (planned) setRestLeft(planned.restSec);
+        },
+      }));
     };
     const pending = takeVision();
     if (pending) apply(pending);
@@ -126,53 +253,58 @@ export default function Workout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [restLeft, setRestLeft] = useState(0);
-  useEffect(() => {
-    if (restLeft <= 0) return;
-    const id = setTimeout(() => setRestLeft((s) => s - 1), 1000);
-    return () => clearTimeout(id);
-  }, [restLeft]);
-
-  if (!day || !profile) {
-    return (
-      <Screen showHeaderActions={false} onBack={() => router.back()}>
-        <T>{t("workout.notFound")}</T>
-      </Screen>
-    );
-  }
-
-  const all = Object.values(sets).flat();
-  const doneCount = all.filter((s) => s.done).length;
+  const doneCount = doneSets(d);
+  const total = totalSets(d);
 
   const update = (exId: string, i: number, patch: Partial<LoggedSet>) =>
-    setSets((prev) => ({
-      ...prev,
-      [exId]: prev[exId].map((s, j) => (j === i ? { ...s, ...patch } : s)),
+    change((p) => ({
+      ...p,
+      sets: {
+        ...p.sets,
+        [exId]: p.sets[exId].map((s, j) => (j === i ? { ...s, ...patch } : s)),
+      },
     }));
+  const toggleSet = (e: PlannedExercise, i: number) => {
+    const done = !live.current.sets[e.exerciseId][i].done;
+    const restEndsAt = done ? startRest(e.restSec) : live.current.restEndsAt;
+    change((p) => ({
+      ...p,
+      restEndsAt,
+      sets: {
+        ...p.sets,
+        [e.exerciseId]: p.sets[e.exerciseId].map((s, j) =>
+          j === i ? { ...s, done } : s,
+        ),
+      },
+    }));
+  };
 
-  // Ohne erledigten Satz wird nichts gespeichert (sonst zählt ein leeres Training als erledigt)
-  const [confirmEmpty, setConfirmEmpty] = useState(false);
-  const [demoOpen, setDemoOpen] = useState<Record<string, boolean>>({});
-
-  const finish = () => {
+  const drop = () => {
+    closed.current = true;
+    cancelRest();
+    draftStore.set(null).catch(() => undefined);
+    router.back();
+  };
+  const finish = async () => {
+    if (closed.current) return;
+    // Ohne erledigten Satz wird nichts gespeichert (sonst zählt ein leeres Training als erledigt)
     if (doneCount === 0) {
       setConfirmEmpty(true);
       return;
     }
-    addLog({
-      id: `${Date.now()}`,
-      dayId: day.id,
-      date: new Date().toISOString(),
-      durationMin: Math.max(
-        1,
-        Math.round((Date.now() - startedAt.current) / 60000),
-      ),
-      exercises: day.exercises.map((e) => ({
-        exerciseId: e.exerciseId,
-        sets: sets[e.exerciseId],
-      })),
+    closed.current = true;
+    cancelRest();
+    const now = Date.now();
+    await finishWorkout({
+      ...live.current,
+      activeMs: addActive(live.current.activeMs, lastAt.current, now),
+      savedAt: new Date(now).toISOString(),
     });
     router.back();
+  };
+  const close = () => {
+    if (doneCount === 0) drop();
+    else setLeaving(true);
   };
 
   return (
@@ -193,26 +325,26 @@ export default function Workout() {
           <IconButton
             icon="close"
             label={t("common.cancel")}
-            onPress={() => router.back()}
+            onPress={close}
           />
           <View style={{ flex: 1 }}>
             <T variant="h1" numberOfLines={1}>
               {day.title[lang]}
             </T>
             <T variant="label" muted>
-              {t("workout.progress", { done: doneCount, total: all.length })} ·{" "}
+              {t("workout.progress", { done: doneCount, total })} ·{" "}
               {t("today.duration", { min: estimateMinutes(day) })}
               {deload
-                ? ` · ${light === "1" ? t("workout.lighter") : t("today.deload")}`
+                ? ` · ${light ? t("workout.lighter") : t("today.deload")}`
                 : ""}
             </T>
           </View>
         </View>
         <ProgressBar
-          progress={all.length ? doneCount / all.length : 0}
+          progress={total ? doneCount / total : 0}
           height={4}
         />
-        {doneCount === 0 && baseDay && baseDay.minutes > 15 && (
+        {doneCount === 0 && baseDay.minutes > 15 && (
           <View
             style={{
               flexDirection: "row",
@@ -330,7 +462,7 @@ export default function Workout() {
                 </T>
                 {(() => {
                   const sug = suggestNext(e, lastSetsFor(logs, e.exerciseId), {
-                    lowReadiness: light === "1",
+                    lowReadiness: light,
                   });
                   if (sug.reason === "first") return null;
                   const val = timed
@@ -393,7 +525,7 @@ export default function Workout() {
                             Object.keys(swaps).find(
                               (k) => swaps[k] === e.exerciseId,
                             ) ?? e.exerciseId;
-                          setSwaps((p) => ({ ...p, [original]: alt.id }));
+                          reshape({ swaps: { ...swaps, [original]: alt.id } });
                           setSwapOpen(null);
                         }}
                         style={{
@@ -561,10 +693,8 @@ export default function Workout() {
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: s.done }}
                       hitSlop={8}
-                      onPress={() => {
-                        update(e.exerciseId, i, { done: !s.done });
-                        if (!s.done) setRestLeft(e.restSec);
-                      }}
+                      accessibilityLabel={`${t("workout.set")} ${i + 1}`}
+                      onPress={() => toggleSet(e, i)}
                       style={[
                         styles.check,
                         {
@@ -683,7 +813,7 @@ export default function Workout() {
       >
         {restLeft > 0 && (
           <Pressable
-            onPress={() => setRestLeft(0)}
+            onPress={stopRest}
             accessibilityRole="button"
             style={[
               styles.rest,
@@ -705,7 +835,88 @@ export default function Workout() {
             <Ionicons name="close" size={18} color={colors.textMuted} />
           </Pressable>
         )}
-        {confirmEmpty && doneCount === 0 ? (
+        {restLeft > 0 && restPermission.canAsk && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={async () => {
+              const ok = await restPermission.ask(t("workout.rest"));
+              const endsAt = live.current.restEndsAt;
+              if (ok && endsAt)
+                scheduleRest(endsAt, {
+                  title: t("workout.restOver"),
+                  body: t("workout.restOverText"),
+                  channel: t("workout.rest"),
+                });
+            }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+            }}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={16}
+              color={colors.accentText}
+            />
+            <T variant="small" accent>
+              {t("workout.restSignal")}
+            </T>
+          </Pressable>
+        )}
+        {saveFailed && (
+          <T variant="small" style={{ color: colors.danger }}>
+            {t("notice.saveFailed.text")}
+          </T>
+        )}
+        {leaving && doneCount > 0 ? (
+          <View style={{ gap: spacing.sm }}>
+            <T variant="h3">
+              {discard
+                ? t("open.discardConfirm", { n: doneCount })
+                : t("open.leaveTitle")}
+            </T>
+            {discard ? (
+              <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                <Button
+                  title={t("common.back")}
+                  variant="secondary"
+                  onPress={() => setDiscard(false)}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  title={t("open.discard")}
+                  variant="danger"
+                  onPress={drop}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            ) : (
+              <>
+                <Button title={t("open.later")} onPress={() => router.back()} />
+                <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                  <Button
+                    title={t("open.save")}
+                    variant="secondary"
+                    onPress={finish}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title={t("open.discard")}
+                    variant="ghost"
+                    onPress={() => setDiscard(true)}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+                <Button
+                  title={t("common.back")}
+                  variant="ghost"
+                  onPress={() => setLeaving(false)}
+                />
+              </>
+            )}
+          </View>
+        ) : confirmEmpty && doneCount === 0 ? (
           <View style={{ gap: spacing.sm }}>
             <T muted>{t("workout.emptyConfirm")}</T>
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
@@ -718,7 +929,7 @@ export default function Workout() {
               <Button
                 title={t("workout.leaveWithoutSaving")}
                 variant="ghost"
-                onPress={() => router.back()}
+                onPress={drop}
                 style={{ flex: 1 }}
               />
             </View>
@@ -734,6 +945,19 @@ export default function Workout() {
       </View>
     </View>
   );
+}
+
+/** Einheit mit der gewählten Zeit und getauschten Übungen */
+function dayOf(d: WorkoutDraft): PlanDay {
+  const fitted = d.minutes ? fitDayToMinutes(d.day, d.minutes) : d.day;
+  return {
+    ...fitted,
+    exercises: fitted.exercises.map((e) =>
+      d.swaps[e.exerciseId]
+        ? { ...e, exerciseId: d.swaps[e.exerciseId] }
+        : e,
+    ),
+  };
 }
 
 const fmtKg = (n: number, lang: string) =>

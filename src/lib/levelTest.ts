@@ -6,7 +6,7 @@
  * vereinfacht auf drei Stufen. Ramy prüft und passt sie als Trainer an, bevor die App veröffentlicht wird.
  */
 import type { AgeGroup, Level, Sex } from './types';
-import type { HealthCheck } from './health';
+import { planBlock, type HealthCheck } from './health';
 
 export type TestId = 'pushups' | 'sitToStand' | 'plank' | 'singleLeg' | 'reach';
 export const TESTS: TestId[] = ['pushups', 'sitToStand', 'plank', 'singleLeg', 'reach'];
@@ -118,7 +118,7 @@ export function testsToSkip(h?: HealthCheck): TestId[] {
     skip.add('reach');
     skip.add('plank');
   }
-  if (h.conditions.includes('pregnancy')) skip.add('plank');
-  if (h.redFlags.length) TESTS.forEach((t) => skip.add(t));
+  // Tests bis an die Grenze: bei Warnzeichen (auch nach Freigabe) und in der Schwangerschaft gar nicht
+  if (h.redFlags.length || planBlock(h)) TESTS.forEach((t) => skip.add(t));
   return TESTS.filter((t) => skip.has(t));
 }

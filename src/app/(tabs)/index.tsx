@@ -4,12 +4,20 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { BodyMap } from "@/components/BodyMap";
+import { NoPlanCard } from "@/components/NoPlanCard";
+import { NoticeCard } from "@/components/NoticeCard";
+import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
 import { ReadinessRing } from "@/components/ReadinessRing";
 import { Button, Card, Screen, T } from "@/components/ui";
 import { CATALOG } from "@/lib/catalog";
 import { exerciseById } from "@/lib/exercises";
 import { isDeloadWeek, nextPlanDay } from "@/lib/planGenerator";
-import { checkInFor, readinessLevel, readinessScore } from "@/lib/readiness";
+import {
+  checkInFor,
+  localDay,
+  readinessLevel,
+  readinessScore,
+} from "@/lib/readiness";
 import { logsThisWeek, weekStreak } from "@/lib/stats";
 import { todayKey, useApp } from "@/state/AppState";
 import { radius, spacing } from "@/theme/colors";
@@ -26,14 +34,14 @@ export default function Today() {
   const { t, lang, colors, scheme, plan, profile, logs, checkins, settings } =
     useApp();
   const checkIn = checkInFor(checkins);
-  if (!plan || !profile) return null;
+  if (!profile) return null;
 
   const now = new Date();
   // Der Plan ist eine Reihenfolge: verpasste Tage verschieben ihn einfach.
-  const day = nextPlanDay(plan, logs);
-  const doneToday = logs.some((l) => l.date.slice(0, 10) === todayKey());
+  const day = plan && nextPlanDay(plan, logs);
+  const doneToday = logs.some((l) => localDay(new Date(l.date)) === todayKey());
   const week = logsThisWeek(logs);
-  const weekGoal = plan.days.length;
+  const weekGoal = plan?.days.length ?? 0;
   const hour = now.getHours();
   const greeting = t(greetingKey(hour));
   const dateLabel = now.toLocaleDateString(lang === "de" ? "de-DE" : "en-GB", {
@@ -41,71 +49,80 @@ export default function Today() {
     day: "numeric",
     month: "long",
   });
-  const deload = isDeloadWeek(plan, profile, now);
+  const deload = !!plan && isDeloadWeek(plan, profile, now);
   const freshWeek = week.length === 0 && logs.length > 0;
 
   const heroGradient: [string, string] =
     scheme === "dark"
       ? ["#4A2414", colors.surface]
       : ["#FFE2CC", colors.surface];
-  const openDay = () =>
-    router.push({ pathname: "/workout/[day]", params: { day: day.id } });
 
   return (
     <Screen eyebrow={dateLabel} title={greeting}>
+      <NoticeCard />
+      <OpenWorkoutCard />
       {/* Nächstes Training */}
-      <LinearGradient
-        colors={heroGradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.hero}
-      >
-        <View style={{ gap: spacing.sm }}>
-          <T variant="label" accent>
-            {doneToday ? t("today.doneToday") : t("today.nextWorkout")}
-          </T>
-          <T variant="display" style={{ maxWidth: "85%" }}>
-            {day.title[lang]}
-          </T>
-          {freshWeek && !doneToday && <T muted>{t("today.newWeek")}</T>}
-          {day.note && (
-            <T variant="small" muted>
-              {day.note[lang]}
+      {!day ? (
+        <NoPlanCard />
+      ) : (
+        <LinearGradient
+          colors={heroGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.hero}
+        >
+          <View style={{ gap: spacing.sm }}>
+            <T variant="label" accent>
+              {doneToday ? t("today.doneToday") : t("today.nextWorkout")}
+            </T>
+            <T variant="display" style={{ maxWidth: "85%" }}>
+              {day.title[lang]}
+            </T>
+            {freshWeek && !doneToday && <T muted>{t("today.newWeek")}</T>}
+            {day.note && (
+              <T variant="small" muted>
+                {day.note[lang]}
+              </T>
+            )}
+          </View>
+          <View style={{ flexDirection: "row", gap: spacing.lg }}>
+            <MetaItem
+              icon="time-outline"
+              text={t("today.duration", { min: day.minutes })}
+            />
+            <MetaItem
+              icon="layers-outline"
+              text={t("today.exercises", { count: day.exercises.length })}
+            />
+          </View>
+          <View style={{ gap: 6 }}>
+            {day.exercises.slice(0, 3).map((e) => (
+              <T key={e.exerciseId} variant="small" muted numberOfLines={1}>
+                {exerciseById(e.exerciseId)?.name[lang]}
+              </T>
+            ))}
+          </View>
+          {deload && (
+            <T variant="small" accent>
+              {t("today.deload")}
             </T>
           )}
-        </View>
-        <View style={{ flexDirection: "row", gap: spacing.lg }}>
-          <MetaItem
-            icon="time-outline"
-            text={t("today.duration", { min: day.minutes })}
+          <Button
+            title={t("today.start")}
+            icon="arrow-forward"
+            variant={doneToday ? "secondary" : "primary"}
+            onPress={() =>
+              router.push({
+                pathname: "/workout/[day]",
+                params: { day: day.id },
+              })
+            }
           />
-          <MetaItem
-            icon="layers-outline"
-            text={t("today.exercises", { count: day.exercises.length })}
-          />
-        </View>
-        <View style={{ gap: 6 }}>
-          {day.exercises.slice(0, 3).map((e) => (
-            <T key={e.exerciseId} variant="small" muted numberOfLines={1}>
-              {exerciseById(e.exerciseId)?.name[lang]}
-            </T>
-          ))}
-        </View>
-        {deload && (
-          <T variant="small" accent>
-            {t("today.deload")}
-          </T>
-        )}
-        <Button
-          title={t("today.start")}
-          icon="arrow-forward"
-          variant={doneToday ? "secondary" : "primary"}
-          onPress={openDay}
-        />
-      </LinearGradient>
+        </LinearGradient>
+      )}
 
       {/* RABYFIT Vision: Kamera-Technik-Check (in den Einstellungen abschaltbar) */}
-      {settings.vision !== false && (
+      {plan && settings.vision !== false && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("today.visionTitle")}
@@ -249,7 +266,9 @@ export default function Today() {
           <T variant="small" muted>
             {t("today.weekStrip")}{" "}
             <T variant="small">
-              {t("today.weekUnits", { done: week.length, total: weekGoal })}
+              {weekGoal
+                ? t("today.weekUnits", { done: week.length, total: weekGoal })
+                : week.length}
             </T>
           </T>
           <T variant="small" muted>

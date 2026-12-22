@@ -24,6 +24,16 @@ export type Pose = {
   shin2?: number;
   /** Fußrichtung (90 = flach nach vorn) */
   foot?: number;
+  /** Hinterer Fuß. Ohne Angabe steht er rechtwinklig zum hinteren Unterschenkel. */
+  foot2?: number;
+  /** Hinterer Arm. Fehlt er, bewegt er sich mit dem vorderen. */
+  upperArm2?: number;
+  forearm2?: number;
+  /** Richtung von Hals und Kopf. Fehlt sie, folgt der Kopf dem Rumpf. */
+  neck?: number;
+  /** Fester Hüftpunkt (Rückenlage). Dann gehen beide Beine von der Hüfte aus. */
+  px?: number;
+  py?: number;
   /** Fester Griffpunkt (Boden, Stange). Dann richtet sich der Arm danach aus. */
   hx?: number;
   hy?: number;
@@ -50,7 +60,7 @@ const P = (o: Partial<Pose>): Pose => ({ ...stand, ...o });
 const BY_PATTERN: Record<Pattern, Move> = {
   squat: {
     a: P({ upperArm: 120, forearm: 60 }),
-    b: P({ shin: 32, thigh: -80, torso: 38, upperArm: 95, forearm: 85 }),
+    b: P({ shin: 32, thigh: -80, torso: 38, neck: 18, upperArm: 95, forearm: 85 }),
     cycleMs: 2800,
     prop: 'none',
     focus: ['thigh'],
@@ -63,8 +73,8 @@ const BY_PATTERN: Record<Pattern, Move> = {
     focus: ['thigh', 'torso'],
   },
   push_h: {
-    a: P({ ax: 30, ay: GROUND - 11, shin: 65, thigh: 65, torso: 65, hx: 141, hy: GROUND, foot: 150 }),
-    b: P({ ax: 30, ay: GROUND - 11, shin: 80, thigh: 80, torso: 80, hx: 141, hy: GROUND, foot: 150 }),
+    a: P({ ax: 30, ay: GROUND - 11, shin: 72, thigh: 72, torso: 72, hx: 148, hy: GROUND, foot: 150 }),
+    b: P({ ax: 30, ay: GROUND - 11, shin: 83, thigh: 83, torso: 83, hx: 148, hy: GROUND, foot: 150 }),
     cycleMs: 2600,
     prop: 'none',
     focus: ['torso', 'arm'],
@@ -84,15 +94,15 @@ const BY_PATTERN: Record<Pattern, Move> = {
     focus: ['arm', 'torso'],
   },
   pull_v: {
-    a: P({ ay: 192, foot: 150, hx: 104, hy: 14 }),
-    b: P({ ay: 140, shin: -20, thigh: 0, foot: 150, hx: 104, hy: 14 }),
+    a: P({ ay: 184, foot: 150, hx: 104, hy: 14 }),
+    b: P({ ay: 156, shin: -20, thigh: 0, foot: 150, hx: 104, hy: 14 }),
     cycleMs: 2800,
     prop: 'pullupBar',
     focus: ['arm', 'torso'],
   },
   lunge: {
-    a: P({ ax: 120, thigh: -8, shin: 0, thigh2: 200, shin2: 200 }),
-    b: P({ ax: 120, shin: 12, thigh: -82, torso: 0, thigh2: 175, shin2: 255 }),
+    a: P({ ax: 120, thigh: -8, shin: 0, thigh2: 200, shin2: 200, foot2: 110 }),
+    b: P({ ax: 120, shin: 12, thigh: -82, torso: 0, thigh2: 175, shin2: 285, foot2: 150 }),
     cycleMs: 2800,
     prop: 'none',
     focus: ['thigh'],
@@ -106,8 +116,8 @@ const BY_PATTERN: Record<Pattern, Move> = {
   },
   core: {
     // Unterarmstütz
-    a: P({ ax: 30, ay: GROUND - 11, shin: 78, thigh: 78, torso: 78, upperArm: 180, forearm: 90, foot: 150 }),
-    b: P({ ax: 30, ay: GROUND - 11, shin: 77, thigh: 77, torso: 79, upperArm: 180, forearm: 90, foot: 150 }),
+    a: P({ ax: 30, ay: GROUND - 11, shin: 83, thigh: 83, torso: 83, upperArm: 180, forearm: 90, foot: 150 }),
+    b: P({ ax: 30, ay: GROUND - 11, shin: 82, thigh: 82, torso: 84, upperArm: 180, forearm: 90, foot: 150 }),
     cycleMs: 3000,
     hold: true,
     prop: 'none',
@@ -121,29 +131,29 @@ const BY_PATTERN: Record<Pattern, Move> = {
     focus: ['arm'],
   },
   power: {
-    a: P({ shin: 28, thigh: -70, torso: 45, upperArm: 230, forearm: 220 }),
-    b: P({ ay: GROUND - 28, shin: -5, thigh: 0, torso: 5, upperArm: 20, forearm: 15, foot: 150 }),
+    a: P({ shin: 28, thigh: -70, torso: 45, neck: 25, upperArm: 230, forearm: 220 }),
+    b: P({ ay: GROUND - 20, shin: -5, thigh: 0, torso: 5, upperArm: 40, forearm: 20, foot: 150 }),
     cycleMs: 1600,
     prop: 'none',
     focus: ['thigh'],
   },
   speed: {
-    a: P({ shin: 20, thigh: 10, torso: 20, thigh2: 140, shin2: 230, upperArm: 140, forearm: 60 }),
-    b: P({ shin: -20, thigh: -30, torso: 20, thigh2: 200, shin2: 170, upperArm: 220, forearm: 150 }),
+    a: P({ shin: 20, thigh: 10, torso: 20, thigh2: 140, shin2: 230, upperArm: 140, forearm: 60, upperArm2: 220, forearm2: 150 }),
+    b: P({ shin: -20, thigh: -30, torso: 20, thigh2: 200, shin2: 230, upperArm: 220, forearm: 150, upperArm2: 140, forearm2: 60 }),
     cycleMs: 900,
     prop: 'none',
     focus: ['thigh', 'shin'],
   },
   conditioning: {
-    a: P({ shin: 15, thigh: -30, torso: 25, thigh2: 160, shin2: 200, upperArm: 120, forearm: 60 }),
-    b: P({ shin: -10, thigh: -10, torso: 15, thigh2: 205, shin2: 180, upperArm: 220, forearm: 150 }),
+    a: P({ shin: 15, thigh: -30, torso: 25, thigh2: 150, shin2: 212, upperArm: 120, forearm: 60, upperArm2: 220, forearm2: 150 }),
+    b: P({ shin: -10, thigh: -10, torso: 15, thigh2: 205, shin2: 228, upperArm: 220, forearm: 150, upperArm2: 120, forearm2: 60 }),
     cycleMs: 1100,
     prop: 'none',
     focus: ['thigh'],
   },
   combat: {
     a: P({ thigh2: 200, shin2: 195, upperArm: 140, forearm: 20 }),
-    b: P({ thigh2: 200, shin2: 195, torso: 10, upperArm: 90, forearm: 90 }),
+    b: P({ thigh2: 200, shin2: 195, torso: 10, upperArm: 90, forearm: 90, upperArm2: 140, forearm2: 20 }),
     cycleMs: 1000,
     prop: 'none',
     focus: ['arm', 'torso'],
@@ -166,19 +176,20 @@ const BY_PATTERN: Record<Pattern, Move> = {
 
 /** Eigene Abläufe für Übungen, bei denen das Bewegungsmuster allein nicht passt. */
 const BY_EXERCISE: Record<string, Partial<Move>> = {
-  back_squat: { a: P({ upperArm: 200, forearm: 20 }), b: P({ shin: 32, thigh: -80, torso: 38, upperArm: 230, forearm: 50 }), prop: 'bar' },
-  goblet_squat: { prop: 'dumbbell' },
+  back_squat: { a: P({ upperArm: 210, forearm: 10 }), b: P({ shin: 32, thigh: -80, torso: 38, neck: 18, upperArm: 240, forearm: 45 }), prop: 'bar' },
+  goblet_squat: { a: P({ upperArm: 160, forearm: 30 }), b: P({ shin: 32, thigh: -80, torso: 34, neck: 15, upperArm: 145, forearm: 35 }), prop: 'dumbbell' },
   deadlift: { prop: 'bar' },
   rdl_db: { prop: 'dumbbell' },
   glute_bridge: {
-    a: P({ ax: 150, shin: -15, thigh: -110, torso: -90, upperArm: 95, forearm: 95 }),
-    b: P({ ax: 150, shin: -10, thigh: -62, torso: -112, upperArm: 120, forearm: 95 }),
+    // Schultern und Kopf bleiben am Boden, nur die Hüfte hebt sich
+    a: P({ ax: 150, shin: -25, thigh: -137, torso: -90, neck: -90, upperArm: 88, forearm: 88 }),
+    b: P({ ax: 150, shin: -14, thigh: -110, torso: -110, neck: -90, upperArm: 88, forearm: 88 }),
     cycleMs: 2400,
     focus: ['thigh'],
   },
   bench: {
     a: P({ ax: 150, shin: -10, thigh: -95, torso: -90, upperArm: 0, forearm: 0 }),
-    b: P({ ax: 150, shin: -10, thigh: -95, torso: -90, upperArm: 165, forearm: 0 }),
+    b: P({ ax: 150, shin: -10, thigh: -95, torso: -90, upperArm: 125, forearm: 0 }),
     prop: 'bench',
     focus: ['torso', 'arm'],
   },
@@ -186,14 +197,16 @@ const BY_EXERCISE: Record<string, Partial<Move>> = {
   row_bb: { prop: 'bar' },
   curl: { prop: 'dumbbell' },
   dead_bug: {
-    a: P({ ax: 136, ay: 150, shin: -90, thigh: 180, torso: -90, upperArm: 0, forearm: 0, foot: 0 }),
-    b: P({ ax: 174, ay: 182, shin: -95, thigh: -95, torso: -90, upperArm: -80, forearm: -80, foot: 0 }),
+    // Gegengleich: vorderes Bein und hinterer Arm strecken sich, die anderen beiden bleiben
+    a: P({ px: 106, py: 190, shin: -90, thigh: 180, torso: -90, upperArm: 0, forearm: 0, upperArm2: 0, forearm2: 0, thigh2: 0, shin2: 90, foot: 0, foot2: 0 }),
+    b: P({ px: 106, py: 190, shin: -96, thigh: 264, torso: -90, upperArm: 0, forearm: 0, upperArm2: -80, forearm2: -80, thigh2: 0, shin2: 90, foot: 0, foot2: 0 }),
+    hold: false,
     cycleMs: 3000,
     focus: ['torso'],
   },
   bird_dog: {
-    a: P({ ax: 60, ay: GROUND - 2, shin: 90, thigh: 0, torso: 90, upperArm: 180, forearm: 180, foot: 170 }),
-    b: P({ ax: 60, ay: GROUND - 2, shin: 90, thigh: 0, torso: 90, upperArm: 80, forearm: 80, thigh2: 270, shin2: 270, foot: 170 }),
+    a: P({ ax: 54, ay: GROUND - 1, shin: 90, thigh: 0, torso: 81, upperArm: 180, forearm: 180, upperArm2: 180, forearm2: 180, thigh2: 180, shin2: 270, foot: 270, foot2: 270 }),
+    b: P({ ax: 54, ay: GROUND - 1, shin: 90, thigh: 0, torso: 81, upperArm: 78, forearm: 78, upperArm2: 180, forearm2: 180, thigh2: 268, shin2: 268, foot: 270, foot2: 190 }),
     cycleMs: 3200,
     hold: false,
     focus: ['torso'],
@@ -241,6 +254,28 @@ export function moveFor(exerciseId: string): Move | null {
 const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** Fehlende Angaben einer Schlüsselpose, damit das Überblenden stimmt */
+function fallback(p: Pose, k: keyof Pose): number {
+  switch (k) {
+    case 'thigh2':
+      return p.thigh + 180;
+    case 'shin2':
+      return p.shin + 180;
+    case 'foot':
+      return 90;
+    case 'foot2':
+      return p.shin2 !== undefined ? p.shin2 - 90 : (p.foot ?? 90);
+    case 'upperArm2':
+      return p.upperArm;
+    case 'forearm2':
+      return p.forearm;
+    case 'neck':
+      return p.torso;
+    default:
+      return 0;
+  }
+}
+
 /** Pose zum Zeitpunkt ms. Hin und zurück mit sanftem Ein- und Auslaufen. */
 export function poseAt(m: Move, ms: number): Pose {
   const phase = (ms % m.cycleMs) / m.cycleMs;
@@ -249,9 +284,7 @@ export function poseAt(m: Move, ms: number): Pose {
   const out = {} as Pose;
   const keys = new Set([...Object.keys(m.a), ...Object.keys(m.b)]) as Set<keyof Pose>;
   for (const k of keys) {
-    const fallbackA = k === 'thigh2' ? m.a.thigh + 180 : k === 'shin2' ? m.a.shin + 180 : k === 'foot' ? 90 : 0;
-    const fallbackB = k === 'thigh2' ? m.b.thigh + 180 : k === 'shin2' ? m.b.shin + 180 : k === 'foot' ? 90 : 0;
-    out[k] = lerp(m.a[k] ?? fallbackA, m.b[k] ?? fallbackB, t);
+    out[k] = lerp(m.a[k] ?? fallback(m.a, k), m.b[k] ?? fallback(m.b, k), t);
   }
   return out;
 }
@@ -264,21 +297,32 @@ const step = (p: Pt, len: number, deg: number): Pt => {
 
 /** Gelenkpunkte aus einer Pose (Vorwärtskinematik). */
 export function joints(p: Pose) {
-  const ankle = { x: p.ax, y: p.ay };
-  const knee = step(ankle, SEG.shin, p.shin);
-  const hip = step(knee, SEG.thigh, p.thigh);
+  let ankle = { x: p.ax, y: p.ay };
+  let knee = step(ankle, SEG.shin, p.shin);
+  let hip = step(knee, SEG.thigh, p.thigh);
+  if (p.px !== undefined && p.py !== undefined) {
+    hip = { x: p.px, y: p.py };
+    knee = step(hip, SEG.thigh, p.thigh + 180);
+    ankle = step(knee, SEG.shin, p.shin + 180);
+  }
   const shoulder = step(hip, SEG.torso, p.torso);
-  const head = step(shoulder, SEG.neck + SEG.head, p.torso);
+  const head = step(shoulder, SEG.neck + SEG.head, p.neck ?? p.torso);
   let elbow = step(shoulder, SEG.upperArm, p.upperArm);
   let hand = step(elbow, SEG.forearm, p.forearm);
   if (p.hx !== undefined && p.hy !== undefined) {
     ({ elbow, hand } = reach(shoulder, { x: p.hx, y: p.hy }));
   }
+  let elbow2 = elbow;
+  let hand2 = hand;
+  if (p.upperArm2 !== undefined) {
+    elbow2 = step(shoulder, SEG.upperArm, p.upperArm2);
+    hand2 = step(elbow2, SEG.forearm, p.forearm2 ?? p.forearm);
+  }
   const knee2 = step(hip, SEG.thigh, p.thigh2 ?? p.thigh + 180);
   const ankle2 = step(knee2, SEG.shin, p.shin2 ?? p.shin + 180);
   const toe = step(ankle, 14, p.foot ?? 90);
-  const toe2 = step(ankle2, 14, p.foot ?? 90);
-  return { ankle, knee, hip, shoulder, head, elbow, hand, knee2, ankle2, toe, toe2 };
+  const toe2 = step(ankle2, 14, p.foot2 ?? (p.shin2 !== undefined ? p.shin2 - 90 : (p.foot ?? 90)));
+  return { ankle, knee, hip, shoulder, head, elbow, hand, elbow2, hand2, knee2, ankle2, toe, toe2 };
 }
 
 /** Zwei-Glieder-Arm, der einen festen Punkt greift. Ellbogen zeigt Richtung Füße (nach hinten/links). */

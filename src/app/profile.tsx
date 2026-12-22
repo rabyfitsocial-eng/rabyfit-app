@@ -10,12 +10,23 @@ import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
 export default function Profile() {
-  const { t, lang, profile, settings, setSettings, resetAll, completeOnboarding, cloudAvailable, account, visionSets, clearVisionSets } = useApp();
+  const { t, lang, colors, profile, settings, setSettings, resetAll, deleteHealth, cloudAvailable, account, visionSets, clearVisionSets } = useApp();
   const [confirm, setConfirm] = useState<null | 'revoke' | 'delete'>(null);
-  const wipe = () => {
-    resetAll();
-    router.replace('/onboarding');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const wipe = async () => {
+    setBusy(true);
+    setFailed(false);
+    const err = await resetAll();
+    setBusy(false);
+    if (err) setFailed(true);
+    else router.replace('/onboarding');
   };
+  const failedText = failed ? (
+    <T variant="small" style={{ color: colors.danger }}>
+      {t('profile.deleteFailed')}
+    </T>
+  ) : null;
 
   return (
     <Screen eyebrow={profile ? t(`goals.${profile.goal}`) : undefined} title={t('profile.title')} showHeaderActions={false} onBack={() => router.back()}>
@@ -85,15 +96,12 @@ export default function Profile() {
               ? t('health.profileSaved', { date: new Date(profile.health.consentAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })
               : t('health.profileNone')}
           </T>
-          <Button title={t('health.edit')} variant="secondary" onPress={() => router.push('/onboarding')} />
+          <Button title={t('health.edit')} variant="secondary" onPress={() => router.push({ pathname: '/onboarding', params: { step: 'health' } })} />
           {profile?.health ? (
             <Button
               title={t('health.delete')}
               variant="ghost"
-              onPress={() => {
-                const { health: _removed, ...rest } = profile;
-                completeOnboarding(rest);
-              }}
+              onPress={deleteHealth}
             />
           ) : null}
         </Card>
@@ -106,10 +114,11 @@ export default function Profile() {
           ) : null}
           {confirm === 'revoke' ? (
             <>
-              <T>{t('profile.revokeConfirm')}</T>
+              <T>{t(account ? 'profile.revokeConfirmCloud' : 'profile.revokeConfirm')}</T>
+              {failedText}
               <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                 <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
-                <Button title={t('profile.revokeConsent')} variant="danger" onPress={wipe} style={{ flex: 1 }} />
+                <Button title={t('profile.revokeConsent')} variant="danger" disabled={busy} onPress={wipe} style={{ flex: 1 }} />
               </View>
             </>
           ) : (
@@ -120,10 +129,11 @@ export default function Profile() {
 
       {confirm === 'delete' ? (
         <Card style={{ gap: spacing.md }}>
-          <T>{t('profile.deleteConfirm')}</T>
+          <T>{account ? t('profile.deleteConfirmCloud', { email: account.email }) : t('profile.deleteConfirm')}</T>
+          {failedText}
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
-            <Button title={t('profile.deleteData')} variant="danger" onPress={wipe} style={{ flex: 1 }} />
+            <Button title={t('profile.deleteData')} variant="danger" disabled={busy} onPress={wipe} style={{ flex: 1 }} />
           </View>
         </Card>
       ) : (

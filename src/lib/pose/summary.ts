@@ -142,4 +142,6 @@ export type VisionSetRecord = {
   date: string;
   exerciseId: string;
   summary: SetSummary;
+  /** Endgültige Zahl nach der Korrektur durch die Person. summary.reps bleibt die Zählung der Kamera. */
+  reps?: number;
 };

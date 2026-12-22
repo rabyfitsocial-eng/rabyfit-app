@@ -1,13 +1,15 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Option, T, type IconName } from '@/components/ui';
 import { HealthStep, healthComplete, healthDraftFrom, healthFromDraft, type HealthDraft } from '@/components/HealthStep';
 import { Logo } from '@/components/Logo';
+import { NoticeCard } from '@/components/NoticeCard';
 import { exerciseById, type Equipment } from '@/lib/exercises';
-import { generatePlan } from '@/lib/planGenerator';
+import { planBlock } from '@/lib/health';
+import { nextPlan } from '@/lib/planGenerator';
 import type {
   AgeGroup,
   ClubSessions,
@@ -94,9 +96,12 @@ function toProfile(d: Draft): Profile | null {
 }
 
 export default function Onboarding() {
-  const { t, colors, lang, setSettings, completeOnboarding, profile: existing } = useApp();
+  const { t, colors, lang, setSettings, completeOnboarding, profile: current, plan, cloudAvailable, account } = useApp();
+  // Stand beim Öffnen: Ein Abgleich im Hintergrund darf laufende Antworten nicht durcheinanderbringen
+  const [existing] = useState(current);
+  const params = useLocalSearchParams<{ step?: string }>();
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState(existing ? 1 : 0);
+  const [step, setStep] = useState(existing ? (params.step === 'health' ? QUESTIONS : 1) : 0);
   // Beim Bearbeiten stehen die bisherigen Antworten drin; neue Nutzer starten leer.
   const [d, setD] = useState<Draft>(() =>
     existing
@@ -115,7 +120,18 @@ export default function Onboarding() {
     const health = healthFromDraft(hd, existing?.health?.consentAt);
     return health ? { ...p, health } : p;
   }, [d, hd, existing]);
-  const preview = useMemo(() => (step === LAST && profile ? generatePlan(profile) : null), [step, profile]);
+  const preview = useMemo(() => (step === LAST && profile ? nextPlan({ profile: current, plan }, profile) : null), [step, profile, current, plan]);
+  const noPlan = planBlock(profile?.health) ?? 'missing';
+
+  // Auf der Startseite angemeldet und das Profil kam aus der Online-Sicherung: Fragebogen überspringen
+  const done = useRef(false);
+  useEffect(() => {
+    if (!existing && current && step === 0 && !done.current) {
+      done.current = true;
+      if (router.canDismiss()) router.dismissAll();
+      router.replace('/');
+    }
+  }, [existing, current, step]);
 
   const answered: Record<number, boolean> = {
     0: true,
@@ -160,6 +176,7 @@ export default function Onboarding() {
       content = (
         <View style={{ gap: spacing.xl, paddingTop: spacing.xl, flex: 1 }}>
           <Logo width={150} />
+          <NoticeCard />
           <T variant="display">{t('onboarding.welcomeTitle')}</T>
           <T muted style={{ fontSize: 16, lineHeight: 24 }}>
             {t('onboarding.welcomeText')}
@@ -173,6 +190,9 @@ export default function Onboarding() {
               <Chip label="English" selected={lang === 'en'} onPress={() => setSettings({ language: 'en' })} />
             </View>
           </View>
+          {cloudAvailable && !account && (
+            <Button title={t('onboarding.haveAccount')} variant="secondary" onPress={() => router.push('/account')} />
+          )}
         </View>
       );
       break;
@@ -356,8 +376,10 @@ export default function Onboarding() {
     case LAST:
       content = (
         <View style={{ gap: spacing.md }}>
-          <T variant="display">{t('onboarding.previewTitle')}</T>
-          <T muted>{t('onboarding.previewText', { days: preview?.days.length ?? 0, min: profile?.sessionMinutes ?? 0 })}</T>
+          <T variant="display">{t(preview ? 'onboarding.previewTitle' : `noPlan.${noPlan}.title`)}</T>
+          <T muted>
+            {preview ? t('onboarding.previewText', { days: preview.days.length, min: profile?.sessionMinutes ?? 0 }) : t(`noPlan.${noPlan}.text`)}
+          </T>
           {preview?.hints.map((h) => (
             <T key={h.de} variant="small" muted>
               {h[lang]}
@@ -393,7 +415,7 @@ export default function Onboarding() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
         {step > 0 && <Button title={t('common.back')} variant="ghost" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />}
         <Button
-          title={step === 0 ? t('onboarding.start') : step === LAST ? t('onboarding.finish') : t('common.next')}
+          title={step === 0 ? t('onboarding.start') : step === LAST ? t(preview ? 'onboarding.finish' : 'onboarding.finishNoPlan') : t('common.next')}
           onPress={next}
           disabled={!answered[step]}
           style={{ flex: 2 }}
