@@ -238,6 +238,9 @@ BY_EXERCISE.test_single_leg = {
   focus: ['shin', 'thigh'],
 };
 
+// Kraftübungen mit dem Muster "core", die keine Halteübungen sind. Die genaue Haltung steht in tools/anatomie/ablaeufe.py.
+for (const id of ['back_extension', 'pallof', 'russian_twist']) BY_EXERCISE[id] = { ...BY_EXERCISE[id], hold: false, cycleMs: 3200 };
+
 // Brücken-Varianten nutzen denselben Ablauf
 BY_EXERCISE.glute_bridge_single = BY_EXERCISE.glute_bridge;
 BY_EXERCISE.hip_thrust = BY_EXERCISE.glute_bridge;
@@ -276,11 +279,22 @@ function fallback(p: Pose, k: keyof Pose): number {
   }
 }
 
+/** Aufbau der Sammelbilder aus tools/anatomie: Felder je Zeile und insgesamt, von Pose A nach Pose B */
+export const SHEET = { cols: 4, frames: 16 } as const;
+
+/** Fortschritt 0..1 zwischen Pose A und B. Hin und zurück mit sanftem Ein- und Auslaufen. */
+function progressAt(m: Move, ms: number): number {
+  const phase = (ms % m.cycleMs) / m.cycleMs;
+  if (m.hold) return 0.5 + 0.5 * Math.sin(phase * 2 * Math.PI);
+  return ease(phase < 0.5 ? phase * 2 : (1 - phase) * 2);
+}
+
+/** Feld des Sammelbilds zum Zeitpunkt ms */
+export const frameAt = (m: Move, ms: number) => Math.round(progressAt(m, ms) * (SHEET.frames - 1));
+
 /** Pose zum Zeitpunkt ms. Hin und zurück mit sanftem Ein- und Auslaufen. */
 export function poseAt(m: Move, ms: number): Pose {
-  const phase = (ms % m.cycleMs) / m.cycleMs;
-  let t = ease(phase < 0.5 ? phase * 2 : (1 - phase) * 2);
-  if (m.hold) t = 0.5 + 0.5 * Math.sin(phase * 2 * Math.PI);
+  const t = progressAt(m, ms);
   const out = {} as Pose;
   const keys = new Set([...Object.keys(m.a), ...Object.keys(m.b)]) as Set<keyof Pose>;
   for (const k of keys) {

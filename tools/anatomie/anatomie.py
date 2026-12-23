@@ -9,7 +9,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 ap=argparse.ArgumentParser(); ap.add_argument('--cam',default='0.9,3.2,1.3'); ap.add_argument('--aim',default='0,0,1.25'); ap.add_argument('--lens',type=float,default=70)
 ap.add_argument('--ortho',type=float,default=0); ap.add_argument('--w',type=int,default=700); ap.add_argument('--h',type=int,default=900); ap.add_argument('--samples',type=int,default=24)
-ap.add_argument('--out',required=True); ap.add_argument('--model',required=True,help='Ordner model/ aus dem npm-Paket @dagno/anatomy-model'); ap.add_argument('--ids',action='store_true'); ap.add_argument('--light',default='back')
+ap.add_argument('--out',required=True); ap.add_argument('--model',required=True,help='Ordner model/ aus dem npm-Paket @dagno/anatomy-model'); ap.add_argument('--ids',action='store_true'); ap.add_argument('--bewegung',help='Skript bewegung.py statt eines Einzelbilds'); ap.add_argument('--light',default='back')
 A=ap.parse_args()
 M=A.model.rstrip('/')+'/'
 d=json.load(open(M+'atlas.json')); ch=[gzip.open(M+c['gzip']).read() for c in d['chunks']]
@@ -28,7 +28,9 @@ for p in d['parts']:
     if s not in('muscular','skeletal','connective') or SKIP.search(n): continue
     kind='mus' if (s=='muscular' or MUSC.search(n)) else ('ten' if s=='connective' or 'iliotibial' in n else 'bone')
     v,f=geo(p); parts.append([n,kind,v,f])
-skin=[geo(p) for p in d['parts'] if p['name']=='Skin'][0]
+def weld(v,f):                                       # doppelte Punkte an Nähten verschmelzen
+    _,i,inv=np.unique(np.round(v,5),axis=0,return_index=True,return_inverse=True); f=inv.ravel()[f]; return v[i],f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])]
+skin=weld(*[geo(p) for p in d['parts'] if p['name']=='Skin'][0])
 ears=[(p['name'],*geo(p)) for p in d['parts'] if 'xternal ear' in p['name']]
 def side(v): return 1 if v[:,0].mean()>0 else -1
 def find(rx): return [q for q in parts if re.search(rx,q[0],re.I)]
@@ -137,6 +139,8 @@ def shader(name,kind):
         tn=ramp(f1,[(.3,(.36,.25,.16)),(.7,TEN)])
         if kind=='ten': col=tn
         else: col=mix(A_('ten').outputs['Fac'],mus,tn)
+        if A.bewegung and kind=='mus':                     # Hauptmuskeln leuchten, der Rest tritt zurück
+            fk=A_('fok').outputs['Fac']; col=mix(fk,mix(1.0,col,(.62,.55,.52),'MULTIPLY'),mix(1.0,col,(1.75,1.25,1.05),'MULTIPLY'))
         L.new(col,b.inputs['Base Color'])
         bp=N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.55; bp.inputs['Distance'].default_value=.0012; L.new(f1,bp.inputs['Height']); L.new(bp.outputs[0],b.inputs['Normal'])
         b.inputs['Roughness'].default_value=.47; b.inputs['Specular IOR Level'].default_value=.45
@@ -163,33 +167,68 @@ def add(n,kind,v,f,ex=None):
 HEAD=re.compile(r'frontal bone|parietal|occipital|temporal bone|mandible|maxilla|nasal|zygom|lacrim|sphenoid|ethmoid|vomer|palatine|gingiva|incisor|canine|molar|concha',re.I)
 objs=[]
 for q in parts:
-    if HEAD.search(q[0]) or (q[1]=='bone' and q[2][:,2].min()>1.53): continue
+    if HEAD.search(q[0]) or re.search(r'phalan|metacarp|metatars|cuneif|cuboid|navicul|of toe|big toe',q[0],re.I) or (q[1]=='bone' and q[2][:,2].min()>1.53): continue
     objs.append(add(*q))
-# ---------- Kopf: Hautform, als Muskel-/Sehnenhaube gezeichnet ----------
-v,f=skin; chin=[q for q in parts if re.search('mandible',q[0],re.I)][0][2]; zj=chin[:,2].min(); yb=.02
-lim=zj-.006+np.clip((v[:,1]+.02)/.10,0,1)*.045                 # Schnittkante: Kinn vorn, Hinterhaupt hinten
-kp=(v[:,2]>lim); ff=f[kp[f].all(1)]; used=np.unique(ff); mp=-np.ones(len(v),int); mp[used]=np.arange(len(used)); hv=v[used]; hf=mp[ff]
-nskin=len(hv)
-for n_,ev,ef in ears: hf=np.concatenate([hf,ef+len(hv)]); hv=np.concatenate([hv,ev])
-me_=bpy.data.meshes.new('t'); me_.from_pydata(hv.tolist(),[],hf.tolist()); nn=np.zeros(len(hv)*3); me_.vertices.foreach_get('normal',nn); nn=nn.reshape(-1,3)
-l2=zj-.006+np.clip((hv[:,1]+.02)/.10,0,1)*.045
-VV=[];FF=[];oo=0
-for q in parts:
-    if q[2][:,2].max()>zj-.05: VV.append(q[2]);FF.append(q[3]+oo);oo+=len(q[2])
-nb=BVHTree.FromPolygons(np.concatenate(VV).tolist(),np.concatenate(FF).tolist())
-near=np.array([nb.find_nearest(Vector(x))[0][:] for x in hv]); wt=np.clip(1-(hv[:,2]-l2)/.042,0,1); wt=wt*wt*(3-2*wt)*(np.arange(len(hv))<nskin)
-hv=hv+(near-nn*.004-hv)*wt[:,None]
-top=hv[:,2].max(); hz=(hv[:,2]-zj)/(top-zj)
-c=np.array([0,.0,zj+.62*(top-zj)]); D=(hv-c); fibh=np.stack([np.arctan2(D[:,0],D[:,1])*22,D[:,2]*30,D[:,1]*20],1)
-tenh=np.maximum(np.clip((hz-.70)/.10,0,1)*.9,.06)
-head=add('Kopf','mus',hv,hf,dict(fib=fibh,ten=tenh)); objs.append(head)
+# ---------- Haut an Kopf, Händen und Füßen ----------
+def skin_mat(name,col,rough=.55,bump=.0003,hair=False):
+    m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; N=nt.nodes; L=nt.links; b=N['Principled BSDF']
+    g=N.new('ShaderNodeTexCoord').outputs['Object']; t=N.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=35; t.inputs['Detail'].default_value=4; L.new(g,t.inputs['Vector'])
+    r=N.new('ShaderNodeValToRGB'); L.new(t.outputs[0],r.inputs[0]); e=r.color_ramp.elements; e[0].position=.3; e[1].position=.7
+    e[0].color=(*[x*.82 for x in col],1); e[1].color=(*[min(1,x*1.12) for x in col],1); src=r.outputs[0]
+    if hair:                                           # kurz geschorenes Haar, als Maske auf der Kopfhaut
+        a=N.new('ShaderNodeAttribute'); a.attribute_name='haar'; h=N.new('ShaderNodeTexNoise'); h.inputs['Scale'].default_value=700; L.new(g,h.inputs['Vector'])
+        ad=N.new('ShaderNodeMath'); ad.operation='MULTIPLY_ADD'; L.new(h.outputs[0],ad.inputs[0]); ad.inputs[1].default_value=.9; ad.inputs[2].default_value=-.45
+        su=N.new('ShaderNodeMath'); L.new(a.outputs['Fac'],su.inputs[0]); L.new(ad.outputs[0],su.inputs[1])
+        mr=N.new('ShaderNodeMapRange'); L.new(su.outputs[0],mr.inputs[0]); mr.inputs[1].default_value=.3; mr.inputs[2].default_value=.75; mr.inputs[4].default_value=.93
+        x=N.new('ShaderNodeMix'); x.data_type='RGBA'; L.new(mr.outputs[0],x.inputs[0]); L.new(src,x.inputs[6]); x.inputs[7].default_value=(.012,.008,.006,1); src=x.outputs[2]
+        ro=N.new('ShaderNodeMapRange'); L.new(mr.outputs[0],ro.inputs[0]); ro.inputs[3].default_value=rough; ro.inputs[4].default_value=.85; L.new(ro.outputs[0],b.inputs['Roughness']); so=N.new('ShaderNodeMapRange'); L.new(mr.outputs[0],so.inputs[0]); so.inputs[3].default_value=.4; so.inputs[4].default_value=.06; L.new(so.outputs[0],b.inputs['Specular IOR Level'])
+    L.new(src,b.inputs['Base Color'])
+    p=N.new('ShaderNodeTexNoise'); p.inputs['Scale'].default_value=900; L.new(g,p.inputs['Vector']); bp=N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.35; bp.inputs['Distance'].default_value=bump; L.new(p.outputs[0],bp.inputs['Height']); L.new(bp.outputs[0],b.inputs['Normal'])
+    b.inputs['Roughness'].default_value=rough; b.inputs['Specular IOR Level'].default_value=.4; b.inputs['Subsurface Weight'].default_value=.12; b.inputs['Subsurface Radius'].default_value=(.010,.004,.002); b.inputs['Subsurface Scale'].default_value=1
+    return m
+TONE=(.205,.092,.048); SKIN=skin_mat('haut',TONE); HEADSKIN=skin_mat('kopfhaut',TONE,hair=True); LIPS=skin_mat('lippen',(.17,.060,.042),.45); HAIR=skin_mat('haar',(.018,.011,.008),.75,.001)
+def plain(n,v,f,m):
+    me=bpy.data.meshes.new(n); me.from_pydata(v.tolist(),[],f.tolist()); me.polygons.foreach_set('use_smooth',[True]*len(f)); me.materials.append(m); ob=bpy.data.objects.new(n,me); sc.collection.objects.link(ob); objs.append(ob); return ob
+def normals(v,f):
+    a=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); n=np.zeros_like(v)
+    for k in range(3): np.add.at(n,f[:,k],a)
+    return n/np.maximum(np.linalg.norm(n,axis=1),1e-12)[:,None]
+V=[];F=[];o=0
+for ob in objs:                                        # Muskeloberfläche, an die sich der Hautrand anlegt
+    me=ob.data; v=np.zeros(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',v); f=np.zeros(len(me.polygons)*3,np.int32); me.polygons.foreach_get('vertices',f); V.append(v.reshape(-1,3)); F.append(f.reshape(-1,3)+o); o+=len(v)//3
+hull=BVHTree.FromPolygons(np.concatenate(V).tolist(),np.concatenate(F).tolist())
+def skin_piece(n,dist,extra=()):
+    """dist: Abstand zur Schnittkante in Metern, größer als 0 bleibt stehen. Am Rand taucht die Haut unter die Muskeln."""
+    v,f=skin; ff=f[(dist>0)[f].all(1)]; u=np.unique(ff); mp=-np.ones(len(v),int); mp[u]=np.arange(len(u)); hv=v[u]; hf=mp[ff]
+    w=np.clip(1-dist[u]/.035,0,1); w=w*w*(3-2*w); nn=normals(v,f)[u]
+    if nn[hv[:,2].argmax()][2]<0: nn=-nn
+    near=np.array([hull.find_nearest(Vector(x))[0][:] for x in hv]); hv=hv+(near-nn*.004-hv)*w[:,None]
+    for ev,ef in extra: hf=np.concatenate([hf,ef+len(hv)]); hv=np.concatenate([hv,ev])
+    return plain(n,hv,hf,SKIN)
+v=skin[0]; zj=[q for q in parts if re.search('mandible',q[0],re.I)][0][2][:,2].min()
+hd=skin_piece('Haut Kopf',v[:,2]-(zj-.012+np.clip((v[:,1]+.02)/.10,0,1)*.030),[(ev,ef) for _,ev,ef in ears])
+hd.data.materials.clear(); hd.data.materials.append(HEADSKIN)
+hx=[geo(p) for p in d['parts'] if p['name']=='Hair of head'][0]; hb=BVHTree.FromPolygons(hx[0].tolist(),hx[1].tolist()); hc=np.zeros(len(hd.data.vertices)*3,np.float32); hd.data.vertices.foreach_get('co',hc); hc=hc.reshape(-1,3)
+hm=np.array([1.0 if hb.find_nearest(Vector(x))[3]<.0095 else 0. for x in hc]); hm[-sum(len(ev) for _,ev,_ in ears):]=0
+hf_=np.zeros(len(hd.data.polygons)*3,np.int32); hd.data.polygons.foreach_get('vertices',hf_); hf_=hf_.reshape(-1,3)
+for _ in range(2):
+    y=hm.copy(); c_=np.ones(len(hm))
+    for a_,b_ in((0,1),(1,2),(2,0),(1,0),(2,1),(0,2)): np.add.at(y,hf_[:,a_],hm[hf_[:,b_]]); np.add.at(c_,hf_[:,a_],1)
+    hm=y/c_
+at_=hd.data.attributes.new('haar','FLOAT','POINT'); at_.data.foreach_set('value',hm.astype(np.float32))
+skin_piece('Haut Füße',.150-v[:,2])
+JOINT={}
+for sg in(1,-1):
+    g=lambda rx:[q for q in parts if re.search(rx,q[0],re.I) and side(q[2])==sg][0][2]
+    ra,ul,hu=g('radius$'),g('ulna$'),g('humerus$')
+    end=lambda q,e:q[(q[:,2]<q[:,2].min()+.012) if e else (q[:,2]>q[:,2].max()-.012)].mean(0)
+    W=(end(ra,1)+end(ul,1))/2; E_=(hu[hu[:,2]<hu[:,2].min()+.02].mean(0)); ax=(W-E_)/np.linalg.norm(W-E_)
+    JOINT[sg]=dict(W=W,E=E_); dd=(v-W)@ax+.030; dd[(v[:,0]*sg<.18)|(v[:,2]>1.05)]=-1; skin_piece('Haut Hand',dd)
 for p in d['parts']:
-    if p['name'] in('Lip',): ev,ef=geo(p); objs.append(add('Lippe','mus',ev,ef,dict(fib=ev*[300,300,900],ten=0*ev[:,0])))
-    elif re.search('sclera|cornea|iris',p['name'],re.I) and p['system']=='sensory':
-        ev,ef=geo(p); print(p['name']); 
-        if 'orn' in p['name']: continue
-        ob=add('Auge '+p['name'],'bone',ev,ef); me=ob.data; me.materials.clear(); mm=bpy.data.materials.new('e'); mm.use_nodes=True; bb=mm.node_tree.nodes['Principled BSDF']; bb.inputs['Base Color'].default_value=((.22,.18,.14,1) if 'cler' in p['name'] else (.03,.014,.008,1)); bb.inputs['Roughness'].default_value=.15; me.materials.append(mm)
-print('Kopf',zj,top,len(hv))
+    if p['name']=='Lip': plain('Lippe',*geo(p),LIPS)
+    elif p['name']=='Eyebrow': plain(p['name'],*geo(p),HAIR)
+    elif p['system']=='sensory' and re.search('sclera|iris',p['name'],re.I):
+        plain('Auge',*geo(p),skin_mat('auge',(.30,.26,.22) if 'cler' in p['name'] else (.03,.014,.008),.15,0))
 # ---------- Kamera, Licht ----------
 C=Vector([float(x) for x in A.cam.split(',')]); aim=Vector([float(x) for x in A.aim.split(',')])
 cd=bpy.data.cameras.new('c'); cd.lens=A.lens; cd.sensor_fit='VERTICAL'; cd.sensor_height=24
@@ -199,11 +238,12 @@ f_=(aim-C); f_.z=0; f_.normalize(); sd=f_.cross(Vector((0,0,1)))
 def rel(s,b,h): return Vector((0,0,h))+sd*s+f_*b
 def area(loc,e,col,size,tg=(0,0,1.0)):
     l=bpy.data.lights.new('a','AREA'); l.energy=e; l.color=col; l.size=size; o=bpy.data.objects.new('a',l); sc.collection.objects.link(o); o.location=loc; o.rotation_euler=(Vector(tg)-Vector(loc)).to_track_quat('-Z','Y').to_euler()
-if A.light=='map': area(rel(-1.6,-2.6,2.6),120,(1,.93,.84),1.6,(0,0,.9)); area(rel(2.4,-1.2,1.4),45,(1,.8,.62),1.4,(0,0,.8)); area(rel(-2,1.8,1.6),90,(1,.8,.6),1,(0,0,.9)); area(rel(2,1.8,1.6),90,(1,.8,.6),1,(0,0,.9))
+if A.light=='map': area(rel(-1.6,-2.6,2.6),200,(1,.93,.84),1.6,(0,0,.9)); area(rel(2.4,-1.2,1.4),80,(1,.8,.62),1.4,(0,0,.8)); area(rel(-2,1.8,1.6),90,(1,.8,.6),1,(0,0,.9)); area(rel(2,1.8,1.6),90,(1,.8,.6),1,(0,0,.9))
 else: area(rel(-2.3,-.6,2.7),210,(1,.90,.78),.9); area(rel(2.6,1.3,1.8),230,(1,.68,.44),.7); area(rel(.9,-3,1.9),26,(1,.9,.8),2.2); area(rel(-2.2,1.7,1.5),120,(1,.8,.6),.7)
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.02,.014,.01,1); w.node_tree.nodes['Background'].inputs[1].default_value=.7
 sc.render.engine='CYCLES'; sc.cycles.samples=A.samples; sc.cycles.use_denoising=True; sc.cycles.max_bounces=3; sc.render.film_transparent=True; sc.view_settings.view_transform='AgX'
 sc.render.resolution_x=A.w; sc.render.resolution_y=A.h; sc.render.filepath=A.out
+if A.bewegung: exec(open(A.bewegung).read()); sys.exit()
 if A.ids:
     # Muskelgruppe je Bildpunkt per Strahl (orthografisch), 2x Überabtastung
     G=[('neck',r'sternocleid|scalen|hyoid|splenius|semispinalis cap'),('deltoids','deltoid'),('pectorals','pectoralis major'),('biceps','biceps brachii|brachialis'),('triceps','triceps brachii'),

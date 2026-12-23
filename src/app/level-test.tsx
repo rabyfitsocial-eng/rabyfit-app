@@ -99,7 +99,7 @@ export default function LevelTest() {
       >
         {demo && (
           <Card style={{ alignItems: 'center' }}>
-            <MoveDemo exerciseId={demo} color={colors.fitness} height={170} caption={false} />
+            <MoveDemo exerciseId={demo} height={240} caption={false} />
           </Card>
         )}
         <T>{t(`levelTest.tests.${id}.how`)}</T>

@@ -2,9 +2,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 
 import { BodyMap } from "@/components/BodyMap";
-import { FigureHero } from "@/components/FigureHero";
 import { MoveDemo } from "@/components/MoveDemo";
-import { areaOf, ExerciseRow } from "@/components/ExerciseRow";
+import { ExerciseRow } from "@/components/ExerciseRow";
 import { Button, Card, Row, Screen, Section, T, Tag } from "@/components/ui";
 import { exerciseName } from "@/lib/catalog";
 import { getExercise } from "@/lib/exerciseStore";
@@ -14,7 +13,7 @@ import { spacing } from "@/theme/colors";
 
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, lang, colors, plan } = useApp();
+  const { t, lang, plan } = useApp();
   const e = id ? getExercise(id) : undefined;
 
   if (!e) {
@@ -25,30 +24,14 @@ export default function ExerciseDetail() {
     );
   }
 
-  const area = areaOf(e.pattern);
-  const color = colors[area];
-  const rendered = e.id === "bw_squat";
   const text = e.texts[lang] ?? e.texts.de;
   const equip = e.equipment.length
     ? e.equipment.map((q) => t(`equipment.${q}`)).join(", ")
     : t("library.noEquipment");
 
   return (
-    <Screen
-      onBack={() => router.back()}
-      showHeaderActions={false}
-      hero={
-        rendered && (
-          <FigureHero figure="legs" width={1.5} left={-0.25} top={-0.42} textAt={370} />
-        )
-      }
-    >
-      {/* Gerenderte Figur, wo es sie gibt. Sonst die eigene Animation. */}
-      {rendered ? (
-        <View style={{ height: 350 }} />
-      ) : (
-        <MoveDemo exerciseId={e.id} color={color} height={300} />
-      )}
+    <Screen onBack={() => router.back()} showHeaderActions={false}>
+      <MoveDemo exerciseId={e.id} height={340} />
       <View style={{ gap: spacing.xs }}>
         <T variant="display">{exerciseName(e, lang)}</T>
         <T muted>
@@ -58,7 +41,6 @@ export default function ExerciseDetail() {
             .join(", ")}
         </T>
       </View>
-      {rendered && <MoveDemo exerciseId={e.id} color={color} height={200} />}
 
       {e.status !== "freigegeben" && (
         <View style={{ gap: spacing.xs }}>

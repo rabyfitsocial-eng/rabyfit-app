@@ -15,7 +15,6 @@ import { MoveDemo } from "@/components/MoveDemo";
 import { NoPlanCard } from "@/components/NoPlanCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
 import { Button, IconButton, ProgressBar, Screen, Slashes, T } from "@/components/ui";
-import { areaOfPattern } from "@/lib/areas";
 import { exerciseById } from "@/lib/exercises";
 import {
   estimateMinutes,
@@ -559,7 +558,6 @@ function Session({
                   {showDemo && (
                     <MoveDemo
                       exerciseId={e.exerciseId}
-                      color={colors[areaOfPattern(ex.pattern)]}
                       height={210}
                     />
                   )}
