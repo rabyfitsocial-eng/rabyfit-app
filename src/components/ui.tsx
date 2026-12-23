@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
@@ -193,6 +193,33 @@ export function Row({
         </T>
       ) : null}
     </Pressable>
+  );
+}
+
+/** Zeile, die beim Antippen aufklappt. Für alles, was man nicht jedes Mal braucht. */
+export function Fold({ title, value, children }: { title: string; value?: string; children: ReactNode }) {
+  const { colors } = useApp();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => [styles.row, { borderTopColor: colors.line, opacity: pressed ? 0.6 : 1 }]}
+      >
+        <T variant="h3" style={{ flex: 1 }}>
+          {title}
+        </T>
+        {value ? (
+          <T variant="small" muted>
+            {value}
+          </T>
+        ) : null}
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+      </Pressable>
+      {open && <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>{children}</View>}
+    </View>
   );
 }
 

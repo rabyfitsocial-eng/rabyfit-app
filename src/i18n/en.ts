@@ -63,6 +63,7 @@ export const en: Dictionary = {
     details: 'Details',
   },
   recovery: {
+    details: 'How this is calculated',
     checkTitle: 'How are you today?',
     checkText: '4 quick questions, 20 seconds. They give you your daily form and a training suggestion.',
     form: 'Energy',
@@ -78,7 +79,7 @@ export const en: Dictionary = {
     loadLow: 'very hard',
     loadHigh: 'easy',
     save: 'Save daily form',
-    edit: 'Change',
+    edit: 'Change today\'s answers',
     score: 'Daily form',
     levels: { high: 'Well recovered', ok: 'Solid', low: 'A bit tired', rest: 'Recovery first' },
     why: 'Why this number?',
@@ -143,10 +144,6 @@ export const en: Dictionary = {
     corrected: 'Camera: {{counted}}, corrected to {{n}}',
     title: 'Camera technique check',
     kinds: { squat: 'Squat', pushup: 'Push-up' },
-    intro: {
-      squat: 'The camera detects shoulder, hip, knee and foot, counts your squats and gives at most one cue per rep.',
-      pushup: 'The camera detects shoulder, elbow, hand, hip and foot, counts your push-ups and checks depth and body line.',
-    },
     how: {
       how1: 'Place your phone at hip height, about 2 to 3 metres away.',
       how2: 'Stand side-on to the camera so knee and hip are clearly visible.',
@@ -163,6 +160,32 @@ export const en: Dictionary = {
     on: 'On',
     off: 'Off',
     provisional: 'Thresholds are provisional starting values for testing and not yet professionally approved. Cues are training tips, not medical advice.',
+    demoButton: 'Watch an example',
+    demoBadge: 'Example',
+    demoNote: 'The example shows a rendered figure. Nothing is saved.',
+    live: {
+      phases: { ready: 'Start', down: 'Down', hold: 'Bottom', up: 'Up' },
+      approx: 'approx.',
+      path: 'Shoulder height',
+      speed: 'Speed',
+      moving: { ready: 'still', down: 'going down', hold: 'holding', up: 'going up' },
+      now: 'Now',
+      values: {
+        squat: { a: 'Knee', b: 'Torso from vertical', c: 'Thigh from horizontal' },
+        pushup: { a: 'Elbow', b: 'Body line (180° = straight)' },
+      },
+      rep: 'Rep {{n}}',
+      bottom: { squat: 'Knee, lowest point', pushup: 'Elbow, lowest point' },
+      body: { squat: 'Torso, largest lean', pushup: 'Body line, lowest' },
+      downTime: 'Down',
+      holdTime: 'Held at bottom',
+      upTime: 'Up',
+      peak: 'Peak speed going up',
+      estimated: 'Speed and height are estimates. The shoulder is measured, not the bar.',
+      legend: { ok: 'in target range', hint: 'cue', none: 'not rated' },
+      repsTitle: 'Rep by rep',
+      repsHint: 'Tap a rep.',
+    },
     view: { side: 'side view', front: 'front view' },
     quality: { good: 'Reliable', limited: 'Uncertain', none: 'No detection' },
     reasons: {
@@ -607,6 +630,7 @@ export const en: Dictionary = {
     loadJump: 'Much more than usual. Better to increase step by step.',
   },
   training: {
+    days: '{{n}} sessions',
     perWeek: '{{n}} sessions per week',
     yourPlan: 'Your plan',
     week: 'Week {{n}}',
@@ -684,6 +708,7 @@ export const en: Dictionary = {
     hide: 'Hide movement',
   },
   progress: {
+    more: 'Volume and readiness',
     title: 'Progress',
     gain: {
       reps: 'more reps on {{name}} since {{date}}',

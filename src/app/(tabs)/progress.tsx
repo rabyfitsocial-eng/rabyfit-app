@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 
 import { AreaBars } from '@/components/AreaBars';
 import { FEATURES } from '@/config/features';
-import { AreaChart, Card, Chip, Divider, Metric, Row, Screen, Slashes, Section, T } from '@/components/ui';
+import { AreaChart, Card, Chip, Divider, Fold, Metric, Row, Screen, Slashes, Section, T } from '@/components/ui';
 import { MUSCLE_GROUPS } from '@/lib/muscles';
 import { loadTrend, setsPerMuscle, weekStart } from '@/lib/training';
 import { AREAS } from '@/lib/areas';
@@ -143,100 +143,100 @@ export default function Progress() {
               </View>
             ))}
           </View>
-          <T variant="small" faint>
-            {t('progress.areasHint')}
-          </T>
         </Card>
       </Section>
 
-      <Card style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
-        <Metric
-          label={t('progress.volume')}
-          value={sum.volumeKg >= 1000 ? fmt(sum.volumeKg / 1000) : String(Math.round(sum.volumeKg))}
-          unit={sum.volumeKg >= 1000 ? 't' : 'kg'}
-        />
-        <Divider vertical />
-        <Metric
-          label={t('progress.avgReadiness')}
-          value={sum.avgReadiness === null ? '–' : String(sum.avgReadiness)}
-          unit={sum.checkIns ? t('progress.checkIns', { n: sum.checkIns }) : undefined}
-        />
-      </Card>
-
-      {/* Trainingssteuerung: Sätze je Muskel und Belastung */}
-      <Section title={t('steer.volumeTitle')}>
-        <View style={{ gap: volume.length ? 0 : spacing.md }}>
-          {volume.length === 0 ? (
+      {/* Einzelheiten nur auf Wunsch */}
+      <View>
+        <Fold title={t('steer.volumeTitle')}>
+          <View style={{ gap: volume.length ? 0 : spacing.md }}>
+            {volume.length === 0 ? (
+              <T variant="small" muted>
+                {t('steer.volumeEmpty')}
+              </T>
+            ) : (
+              volume.map(([m, n]) => (
+                <Row key={m} title={MUSCLE_GROUPS.find((g) => g.id === m)?.name[lang] ?? m} value={fmt(n, n % 1 ? 1 : 0)}>
+                  {/* Ein Strich je vollem Satz */}
+                  <Slashes done={Math.min(12, Math.floor(n))} total={Math.max(1, Math.min(12, Math.floor(n)))} />
+                </Row>
+              ))
+            )}
+            <T variant="small" faint style={{ marginBottom: spacing.xl }}>
+              {t('steer.volumeHint')}
+            </T>
+            <T variant="h3">{t('steer.loadTitle')}</T>
             <T variant="small" muted>
-              {t('steer.volumeEmpty')}
+              {t('steer.loadText', { now: load.thisWeek, avg: load.avg })}
             </T>
+            {load.jump && (
+              <T variant="small" accent>
+                {t('steer.loadJump')}
+              </T>
+            )}
+          </View>
+        </Fold>
+
+        <Fold title={t('progress.prs')} value={prs.length ? String(prs.length) : undefined}>
+          {prs.length === 0 ? (
+            <T muted>{t('progress.noPrs')}</T>
           ) : (
-            volume.map(([m, n]) => (
-              <Row key={m} title={MUSCLE_GROUPS.find((g) => g.id === m)?.name[lang] ?? m} value={fmt(n, n % 1 ? 1 : 0)}>
-                {/* Ein Strich je vollem Satz */}
-                <Slashes done={Math.min(12, Math.floor(n))} total={Math.max(1, Math.min(12, Math.floor(n)))} />
-              </Row>
-            ))
-          )}
-          <T variant="small" faint style={{ marginBottom: spacing.xl }}>
-            {t('steer.volumeHint')}
-          </T>
-          <T variant="h3">{t('steer.loadTitle')}</T>
-          <T variant="small" muted>
-            {t('steer.loadText', { now: load.thisWeek, avg: load.avg })}
-          </T>
-          {load.jump && (
-            <T variant="small" accent>
-              {t('steer.loadJump')}
-            </T>
-          )}
-        </View>
-      </Section>
-
-      <Section title={t('progress.prs')}>
-        {prs.length === 0 ? (
-          <T muted>{t('progress.noPrs')}</T>
-        ) : (
-          <Card style={{ gap: 0, paddingTop: 0 }}>
-            {prs.map((pr, i) => (
-              <View key={pr.exerciseId}>
-                {i > 0 && <Divider />}
-                <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md }}>
-                  <T variant="h3" style={{ flex: 1 }}>
-                    {exerciseById(pr.exerciseId)?.name[lang]}
-                  </T>
-                  <T variant="numberSm" accent>
-                    {pr.weight > 0 ? `${pr.weight} kg × ${pr.reps}` : exerciseById(pr.exerciseId)?.timed ? `${pr.reps} s` : `${pr.reps} ${t('workout.reps')}`}
-                  </T>
+            <Card style={{ gap: 0, paddingTop: 0 }}>
+              {prs.map((pr, i) => (
+                <View key={pr.exerciseId}>
+                  {i > 0 && <Divider />}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md }}>
+                    <T variant="h3" style={{ flex: 1 }}>
+                      {exerciseById(pr.exerciseId)?.name[lang]}
+                    </T>
+                    <T variant="numberSm" accent>
+                      {pr.weight > 0 ? `${pr.weight} kg × ${pr.reps}` : exerciseById(pr.exerciseId)?.timed ? `${pr.reps} s` : `${pr.reps} ${t('workout.reps')}`}
+                    </T>
+                  </View>
                 </View>
-              </View>
-            ))}
-          </Card>
+              ))}
+            </Card>
+          )}
+        </Fold>
+
+        {logs.length > 0 && (
+          <Fold title={t('progress.history')}>
+            <Card style={{ gap: 0, paddingTop: 0 }}>
+              {logs.slice(0, 10).map((l, i) => (
+                <View key={l.id}>
+                  {i > 0 && <Divider />}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.md }}>
+                    <T variant="label" muted style={{ width: 56 }}>
+                      {fmtDate(l.date)}
+                    </T>
+                    <T variant="h3" style={{ flex: 1 }}>
+                      {plan?.days.find((d) => d.id === l.dayId)?.title[lang] ?? '—'}
+                    </T>
+                    <T variant="small" muted>
+                      {l.durationMin} {t('common.min')}
+                    </T>
+                  </View>
+                </View>
+              ))}
+            </Card>
+          </Fold>
         )}
-      </Section>
-
-      {logs.length > 0 && (
-        <Section title={t('progress.history')}>
-          <Card style={{ gap: 0, paddingTop: 0 }}>
-            {logs.slice(0, 10).map((l, i) => (
-              <View key={l.id}>
-                {i > 0 && <Divider />}
-                <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.md }}>
-                  <T variant="label" muted style={{ width: 56 }}>
-                    {fmtDate(l.date)}
-                  </T>
-                  <T variant="h3" style={{ flex: 1 }}>
-                    {plan?.days.find((d) => d.id === l.dayId)?.title[lang] ?? '—'}
-                  </T>
-                  <T variant="small" muted>
-                    {l.durationMin} {t('common.min')}
-                  </T>
-                </View>
-              </View>
-            ))}
+        <Fold title={t('progress.more')}>
+          <Card style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
+            <Metric
+              label={t('progress.volume')}
+              value={sum.volumeKg >= 1000 ? fmt(sum.volumeKg / 1000) : String(Math.round(sum.volumeKg))}
+              unit={sum.volumeKg >= 1000 ? 't' : 'kg'}
+            />
+            <Divider vertical />
+            <Metric
+              label={t('progress.avgReadiness')}
+              value={sum.avgReadiness === null ? '–' : String(sum.avgReadiness)}
+              unit={sum.checkIns ? t('progress.checkIns', { n: sum.checkIns }) : undefined}
+            />
           </Card>
-        </Section>
-      )}
+        </Fold>
+      </View>
     </Screen>
   );
 }

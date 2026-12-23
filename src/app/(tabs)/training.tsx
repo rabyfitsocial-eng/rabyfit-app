@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { FigureHero } from "@/components/FigureHero";
 import { NoPlanCard } from "@/components/NoPlanCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
-import { Button, Row, Screen, Section, Slashes, T } from "@/components/ui";
+import { Button, Fold, Row, Screen, Slashes, T } from "@/components/ui";
 import { CATALOG } from "@/lib/catalog";
 import { exerciseById } from "@/lib/exercises";
 import { estimateMinutes, nextPlanDay } from "@/lib/planGenerator";
@@ -12,7 +12,7 @@ import { useApp } from "@/state/AppState";
 import { spacing } from "@/theme/colors";
 
 export default function Training() {
-  const { t, lang, plan, profile, logs, regeneratePlan, levelTests, settings } =
+  const { t, lang, plan, profile, logs, regeneratePlan, levelTests } =
     useApp();
   if (!profile) return null;
   const today = plan && nextPlanDay(plan, logs);
@@ -42,6 +42,7 @@ export default function Training() {
             <T variant="display">{today.title[lang]}</T>
             <T muted>{t("today.duration", { min: estimateMinutes(today) })}</T>
           </View>
+          <Button title={t("today.start")} onPress={() => open(today.id)} />
           <View>
             {today.exercises.map((e) => {
               const ex = exerciseById(e.exerciseId);
@@ -62,41 +63,44 @@ export default function Training() {
               );
             })}
           </View>
-          <Button title={t("today.start")} onPress={() => open(today.id)} />
         </View>
       )}
 
-      {plan && (
-        <Section title={t("training.yourPlan")}>
-          <View>
-            {plan.days.map((day) => (
-              <Row
-                key={day.id}
-                title={day.title[lang]}
-                accent={today?.id === day.id}
-                hint={[
-                  day.focus === "athletic" ? t("training.athletics") : null,
-                  t("today.exercises", { count: day.exercises.length }),
-                  day.note?.[lang],
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                value={t("today.duration", { min: estimateMinutes(day) })}
-                onPress={() => open(day.id)}
-              />
+      <View>
+        {plan && (
+          <Fold title={t("training.yourPlan")} value={t("training.days", { n: plan.days.length })}>
+            <View>
+              {plan.days.map((day) => (
+                <Row
+                  key={day.id}
+                  title={day.title[lang]}
+                  accent={today?.id === day.id}
+                  hint={[
+                    day.focus === "athletic" ? t("training.athletics") : null,
+                    t("today.exercises", { count: day.exercises.length }),
+                    day.note?.[lang],
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  value={t("today.duration", { min: estimateMinutes(day) })}
+                  onPress={() => open(day.id)}
+                />
+              ))}
+            </View>
+            {/* Hinweise zum Plan, z. B. aus dem Gesundheits-Check */}
+            {plan.hints.map((h) => (
+              <T key={h.de} variant="small" muted>
+                {h[lang]}
+              </T>
             ))}
-          </View>
-          {/* Hinweise zum Plan, z. B. aus dem Gesundheits-Check */}
-          {plan.hints.map((h) => (
-            <T key={h.de} variant="small" muted>
-              {h[lang]}
-            </T>
-          ))}
-        </Section>
-      )}
-
-      <Section title={t("training.more")}>
-        <View>
+            <Button
+              title={t("training.regenerate")}
+              variant="ghost"
+              icon="refresh"
+              onPress={regeneratePlan}
+            />
+          </Fold>
+        )}
           <Row
             title={t("library.cardTitle")}
             value={String(CATALOG.length)}
@@ -113,13 +117,6 @@ export default function Training() {
             }
             onPress={() => router.push("/level-test")}
           />
-          {plan && settings.vision !== false && (
-            <Row
-              title={t("camera.cardTitle")}
-              hint={t("camera.cardText")}
-              onPress={() => router.push("/camera")}
-            />
-          )}
           {profile.lifestyle === "sitting" && (
             <Row
               title={t("today.officeBreak")}
@@ -127,16 +124,7 @@ export default function Training() {
               onPress={() => router.push("/office-break")}
             />
           )}
-        </View>
-      </Section>
-      {plan && (
-        <Button
-          title={t("training.regenerate")}
-          variant="ghost"
-          icon="refresh"
-          onPress={regeneratePlan}
-        />
-      )}
+      </View>
     </Screen>
   );
 }

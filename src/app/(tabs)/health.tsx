@@ -58,7 +58,7 @@ export default function Health() {
           onSelect={(m) => setMuscle(m === muscle ? null : m)}
         />
         <T variant="small" muted style={{ textAlign: "center" }}>
-          {muscle ? muscleById(muscle)?.name[lang] : t("bodymap.tapHint")}
+          {muscle ? muscleById(muscle)?.name[lang] : " "}
         </T>
       </Card>
 

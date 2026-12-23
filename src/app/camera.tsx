@@ -8,18 +8,27 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  WebView as RNWebView,
-  type WebViewMessageEvent,
-  type WebViewProps,
-} from "react-native-webview";
 
+import { LivePanel, RepDetails, type LiveValue } from "@/components/LiveAnalysis";
+import { PoseCamera } from "@/components/PoseCamera";
+import type { PoseCameraHandle, VisionCommand } from "@/components/PoseCamera.types";
 import { Button, Card, Chip, Screen, T } from "@/components/ui";
 import { exerciseById } from "@/lib/exercises";
-import { cameraHtml } from "@/lib/pose/cameraPage";
+import { cameraHtml, type CameraPageOptions, type PoseFrame } from "@/lib/pose/cameraPage";
+import { loadVisionDemo } from "@/lib/pose/demo";
+import {
+  chainLength,
+  chooseSide,
+  closeRep,
+  correctAspect,
+  initialLive,
+  stepLive,
+  type LiveState,
+} from "@/lib/pose/live";
 import {
   assessQuality,
   type Quality,
@@ -29,6 +38,7 @@ import {
   initialPushup,
   measurePushup,
   stepPushup,
+  type PushupRep,
   type PushupState,
 } from "@/lib/pose/pushup";
 import { VISION_RULES, type VisionKind } from "@/lib/pose/rules";
@@ -37,6 +47,7 @@ import {
   measure,
   stepSquat,
   type Landmark,
+  type SquatRep,
   type SquatState,
 } from "@/lib/pose/squat";
 import {
@@ -52,13 +63,11 @@ import {
 } from "@/lib/pose/filter";
 import { publishVision } from "@/lib/pose/visionBus";
 import { useApp } from "@/state/AppState";
-import { BRAND, radius, spacing } from "@/theme/colors";
+import { BRAND, fonts, radius, spacing } from "@/theme/colors";
 
-type WebViewHandle = { injectJavaScript: (js: string) => void };
-// Typen von react-native-webview passen noch nicht zu React 19; zur Laufzeit ist es dieselbe Komponente.
-const WebView = RNWebView as unknown as React.ComponentType<
-  WebViewProps & { ref?: React.Ref<WebViewHandle> }
->;
+/** Der Kamera-Bildschirm ist immer dunkel, auch bei hellem Design */
+const HINT = "#E2A33C";
+const MUTED = "#C3B4A1";
 
 const DEFAULT_EXERCISE: Record<VisionKind, string> = {
   squat: "bw_squat",
@@ -81,18 +90,19 @@ export default function CameraCheck() {
   }>();
   const { t, lang, colors, settings, setSettings, saveVisionSet } = useApp();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const [permission, requestPermission] = useCameraPermissions();
   const [kind, setKind] = useState<VisionKind>(
     params.kind === "pushup" ? "pushup" : "squat",
   );
   const exerciseId = params.exercise ?? DEFAULT_EXERCISE[kind];
   const target = Number(params.target) || 0;
-  const fromWorkout = params.from === "workout";
+  const inWorkout = params.from === "workout";
   const voice = settings.visionVoice !== false;
 
   // Aus dem Training und schon einmal gesehen: direkt live starten (weniger Klicks)
   const [started, setStarted] = useState(
-    fromWorkout && !!settings.visionIntroSeen && Platform.OS !== "web",
+    inWorkout && !!settings.visionIntroSeen && Platform.OS !== "web",
   );
   const [adjust, setAdjust] = useState(0);
   const smoothed = useRef<Landmark[] | null>(null);
@@ -107,27 +117,38 @@ export default function CameraCheck() {
   const [live, setLive] = useState<{
     reps: number;
     cue: string;
-    main: number | null;
-  }>({ reps: 0, cue: "good", main: null });
+    values: LiveValue[];
+    track: LiveState;
+  }>({ reps: 0, cue: "good", values: [], track: initialLive() });
+  const [demo, setDemo] = useState<CameraPageOptions["demo"]>();
+  // Das Beispiel darf nie Zahlen ins Training übernehmen
+  const fromWorkout = inWorkout && !demo;
+  const track = useRef<LiveState>(initialLive());
+  const side = useRef<"left" | "right" | undefined>(undefined);
+  const marksSent = useRef("");
   const [summary, setSummary] = useState<SetSummary | null>(null);
   const record = useRef<{ id: string; date: string } | null>(null);
   const squat = useRef<SquatState>(initialSquat());
   const push = useRef<PushupState>(initialPushup());
   const lastSpoken = useRef(0);
-  const web = useRef<WebViewHandle>(null);
+  const web = useRef<PoseCameraHandle>(null);
   const html = useMemo(
     () =>
       cameraHtml({
         lineColor: BRAND.copper,
         pointColor: BRAND.cream,
         background: BRAND.brown,
+        okColor: colors.success,
+        hintColor: HINT,
+        kind,
+        demo,
       }),
-    [],
+    [kind, demo, colors.success],
   );
 
   // Direktstart aus dem Training: Kamera-Erlaubnis trotzdem prüfen
   useEffect(() => {
-    if (!started || !permission || permission.granted) return;
+    if (!started || demo || !permission || permission.granted) return;
     if (!permission.canAskAgain) {
       setStarted(false);
       return;
@@ -135,7 +156,7 @@ export default function CameraCheck() {
     requestPermission().then((p) => {
       if (!p.granted) setStarted(false);
     });
-  }, [started, permission, requestPermission]);
+  }, [started, demo, permission, requestPermission]);
 
   const say = (text: string) => {
     if (!voice) return;
@@ -146,30 +167,48 @@ export default function CameraCheck() {
     });
   };
 
-  const onPose = (raw: Landmark[] | null, ts: number) => {
-    const lms = raw ? smoothLandmarks(smoothed.current, raw) : null;
-    smoothed.current = lms;
-    const qa0 = assessQuality(kind, lms);
+  const onPose = (raw: Landmark[] | null, ts: number, aspect: number, meters: [number, number]) => {
+    const seen = raw ? smoothLandmarks(smoothed.current, raw) : null;
+    smoothed.current = seen;
+    // Die Ampel prüft Bildkoordinaten (Rand, Größe), gemessen wird ohne Verzerrung durch das Bildformat
+    const qa0 = assessQuality(kind, seen);
     stable.current = stabilize(stable.current, qa0.quality, qa0.reason);
     const qa = { quality: stable.current.shown, reason: stable.current.reason };
     setQuality({ q: qa.quality, reason: qa.reason });
-    if (!lms || qa.quality === "none") {
+    if (!seen || qa.quality === "none") {
       setLive((l) => ({ ...l, cue: "notVisible" }));
       return;
     }
+    const lms = correctAspect(seen, aspect);
     // Bei unsicherer Erkennung nur zählen, keine Hinweise
     const evaluate = qa.quality === "good";
     let reps = 0;
     let cue = "good";
-    let main: number | null = null;
+    let values: LiveValue[] = [];
+    let marks: VisionCommand["marks"] = {};
+    let extended = false;
+    let visible = false;
     if (kind === "squat") {
       const f = measure(lms);
+      const before = squat.current.reps;
       squat.current = stepSquat(squat.current, f, ts, undefined, evaluate);
       reps = squat.current.reps;
       cue = squat.current.cue;
-      main = f.visible ? Math.round(f.knee) : null;
+      visible = f.visible;
+      extended = f.knee > squat.current.standKnee - VISION_RULES.squat.startDrop;
+      if (evaluate && f.visible) {
+        if (cue === "chestUp" && squat.current.phase === "down") marks.trunk = "hint";
+        if (f.thigh <= VISION_RULES.squat.thighAboveHorizontal) marks.thigh = "ok";
+      }
+      values = [
+        { key: "a", deg: f.knee },
+        { key: "b", deg: f.lean, mark: marks.trunk },
+        { key: "c", deg: f.thigh, mark: marks.thigh },
+      ];
+      follow(f.visible, reps > before ? squat.current.lastRep : undefined);
     } else {
       const f = measurePushup(lms);
+      const before = push.current.reps;
       push.current = stepPushup(
         push.current,
         f,
@@ -179,9 +218,39 @@ export default function CameraCheck() {
       );
       reps = push.current.reps;
       cue = push.current.cue;
-      main = f.visible ? Math.round(f.elbow) : null;
+      visible = f.visible;
+      extended = f.elbow > VISION_RULES.pushup.upAngle;
+      if (evaluate && f.visible) {
+        if (f.bodyLine < VISION_RULES.pushup.minBodyLine && (cue === "hipsSag" || cue === "hipsHigh")) marks.trunk = "hint";
+        if (f.elbow <= VISION_RULES.pushup.depthAngle) marks.arm = "ok";
+      }
+      values = [
+        { key: "a", deg: f.elbow, mark: marks.arm },
+        { key: "b", deg: f.bodyLine, mark: marks.trunk },
+      ];
+      follow(f.visible, reps > before ? push.current.lastRep : undefined);
     }
-    setLive({ reps, cue, main });
+    /** Weg, Tempo und Zeiten mitschreiben */
+    function follow(ok: boolean, rep?: SquatRep | PushupRep) {
+      if (ok) {
+        side.current = chooseSide(lms, side.current);
+        const m = meters[side.current === "left" ? 0 : 1];
+        const len = chainLength(lms, side.current);
+        track.current = stepLive(track.current, {
+          t: ts,
+          shoulderY: lms[side.current === "left" ? 11 : 12].y,
+          scale: m > 0 && len > 0 ? m / len : 0,
+          extended,
+        });
+      }
+      if (rep) track.current = closeRep(track.current, kind, rep);
+    }
+    const key = JSON.stringify(marks);
+    if (key !== marksSent.current) {
+      marksSent.current = key;
+      web.current?.send({ marks });
+    }
+    setLive((l) => ({ reps, cue, values: visible ? values : l.values, track: track.current }));
     // Höchstens ein Hinweis pro Wiederholung, sonst nur die Zahl ansagen
     if (reps !== lastSpoken.current) {
       const hint =
@@ -197,16 +266,14 @@ export default function CameraCheck() {
     }
   };
 
-  const onMessage = (e: WebViewMessageEvent) => {
+  const onMessage = (data: string) => {
     let m: {
       t: string;
       s?: string;
       msg?: string;
-      ts?: number;
-      lms?: [number, number, number][] | null;
-    };
+    } & Partial<PoseFrame>;
     try {
-      m = JSON.parse(e.nativeEvent.data);
+      m = JSON.parse(data);
     } catch {
       return;
     }
@@ -219,6 +286,8 @@ export default function CameraCheck() {
       onPose(
         m.lms ? m.lms.map(([x, y, v]) => ({ x, y, visibility: v })) : null,
         m.ts ?? Date.now(),
+        m.a ?? 0,
+        m.m ?? [0, 0],
       );
   };
 
@@ -227,8 +296,11 @@ export default function CameraCheck() {
     push.current = initialPushup();
     lastSpoken.current = 0;
     smoothed.current = null;
+    track.current = initialLive();
+    side.current = undefined;
+    marksSent.current = "";
     setAdjust(0);
-    setLive({ reps: 0, cue: "good", main: null });
+    setLive({ reps: 0, cue: "good", values: [], track: track.current });
   };
 
   const endSet = () => {
@@ -238,7 +310,7 @@ export default function CameraCheck() {
         ? summarizeSquat(squat.current.history, squat.current.reps)
         : summarizePushup(push.current.history, push.current.reps);
     setSummary(s);
-    if (!settings.visionIntroSeen) setSettings({ visionIntroSeen: true });
+    if (!demo && !settings.visionIntroSeen) setSettings({ visionIntroSeen: true });
     record.current = {
       id: `${Date.now()}`,
       date: new Date().toISOString(),
@@ -248,7 +320,7 @@ export default function CameraCheck() {
 
   /** Speichert die Auswertung mit der korrigierten Zahl. Jede weitere Korrektur ersetzt denselben Eintrag. */
   const saveRecord = (s: SetSummary, corrected: number) => {
-    if (record.current && s.reps > 0)
+    if (!demo && record.current && s.reps > 0)
       saveVisionSet({
         ...record.current,
         exerciseId,
@@ -284,7 +356,6 @@ export default function CameraCheck() {
             />
           </View>
         )}
-        <T muted>{t(`vision.intro.${kind}`)}</T>
         <Card style={{ gap: spacing.md }}>
           {howKeys.map((k, i) => (
             <View key={k} style={{ flexDirection: "row", gap: spacing.md }}>
@@ -300,23 +371,37 @@ export default function CameraCheck() {
             </View>
           ))}
         </Card>
-        <Card
-          style={{
-            flexDirection: "row",
-            gap: spacing.md,
-            borderTopWidth: 2,
-            borderTopColor: colors.recovery,
-          }}
-        >
-          <Ionicons
-            name="lock-closed-outline"
-            size={20}
-            color={colors.recovery}
-          />
-          <T variant="small" style={{ flex: 1 }}>
-            {t("vision.privacy")}
+        {permission && !permission.granted && !permission.canAskAgain ? (
+          <T variant="small" muted>
+            {t("camera.denied")}
           </T>
-        </Card>
+        ) : null}
+        {Platform.OS === "web" ? (
+          <>
+            <T muted>{t("camera.phoneOnly")}</T>
+            {loadVisionDemo && (
+              <Button
+                title={t("vision.demoButton")}
+                icon="play-outline"
+                onPress={async () => {
+                  setDemo(await loadVisionDemo!(kind));
+                  setStarted(true);
+                }}
+              />
+            )}
+          </>
+        ) : (
+          <Button
+            title={t("camera.start")}
+            icon="videocam-outline"
+            onPress={async () => {
+              const p = permission?.granted
+                ? permission
+                : await requestPermission();
+              if (p.granted) setStarted(true);
+            }}
+          />
+        )}
         <Pressable
           accessibilityRole="switch"
           accessibilityState={{ checked: voice }}
@@ -340,25 +425,9 @@ export default function CameraCheck() {
             </T>
           </Card>
         </Pressable>
-        {permission && !permission.granted && !permission.canAskAgain ? (
-          <T variant="small" muted>
-            {t("camera.denied")}
-          </T>
-        ) : null}
-        {Platform.OS === "web" ? (
-          <T muted>{t("camera.phoneOnly")}</T>
-        ) : (
-          <Button
-            title={t("camera.start")}
-            icon="videocam-outline"
-            onPress={async () => {
-              const p = permission?.granted
-                ? permission
-                : await requestPermission();
-              if (p.granted) setStarted(true);
-            }}
-          />
-        )}
+        <T variant="small" muted>
+          {t("vision.privacy")}
+        </T>
         <T variant="small" faint>
           {t("vision.provisional")}
         </T>
@@ -371,6 +440,7 @@ export default function CameraCheck() {
     return (
       <VisionSummary
         summary={summary}
+        track={live.track}
         exerciseId={exerciseId}
         fromWorkout={fromWorkout}
         adjust={adjust}
@@ -397,6 +467,7 @@ export default function CameraCheck() {
   }
 
   // ---------- Live ----------
+  const cueIsHint = status === "ready" && quality.q === "good" && !["good", "notVisible"].includes(live.cue);
   const ampel =
     quality.q === "good"
       ? colors.success
@@ -420,18 +491,6 @@ export default function CameraCheck() {
 
   return (
     <View style={{ flex: 1, backgroundColor: BRAND.brown }}>
-      <WebView
-        ref={web}
-        source={{ html, baseUrl: "https://localhost/" }}
-        originWhitelist={["*"]}
-        onMessage={onMessage}
-        javaScriptEnabled
-        allowsInlineMediaPlayback
-        mediaPlaybackRequiresUserAction={false}
-        mediaCapturePermissionGrantType="grant"
-        style={{ flex: 1, backgroundColor: BRAND.brown }}
-      />
-
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
         <Pressable
           accessibilityRole="button"
@@ -441,26 +500,16 @@ export default function CameraCheck() {
         >
           <Ionicons name="close" size={22} color={BRAND.cream} />
         </Pressable>
-        <View style={[styles.pill, { flex: 1 }]}>
-          <View style={styles.badge}>
-            <T
-              variant="label"
-              style={{ color: BRAND.brown, fontSize: 9.5, letterSpacing: 1.4 }}
-            >
-              VISION
-            </T>
-          </View>
-          <T
-            variant="small"
-            style={{ color: BRAND.cream, flexShrink: 1 }}
-            numberOfLines={1}
-          >
-            {exerciseById(exerciseId)?.name[lang]} ·{" "}
-            {t(`vision.view.${VISION_RULES[kind].view}`)}
+        <View style={{ flex: 1 }}>
+          <T variant="h3" style={{ color: BRAND.cream }} numberOfLines={1}>
+            {exerciseById(exerciseId)?.name[lang]}
+          </T>
+          <T variant="small" style={{ color: MUTED, fontSize: 13, lineHeight: 17 }} numberOfLines={1}>
+            {demo ? t("vision.demoBadge") : t("vision.privacyShort")}
           </T>
         </View>
         <View
-          style={styles.pill}
+          style={styles.quality}
           accessibilityLabel={t(`vision.quality.${quality.q}`)}
         >
           <View style={[styles.dot, { backgroundColor: ampel }]} />
@@ -470,114 +519,69 @@ export default function CameraCheck() {
         </View>
       </View>
 
-      <View style={[styles.counter, { top: insets.top + 64 }]}>
-        <T
-          style={{
-            color: BRAND.cream,
-            fontSize: 40,
-            lineHeight: 44,
-            fontFamily: "Archivo_700Bold",
-          }}
-        >
-          {live.reps + adjust}
-          {target ? (
-            <T style={{ color: "#A08F7D", fontSize: 20 }}> / {target}</T>
-          ) : null}
-        </T>
-        <T variant="small" style={{ color: "#C3B4A1" }}>
-          {t("camera.reps")}
-          {live.main !== null
-            ? ` · ${t(`vision.main.${kind}`)} ${live.main}°`
-            : ""}
-        </T>
-      </View>
-      <View style={[styles.adjust, { top: insets.top + 150 }]}>
-        {[-1, 1].map((d) => (
-          <Pressable
-            key={d}
-            accessibilityRole="button"
-            accessibilityLabel={t(d < 0 ? "vision.minus" : "vision.plus")}
-            onPress={() => setAdjust((a) => Math.max(-live.reps, a + d))}
-            style={styles.adjustBtn}
-          >
-            <Ionicons
-              name={d < 0 ? "remove" : "add"}
-              size={20}
-              color={BRAND.cream}
-            />
-          </Pressable>
-        ))}
-      </View>
-      <View style={[styles.privacy, { top: insets.top + 64 }]}>
-        <T variant="small" style={{ color: "#C3B4A1", fontSize: 11 }}>
-          {t("vision.privacyShort")}
-        </T>
-      </View>
-
-      <View
-        style={[styles.bottom, { paddingBottom: insets.bottom + spacing.lg }]}
-      >
-        <View
-          style={[
-            styles.cue,
-            {
-              borderColor:
-                quality.q === "good" && live.cue === "good"
-                  ? colors.success
-                  : ampel,
-            },
-          ]}
-        >
-          <T variant="h3" style={{ color: BRAND.cream, textAlign: "center" }}>
+      <View style={{ flex: 1 }}>
+        <PoseCamera ref={web} html={html} onMessage={onMessage} background={BRAND.brown} />
+        <View style={styles.counter} pointerEvents="none">
+          <T style={{ color: BRAND.cream, fontFamily: fonts.display, fontSize: 64, lineHeight: 68, letterSpacing: -3 }}>
+            {live.reps + adjust}
+            {target ? <T style={{ color: MUTED, fontSize: 20 }}> / {target}</T> : null}
+          </T>
+        </View>
+        <View style={styles.adjust}>
+          {[-1, 1].map((d) => (
+            <Pressable
+              key={d}
+              accessibilityRole="button"
+              accessibilityLabel={t(d < 0 ? "vision.minus" : "vision.plus")}
+              onPress={() => setAdjust((a) => Math.max(-live.reps, a + d))}
+              style={styles.adjustBtn}
+            >
+              <Ionicons name={d < 0 ? "remove" : "add"} size={20} color={BRAND.cream} />
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.cue} pointerEvents="none">
+          <T variant="h3" style={{ color: cueIsHint ? HINT : BRAND.cream, textAlign: "center" }}>
             {cueText}
           </T>
         </View>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-          }}
+      </View>
+
+      <LivePanel
+        kind={kind}
+        track={live.track}
+        values={live.values}
+        target={target}
+        maxHeight={height * 0.46}
+      />
+
+      <View style={[styles.controls, { paddingBottom: insets.bottom + spacing.md }]}>
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel={t("vision.voice")}
+          accessibilityState={{ checked: voice }}
+          onPress={() => setSettings({ visionVoice: !voice })}
+          style={[styles.round, styles.big]}
         >
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityLabel={t("vision.voice")}
-            accessibilityState={{ checked: voice }}
-            onPress={() => setSettings({ visionVoice: !voice })}
-            style={[styles.round, styles.big]}
-          >
-            <Ionicons
-              name={voice ? "volume-high-outline" : "volume-mute-outline"}
-              size={22}
-              color={BRAND.cream}
-            />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={endSet}
-            style={styles.end}
-          >
-            <T variant="h3" style={{ color: BRAND.brown }}>
-              {t("vision.endSet")}
-            </T>
-          </Pressable>
+          <Ionicons
+            name={voice ? "volume-high-outline" : "volume-mute-outline"}
+            size={22}
+            color={BRAND.cream}
+          />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Button title={t("vision.endSet")} onPress={endSet} />
+        </View>
+        {!demo && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("camera.switch")}
-            onPress={() =>
-              web.current?.injectJavaScript(
-                "window.switchCamera && window.switchCamera(); true;",
-              )
-            }
+            onPress={() => web.current?.send({ switch: true })}
             style={[styles.round, styles.big]}
           >
-            <Ionicons
-              name="camera-reverse-outline"
-              size={22}
-              color={BRAND.cream}
-            />
+            <Ionicons name="camera-reverse-outline" size={22} color={BRAND.cream} />
           </Pressable>
-        </View>
+        )}
       </View>
     </View>
   );
@@ -586,6 +590,7 @@ export default function CameraCheck() {
 /** Technikauswertung nach dem Satz: Einzelbewertungen, kein Prozent-Score. */
 export function VisionSummary({
   summary,
+  track,
   exerciseId,
   onAgain,
   onDone,
@@ -594,6 +599,8 @@ export function VisionSummary({
   onAdjust,
 }: {
   summary: SetSummary;
+  /** Messwerte je Wiederholung. Nur zum Ansehen, werden nicht gespeichert. */
+  track?: LiveState;
   exerciseId: string;
   onAgain: () => void;
   onDone: () => void;
@@ -608,7 +615,6 @@ export function VisionSummary({
     (ms / 1000).toLocaleString(lang === "de" ? "de-DE" : "en-GB", {
       maximumFractionDigits: 1,
     });
-  const maxB = Math.max(180, ...summary.bottoms);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
@@ -646,6 +652,12 @@ export function VisionSummary({
             }
             label={t("vision.kpiDown")}
           />
+        </View>
+        <View style={[styles.tip, { borderColor: colors.accentText }]}>
+          <T variant="label" accent>
+            {t("vision.tipTitle")}
+          </T>
+          <T variant="h3">{t(`vision.tips.${summary.kind}.${summary.tip}`)}</T>
         </View>
         {onAdjust && (
           <View
@@ -729,42 +741,10 @@ export function VisionSummary({
           })}
         </Card>
 
-        {summary.bottoms.length > 0 && (
-          <Card style={{ gap: spacing.sm }}>
-            <T variant="small" muted>
-              {t(`vision.bottomsTitle.${summary.kind}`)}
-            </T>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "flex-end",
-                gap: 6,
-                height: 80,
-              }}
-            >
-              {summary.bottoms.map((b, i) => (
-                <View
-                  key={i}
-                  style={{
-                    flex: 1,
-                    height: Math.max(8, 70 * (1 - b / maxB) + 10),
-                    backgroundColor: colors.accent,
-                    }}
-                />
-              ))}
-            </View>
-            <T variant="small" faint>
-              {t("vision.bottomsHint")}
-            </T>
-          </Card>
+        {track && track.reps.length > 0 && (
+          <RepDetails kind={summary.kind} track={track} />
         )}
 
-        <View style={[styles.tip, { borderColor: colors.accentText }]}>
-          <T variant="label" accent>
-            {t("vision.tipTitle")}
-          </T>
-          <T variant="h3">{t(`vision.tips.${summary.kind}.${summary.tip}`)}</T>
-        </View>
         <T variant="small" faint>
           {t("vision.disclaimer")}
         </T>
@@ -796,7 +776,7 @@ function Kpi({ value, label }: { value: string; label: string }) {
   const { colors } = useApp();
   return (
     <View style={[styles.kpi, { backgroundColor: colors.surface }]}>
-      <T variant="number">{value}</T>
+      <T variant="h1" numberOfLines={1}>{value}</T>
       <T variant="small" muted numberOfLines={2}>
         {label}
       </T>
@@ -813,99 +793,51 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   top: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
     paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
   round: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(23,16,12,0.78)",
     alignItems: "center",
     justifyContent: "center",
   },
-  big: { width: 52, height: 52, borderRadius: 26 },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "rgba(23,16,12,0.78)",
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    height: 40,
-  },
-  badge: {
-    backgroundColor: "#D98A55",
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
+  big: { width: 48, height: 56 },
+  quality: { flexDirection: "row", alignItems: "center", gap: 8 },
   badgeLarge: {
     alignSelf: "flex-start",
     backgroundColor: "#D98A55",
-    borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  counter: {
-    position: "absolute",
-    left: spacing.lg,
-    backgroundColor: "rgba(23,16,12,0.78)",
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  adjust: {
-    position: "absolute",
-    left: spacing.lg,
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
+  counter: { position: "absolute", top: spacing.xs, left: spacing.lg },
+  adjust: { position: "absolute", top: 78, left: spacing.lg, gap: spacing.sm },
   adjustBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(23,16,12,0.78)",
+    backgroundColor: "rgba(23,16,12,0.6)",
     alignItems: "center",
     justifyContent: "center",
   },
-  privacy: {
-    position: "absolute",
-    right: spacing.lg,
-    backgroundColor: "rgba(23,16,12,0.7)",
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    maxWidth: 170,
-  },
-  bottom: {
+  cue: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
+    backgroundColor: "rgba(23,16,12,0.72)",
     paddingHorizontal: spacing.lg,
-    gap: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  cue: {
-    backgroundColor: "rgba(23,16,12,0.86)",
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    padding: spacing.lg,
-  },
-  end: {
-    flex: 1,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: BRAND.copper,
+  controls: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
   kpi: { flex: 1, borderRadius: radius.md, padding: spacing.md, gap: 2 },
   check: {

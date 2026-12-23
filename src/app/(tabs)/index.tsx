@@ -6,7 +6,6 @@ import { NoPlanCard } from "@/components/NoPlanCard";
 import { NoticeCard } from "@/components/NoticeCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
 import { Button, Row, Screen, Slashes, T } from "@/components/ui";
-import { CATALOG } from "@/lib/catalog";
 import { exerciseById } from "@/lib/exercises";
 import { isDeloadWeek, nextPlanDay } from "@/lib/planGenerator";
 import {
@@ -140,20 +139,9 @@ export default function Today() {
         {plan && settings.vision !== false && (
           <Row
             title={t("today.visionTitle")}
-            hint={t("today.visionText")}
             onPress={() => router.push("/camera")}
           />
         )}
-        <Row
-          title={t("today.bodyTitle")}
-          hint={t("today.bodyText")}
-          onPress={() => router.push("/health")}
-        />
-        <Row
-          title={t("library.cardTitle")}
-          value={String(CATALOG.length)}
-          onPress={() => router.push("/exercises")}
-        />
       </View>
     </Screen>
   );
