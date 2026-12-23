@@ -550,7 +550,7 @@ export default function CameraCheck() {
           <Ionicons name="close" size={22} color={BRAND.cream} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <T variant="h3" style={{ color: BRAND.cream }} numberOfLines={1}>
+          <T variant="h3" style={{ color: BRAND.cream, lineHeight: 20 }} numberOfLines={2}>
             {exerciseById(exerciseId)?.name[lang]}
           </T>
           <T variant="small" style={{ color: MUTED, fontSize: 13, lineHeight: 17 }} numberOfLines={1}>
@@ -869,8 +869,8 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  counter: { position: "absolute", top: spacing.xs, left: spacing.lg },
-  adjust: { position: "absolute", top: 78, left: spacing.lg, gap: spacing.sm },
+  counter: { position: "absolute", top: 0, left: 0, paddingLeft: spacing.lg, paddingRight: spacing.md, paddingTop: spacing.xs, backgroundColor: "rgba(23,16,12,0.72)" },
+  adjust: { position: "absolute", top: 76, left: spacing.lg, gap: 4 },
   adjustBtn: {
     width: 44,
     height: 44,

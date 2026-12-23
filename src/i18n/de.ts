@@ -157,7 +157,7 @@ export const de = {
       press4: 'Drück ruhig nach oben. Die App zählt und misst hier nur, sie bewertet deine Technik noch nicht.',
     },
     privacy: 'Alles läuft nur auf deinem Handy. Es wird kein Bild und kein Video gespeichert oder hochgeladen. Gespeichert werden nur Zahlen pro Satz, zum Beispiel Wiederholungen und Tiefe.',
-    privacyShort: 'Nur auf dem Handy · keine Aufnahme',
+    privacyShort: 'Keine Aufnahme',
     voice: 'Sprachansage',
     on: 'An',
     off: 'Aus',

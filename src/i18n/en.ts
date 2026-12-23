@@ -159,7 +159,7 @@ export const en: Dictionary = {
       press4: 'Press up under control. Here the app only counts and measures, it does not rate your technique yet.',
     },
     privacy: 'Everything runs on your phone only. No image or video is stored or uploaded. Only numbers per set are saved, such as reps and depth.',
-    privacyShort: 'On your phone only · no recording',
+    privacyShort: 'No recording',
     voice: 'Voice cues',
     on: 'On',
     off: 'Off',
