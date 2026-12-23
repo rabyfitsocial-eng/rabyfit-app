@@ -20,6 +20,8 @@ export type PushupFrame = {
   visible: boolean;
 };
 
+const SAG_FRAMES = 3;
+
 const L = { sh: 11, el: 13, wr: 15, hip: 23, ank: 27 };
 const R = { sh: 12, el: 14, wr: 16, hip: 24, ank: 28 };
 
@@ -67,6 +69,8 @@ export type PushupState = {
   downStartedAt: number | null;
   bottomAt: number | null;
   smooth: number;
+  /** Bilder in Folge mit gebeugter Körperlinie. Einzelne Fehlmessungen lösen keinen Hinweis aus. */
+  sagFrames: number;
   cue: PushupCue;
   lastRep?: PushupRep;
   history: PushupRep[];
@@ -82,6 +86,7 @@ export const initialPushup = (): PushupState => ({
   downStartedAt: null,
   bottomAt: null,
   smooth: 180,
+  sagFrames: 0,
   cue: "good",
   history: [],
 });
@@ -100,7 +105,10 @@ export function stepPushup(
     smooth: el,
     cue: st.cue === "notVisible" ? "good" : st.cue,
   };
-  const sag = f.bodyLine < r.minBodyLine;
+  next.sagFrames = f.bodyLine < r.minBodyLine ? st.sagFrames + 1 : 0;
+  const sag = next.sagFrames >= SAG_FRAMES;
+  // Hinweis zur Hüfte nur, solange er stimmt
+  if (!sag && (next.cue === "hipsSag" || next.cue === "hipsHigh")) next.cue = "good";
   if (st.phase === "up") {
     if (el < r.upAngle && st.downStartedAt === null) next.downStartedAt = t;
     if (el >= r.upAngle + 5) next.downStartedAt = null;
@@ -108,7 +116,7 @@ export function stepPushup(
       Object.assign(next, {
         phase: "down",
         minElbow: el,
-        minBodyLine: f.bodyLine,
+        minBodyLine: sag ? f.bodyLine : Math.max(f.bodyLine, r.minBodyLine),
         worstHip: sag ? f.hip : "line",
         bottomAt: t,
       });
@@ -116,7 +124,7 @@ export function stepPushup(
     return next;
   }
   if (el < next.minElbow) Object.assign(next, { minElbow: el, bottomAt: t });
-  if (f.bodyLine < next.minBodyLine)
+  if (f.bodyLine < next.minBodyLine && (sag || f.bodyLine >= r.minBodyLine))
     Object.assign(next, {
       minBodyLine: f.bodyLine,
       worstHip: sag ? f.hip : next.worstHip,

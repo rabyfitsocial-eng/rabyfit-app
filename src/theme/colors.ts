@@ -30,86 +30,86 @@ export type Palette = {
 };
 
 /**
- * RABYFIT-Markenfarben (Ramy, 17.12.2026): Orange #FF6A1A, Dunkelbraun #24150E, Creme #FBF1E2.
- * Bereichsfarben bleiben: Fitness Orange, Recovery Türkis, Health & Prevention Violett. Kein Neongrün.
+ * Stil B „Bronze“ (Ramy, 22.12.2026): fast schwarzes Braun, Creme und Kupfer. Keine Leuchtfarben.
+ * Die drei Bereiche unterscheiden sich gedämpft: Fitness Kupfer, Recovery Salbei, Prevention Sand.
  * Alle Textfarben haben mindestens 4,5 : 1 Kontrast zu ihren Hintergründen.
  */
-export const BRAND = { orange: '#FF6A1A', brown: '#24150E', cream: '#FBF1E2' } as const;
+export const BRAND = { copper: '#C9743C', brown: '#17100C', cream: '#EFE6D8' } as const;
 
 export const palettes: Record<ColorScheme, Palette> = {
   dark: {
     bg: BRAND.brown,
-    surface: '#301D13',
-    surfaceAlt: '#3B251A',
-    line: '#4A3123',
-    border: '#4A3123',
+    surface: '#211812',
+    surfaceAlt: '#2B2019',
+    line: '#3B2E25',
+    border: '#3B2E25',
     text: BRAND.cream,
-    textMuted: '#D4C3AF',
-    textFaint: '#B09A85',
-    accent: BRAND.orange,
+    textMuted: '#C3B4A1',
+    textFaint: '#A08F7D',
+    accent: BRAND.copper,
     onAccent: BRAND.brown,
-    accentText: '#FF8A47',
-    accentSoft: 'rgba(255,106,26,0.16)',
-    danger: '#FF7A6B',
-    success: '#2FD3B6',
-    fitness: BRAND.orange,
-    recovery: '#2FD3B6',
-    prevention: '#A796FF',
-    fitnessSoft: 'rgba(255,106,26,0.16)',
-    recoverySoft: 'rgba(47,211,182,0.14)',
-    preventionSoft: 'rgba(167,150,255,0.16)',
+    accentText: '#D98A55',
+    accentSoft: 'rgba(201,116,60,0.18)',
+    danger: '#E58371',
+    success: '#A3AE8E',
+    fitness: BRAND.copper,
+    recovery: '#A3AE8E',
+    prevention: '#D6BF98',
+    fitnessSoft: 'rgba(201,116,60,0.18)',
+    recoverySoft: 'rgba(163,174,142,0.16)',
+    preventionSoft: 'rgba(214,191,152,0.16)',
   },
   light: {
     bg: BRAND.cream,
-    surface: '#FFFFFF',
-    surfaceAlt: '#F3E6D3',
-    line: '#E6D5BF',
-    border: '#E6D5BF',
+    surface: '#E7DCCB',
+    surfaceAlt: '#DED1BD',
+    line: '#CDBDA7',
+    border: '#CDBDA7',
     text: BRAND.brown,
-    textMuted: '#5E4A3B',
-    textFaint: '#735E4D',
-    accent: '#B8470E',
-    onAccent: '#FFFFFF',
-    accentText: '#A63F0A',
-    accentSoft: 'rgba(255,106,26,0.12)',
-    danger: '#C7362B',
-    success: '#08705F',
-    fitness: '#B8470E',
-    recovery: '#08705F',
-    prevention: '#5B46D6',
-    fitnessSoft: 'rgba(255,106,26,0.12)',
-    recoverySoft: 'rgba(8,112,95,0.10)',
-    preventionSoft: 'rgba(91,70,214,0.10)',
+    textMuted: '#55463A',
+    textFaint: '#66574A',
+    accent: '#98481B',
+    onAccent: '#FFF8EE',
+    accentText: '#8A3F15',
+    accentSoft: 'rgba(152,72,27,0.14)',
+    danger: '#A5301F',
+    success: '#4C5A38',
+    fitness: '#98481B',
+    recovery: '#5A6845',
+    prevention: '#7D6238',
+    fitnessSoft: 'rgba(152,72,27,0.14)',
+    recoverySoft: 'rgba(90,104,69,0.16)',
+    preventionSoft: 'rgba(125,98,56,0.16)',
   },
 };
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
-export const radius = { sm: 10, md: 16, lg: 24, pill: 999 } as const;
+/** Kanten statt runder Kacheln. Nur echte Kreise (Knöpfe mit Symbol) nutzen `pill`. */
+export const radius = { sm: 2, md: 2, lg: 2, pill: 999 } as const;
 
-/**
- * Schrift: nur Inter, wenig Großbuchstaben (Design v2).
- * Größen: Titel 34, Abschnitt 20, Karte 17, Text 16, Label 13. Mindestgröße 12.
- */
+/** Schräge des R-Logos (18,5°) als Breite je Höhe. Knöpfe, Balken und Satz-Striche nutzen sie. */
+export const SLANT = 0.3346;
+
+/** Schrift: Archivo (OFL, assets/fonts). Titel und große Zahlen im breiten Schnitt. */
 export const fonts = {
-  display: 'Inter_800ExtraBold',
-  displayBold: 'Inter_700Bold',
-  displaySemi: 'Inter_600SemiBold',
-  body: 'Inter_400Regular',
-  bodyMedium: 'Inter_500Medium',
-  bodySemi: 'Inter_600SemiBold',
-  bodyBold: 'Inter_700Bold',
+  display: 'ArchivoExpanded_700Bold',
+  body: 'Archivo_400Regular',
+  bodyMedium: 'Archivo_500Medium',
+  bodySemi: 'Archivo_600SemiBold',
+  bodyBold: 'Archivo_700Bold',
 };
 
 export const font = {
-  hero: { fontFamily: fonts.display, fontSize: 48, lineHeight: 52, letterSpacing: -1.2 },
-  display: { fontFamily: fonts.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.8 },
-  h1: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
-  h2: { fontFamily: fonts.bodyBold, fontSize: 20, lineHeight: 26, letterSpacing: -0.3 },
-  h3: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
-  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
-  small: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20 },
-  label: { fontFamily: fonts.bodySemi, fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
-  number: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, letterSpacing: -0.8, fontVariant: ['tabular-nums' as const] },
-  numberSm: { fontFamily: fonts.bodyBold, fontSize: 22, lineHeight: 26, letterSpacing: -0.3, fontVariant: ['tabular-nums' as const] },
-  button: { fontFamily: fonts.bodyBold, fontSize: 17, letterSpacing: -0.1 },
+  giant: { fontFamily: fonts.display, fontSize: 112, lineHeight: 116, letterSpacing: -5 },
+  hero: { fontFamily: fonts.display, fontSize: 42, lineHeight: 43, letterSpacing: -1.2 },
+  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 33, letterSpacing: -0.8 },
+  h1: { fontFamily: fonts.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.6 },
+  h2: { fontFamily: fonts.bodyBold, fontSize: 20, lineHeight: 26, letterSpacing: -0.2 },
+  h3: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23 },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
+  small: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21 },
+  label: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 19 },
+  number: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, letterSpacing: -1 },
+  numberSm: { fontFamily: fonts.bodyBold, fontSize: 21, lineHeight: 26 },
+  button: { fontFamily: fonts.bodyBold, fontSize: 17, lineHeight: 22 },
 };

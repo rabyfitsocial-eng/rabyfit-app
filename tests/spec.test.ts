@@ -7,7 +7,7 @@ import {
   VISION2_DRAFTS,
   type VisionSpec,
 } from "../src/lib/pose/spec";
-import { VISION_EXERCISES } from "../src/lib/pose/rules";
+import { VISION_EXERCISES, VISION_RULES } from "../src/lib/pose/rules";
 import type { Landmark } from "../src/lib/pose/squat";
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -119,9 +119,14 @@ test("Daten-Regel: Hinweis bei zu wenig Tiefe (Ausfallschritt)", () => {
   assert.ok(st.history[0].cues.includes("goDeeper"));
 });
 
-test("Vision 2 ist vorbereitet, aber nicht aktiv", () => {
+test("Vision 2: Bewertung ist nicht aktiv, Schulterdrücken wird nur gemessen", () => {
+  assert.equal(VISION_RULES.press.rated, false);
   for (const s of VISION2_DRAFTS) {
     assert.equal(s.status, "entwurf");
+    if (s.id === "overheadPress") {
+      for (const id of s.exercises) assert.equal(VISION_EXERCISES[id], "press");
+      continue;
+    }
     for (const id of s.exercises)
       assert.equal(
         VISION_EXERCISES[id],

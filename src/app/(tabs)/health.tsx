@@ -2,10 +2,11 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 
-import { BodyMap, type BodyView } from "@/components/BodyMap";
+import { BodyMap } from "@/components/BodyMap";
 import { ExerciseRow } from "@/components/ExerciseRow";
 import { Button, Card, Chip, Screen, Section, T } from "@/components/ui";
 import { filterExercises, sortExercises } from "@/lib/catalog";
+import type { BodyView } from "@/lib/bodyMap";
 import { useCatalog } from "@/lib/exerciseStore";
 import { muscleById } from "@/lib/muscles";
 import { useApp } from "@/state/AppState";
@@ -16,7 +17,7 @@ import { spacing } from "@/theme/colors";
  * Fitness-Wording, keine medizinischen Aussagen.
  */
 export default function Health() {
-  const { t, lang, colors } = useApp();
+  const { t, lang } = useApp();
   const [view, setView] = useState<BodyView>("front");
   const [muscle, setMuscle] = useState<string | null>(null);
 
@@ -53,12 +54,11 @@ export default function Health() {
         <BodyMap
           view={view}
           selected={muscle}
-          color={colors.prevention}
-          height={340}
+          height={460}
           onSelect={(m) => setMuscle(m === muscle ? null : m)}
         />
         <T variant="small" muted style={{ textAlign: "center" }}>
-          {muscle ? muscleById(muscle)?.name[lang] : t("bodymap.tapHint")}
+          {muscle ? muscleById(muscle)?.name[lang] : " "}
         </T>
       </Card>
 
@@ -68,7 +68,7 @@ export default function Health() {
             muscle: muscleById(muscle)?.name[lang] ?? "",
           })}
         >
-          <View style={{ gap: spacing.sm }}>
+          <View>
             {matches.slice(0, 5).map((e) => (
               <ExerciseRow
                 key={e.id}

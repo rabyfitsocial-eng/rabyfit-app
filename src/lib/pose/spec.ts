@@ -293,6 +293,7 @@ export const VISION2_DRAFTS: VisionSpec[] = [
     minMoveMs: 700,
   },
   {
+    // Zählen und Messen ist aktiv (press.ts). Die Prüfungen unten sind es NICHT, solange Ramy sie nicht freigibt.
     id: "overheadPress",
     status: "entwurf",
     view: "side",

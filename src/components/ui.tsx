@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
@@ -8,7 +8,7 @@ import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-nati
 import { Logo } from '@/components/Logo';
 import { FEATURES } from '@/config/features';
 import { useApp } from '@/state/AppState';
-import { font, radius, spacing } from '@/theme/colors';
+import { font, radius, SLANT, spacing } from '@/theme/colors';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -46,6 +46,7 @@ export function Screen({
   showHeaderActions = true,
   onBack,
   contentStyle,
+  hero,
 }: {
   title?: string;
   eyebrow?: string;
@@ -53,6 +54,8 @@ export function Screen({
   showHeaderActions?: boolean;
   onBack?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Bild hinter dem Inhalt, scrollt mit */
+  hero?: ReactNode;
 }) {
   const { colors, t } = useApp();
   const insets = useSafeAreaInsets();
@@ -85,6 +88,7 @@ export function Screen({
         contentContainerStyle={[{ paddingTop: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 140, gap: spacing.xl }, contentStyle]}
         showsVerticalScrollIndicator={false}
       >
+        {hero}
         {(title || eyebrow) && (
           <View style={{ gap: spacing.xs }}>
             {eyebrow ? (
@@ -121,30 +125,127 @@ export function IconButton({
       hitSlop={8}
       style={({ pressed }) => [
         styles.iconBtn,
-        { backgroundColor: colors.surface, borderColor: accent ? colors.accent : colors.line, opacity: pressed ? 0.6 : 1 },
+        { opacity: pressed ? 0.6 : 1 },
       ]}
     >
-      <Ionicons name={icon} size={18} color={accent ? colors.accentText : colors.text} />
+      <Ionicons name={icon} size={22} color={accent ? colors.accentText : colors.text} />
     </Pressable>
   );
 }
 
+/** Abschnitt mit feiner Linie oben. Bewusst keine Kachel: kein Hintergrund, keine Rundung. */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { colors } = useApp();
-  return <View style={[styles.card, { backgroundColor: colors.surface }, style]}>{children}</View>;
+  return <View style={[styles.card, { borderTopColor: colors.line }, style]}>{children}</View>;
 }
 
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <View style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <T variant="label" muted>
-          {title}
-        </T>
+        <T variant="h2">{title}</T>
         {action}
       </View>
       {children}
     </View>
+  );
+}
+
+/** Listenzeile mit feiner Linie: links Titel, rechts Wert. Ersetzt die früheren Kacheln. */
+export function Row({
+  title,
+  hint,
+  value,
+  accent,
+  onPress,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  value?: string;
+  accent?: boolean;
+  onPress?: () => void;
+  /** Steht vor dem Wert, z. B. Satz-Striche */
+  children?: ReactNode;
+}) {
+  const { colors } = useApp();
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, { borderTopColor: colors.line, opacity: pressed ? 0.6 : 1 }]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <T variant="h3" accent={accent}>
+          {title}
+        </T>
+        {hint ? (
+          <T variant="small" muted>
+            {hint}
+          </T>
+        ) : null}
+      </View>
+      {children}
+      {value ? (
+        <T variant="small" muted style={{ textAlign: 'right', minWidth: 44, maxWidth: '45%' }}>
+          {value}
+        </T>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Zeile, die beim Antippen aufklappt. Für alles, was man nicht jedes Mal braucht. */
+export function Fold({ title, value, children }: { title: string; value?: string; children: ReactNode }) {
+  const { colors } = useApp();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => [styles.row, { borderTopColor: colors.line, opacity: pressed ? 0.6 : 1 }]}
+      >
+        <T variant="h3" style={{ flex: 1 }}>
+          {title}
+        </T>
+        {value ? (
+          <T variant="small" muted>
+            {value}
+          </T>
+        ) : null}
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+      </Pressable>
+      {open && <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>{children}</View>}
+    </View>
+  );
+}
+
+/** Ein schräger Strich je Satz: gefüllt = erledigt, leer = offen */
+export function Slashes({ done, total, height = 18, color }: { done: number; total: number; height?: number; color?: string }) {
+  const { colors } = useApp();
+  const c = color ?? colors.accent;
+  const w = height * 0.32;
+  const lean = height * SLANT;
+  const step = w + height * 0.32;
+  const width = step * (total - 1) + w + lean + 2;
+  return (
+    <Svg width={width} height={height + 2}>
+      {Array.from({ length: total }, (_, i) => {
+        const x = 1 + i * step;
+        return (
+          <Path
+            key={i}
+            d={`M${x + lean} 1H${x + lean + w}L${x + w} ${height + 1}H${x}Z`}
+            fill={i < done ? c : 'none'}
+            stroke={c}
+            strokeWidth={1.2}
+          />
+        );
+      })}
+    </Svg>
   );
 }
 
@@ -177,8 +278,9 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useApp();
-  const bg = variant === 'primary' ? colors.accent : variant === 'secondary' ? colors.surfaceAlt : 'transparent';
-  const fg = variant === 'primary' ? colors.onAccent : variant === 'danger' ? colors.danger : colors.text;
+  const filled = variant === 'primary' || variant === 'secondary';
+  const bg = variant === 'primary' ? colors.text : variant === 'secondary' ? colors.surfaceAlt : 'transparent';
+  const fg = variant === 'primary' ? colors.bg : variant === 'danger' ? colors.danger : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -186,13 +288,24 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, opacity: disabled ? 0.35 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
-        (variant === 'ghost' || variant === 'danger') && { borderWidth: 1, borderColor: colors.line },
+        { opacity: disabled ? 0.35 : pressed ? 0.8 : 1 },
+        !filled && { borderWidth: 1, borderColor: colors.line },
         style,
       ]}
     >
-      <Text style={[font.button, { color: fg }]}>{title}</Text>
-      {icon && <Ionicons name={icon} size={18} color={fg} />}
+      <View style={[styles.buttonBody, { backgroundColor: bg }]}>
+        <Text style={[font.button, { color: fg, flexShrink: 1 }]}>{title}</Text>
+        {icon && <Ionicons name={icon} size={18} color={fg} />}
+      </View>
+      {/* Schräge Kante wie im R-Logo */}
+      {filled && (
+        <View style={styles.buttonEdge}>
+          {/* absolut, sonst wächst das Svg auf dem Handy mit und bläht den Knopf auf */}
+          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 19 56" preserveAspectRatio="none">
+            <Path d="M0 0H19L0.6 56H0Z" fill={bg} />
+          </Svg>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -220,16 +333,13 @@ export function Option({
       style={({ pressed }) => [
         styles.option,
         {
-          backgroundColor: selected ? colors.accentSoft : colors.surface,
-          borderColor: selected ? colors.accent : 'transparent',
+          borderColor: selected ? colors.accent : colors.line,
           opacity: pressed ? 0.85 : 1,
         },
       ]}
     >
       {icon && (
-        <View style={[styles.optionIcon, { backgroundColor: selected ? colors.accent : colors.surfaceAlt }]}>
-          <Ionicons name={icon} size={18} color={selected ? colors.onAccent : colors.textMuted} />
-        </View>
+        <Ionicons name={icon} size={20} color={selected ? colors.accentText : colors.textMuted} />
       )}
       <View style={{ flex: 1, gap: 2 }}>
         <T variant="h3">{label}</T>
@@ -239,9 +349,7 @@ export function Option({
           </T>
         ) : null}
       </View>
-      <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textFaint }]}>
-        {selected && <View style={[styles.radioDot, { backgroundColor: colors.accent }]} />}
-      </View>
+      <Slashes done={selected ? 1 : 0} total={1} />
     </Pressable>
   );
 }
@@ -255,7 +363,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       onPress={onPress}
       style={[
         styles.chip,
-        { backgroundColor: selected ? colors.text : colors.surface, borderColor: selected ? colors.text : colors.line },
+        { backgroundColor: selected ? colors.text : 'transparent', borderColor: selected ? colors.text : colors.line },
       ]}
     >
       <Text style={[font.small, { color: selected ? colors.bg : colors.text }]}>{label}</Text>
@@ -266,23 +374,25 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
 export function Tag({ label }: { label: string }) {
   const { colors } = useApp();
   return (
-    <View style={{ alignSelf: 'flex-start', backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-      <Text style={[font.label, { color: colors.onAccent, fontSize: 10 }]}>{label}</Text>
+    <View style={{ alignSelf: 'flex-start' }}>
+      <T variant="label" accent>
+        {label}
+      </T>
     </View>
   );
 }
 
-export function ProgressBar({ progress, height = 6 }: { progress: number; height?: number }) {
+export function ProgressBar({ progress, height = 4 }: { progress: number; height?: number }) {
   const { colors } = useApp();
   const p = Math.max(0, Math.min(1, progress));
   return (
-    <View style={{ height, borderRadius: height, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
-      <View style={{ width: `${p * 100}%`, height: '100%', backgroundColor: colors.accent, borderRadius: height }} />
+    <View style={{ height, backgroundColor: colors.line, overflow: 'hidden' }}>
+      <View style={{ width: `${p * 100}%`, height: '100%', backgroundColor: colors.accent }} />
     </View>
   );
 }
 
-/** Kennzahl mit großer Zahl in Condensed-Schrift */
+/** Kennzahl mit großer Zahl */
 export function Metric({ label, value, unit, small }: { label: string; value: string; unit?: string; small?: boolean }) {
   return (
     <View style={{ flex: 1, gap: 4 }}>
@@ -326,28 +436,22 @@ export function AreaChart({ values, height = 140 }: { values: number[]; height?:
 }
 
 const styles = StyleSheet.create({
-  iconBtn: { width: 42, height: 42, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: radius.lg, padding: spacing.xl, gap: spacing.lg },
+  iconBtn: { width: 44, height: 44, marginHorizontal: -11, alignItems: 'center', justifyContent: 'center' },
+  card: { borderTopWidth: 1, paddingTop: spacing.lg, gap: spacing.lg },
   button: {
-    height: 56,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.xl,
+    minHeight: 56,
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
+    alignItems: 'stretch',
   },
+  buttonBody: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingLeft: 18, paddingRight: 6, paddingVertical: 10 },
+  buttonEdge: { width: 19, marginLeft: -0.5 },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
     paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderBottomWidth: 1,
   },
-  optionIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 10, height: 10, borderRadius: 5 },
-  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.md, borderTopWidth: 1 },
+  chip: { paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderRadius: radius.sm, borderWidth: 1 },
 });

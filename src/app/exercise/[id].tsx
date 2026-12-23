@@ -1,19 +1,19 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { BodyMap } from "@/components/BodyMap";
 import { MoveDemo } from "@/components/MoveDemo";
-import { areaOf, ExerciseRow } from "@/components/ExerciseRow";
-import { Button, Card, Screen, Section, T, Tag } from "@/components/ui";
+import { ExerciseRow } from "@/components/ExerciseRow";
+import { Button, Card, Row, Screen, Section, T, Tag } from "@/components/ui";
 import { exerciseName } from "@/lib/catalog";
 import { getExercise } from "@/lib/exerciseStore";
 import { muscleById } from "@/lib/muscles";
 import { useApp } from "@/state/AppState";
-import { radius, spacing } from "@/theme/colors";
+import { spacing } from "@/theme/colors";
 
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, lang, colors, plan } = useApp();
+  const { t, lang, plan } = useApp();
   const e = id ? getExercise(id) : undefined;
 
   if (!e) {
@@ -24,24 +24,23 @@ export default function ExerciseDetail() {
     );
   }
 
-  const area = areaOf(e.pattern);
-  const color = colors[area];
-  const soft = colors[`${area}Soft` as const];
   const text = e.texts[lang] ?? e.texts.de;
   const equip = e.equipment.length
     ? e.equipment.map((q) => t(`equipment.${q}`)).join(", ")
     : t("library.noEquipment");
 
   return (
-    <Screen
-      onBack={() => router.back()}
-      showHeaderActions={false}
-      title={exerciseName(e, lang)}
-    >
-      {/* Bewegungsablauf (eigene Animation) */}
-      <Card style={{ alignItems: "center", gap: spacing.xs }}>
-        <MoveDemo exerciseId={e.id} color={color} height={200} />
-      </Card>
+    <Screen onBack={() => router.back()} showHeaderActions={false}>
+      <MoveDemo exerciseId={e.id} height={340} />
+      <View style={{ gap: spacing.xs }}>
+        <T variant="display">{exerciseName(e, lang)}</T>
+        <T muted>
+          {e.primaryMuscles
+            .map((m) => muscleById(m)?.name[lang])
+            .filter(Boolean)
+            .join(", ")}
+        </T>
+      </View>
 
       {e.status !== "freigegeben" && (
         <View style={{ gap: spacing.xs }}>
@@ -94,8 +93,7 @@ export default function ExerciseDetail() {
             <BodyMap
               key={v}
               view={v}
-              height={220}
-              color={color}
+              height={300}
               highlight={Object.fromEntries([
                 ...e.secondaryMuscles.map((m) => [m, 0.4]),
                 ...e.primaryMuscles.map((m) => [m, 1]),
@@ -110,42 +108,21 @@ export default function ExerciseDetail() {
           {t("bodymap.musclesTitle")}
         </T>
       </Card>
-      <Section title={t("library.primary")}>
-        <View
-          style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}
-        >
-          {e.primaryMuscles.map((m) => (
-            <MusclePill
-              key={m}
-              label={muscleById(m)?.name[lang] ?? m}
-              bg={color}
-              fg={colors.onAccent}
-              onPress={() =>
-                router.push({ pathname: "/exercises", params: { muscle: m } })
-              }
-            />
-          ))}
-        </View>
-      </Section>
-      {e.secondaryMuscles.length > 0 && (
-        <Section title={t("library.secondary")}>
-          <View
-            style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}
-          >
-            {e.secondaryMuscles.map((m) => (
-              <MusclePill
-                key={m}
-                label={muscleById(m)?.name[lang] ?? m}
-                bg={soft}
-                fg={colors.text}
-                onPress={() =>
-                  router.push({ pathname: "/exercises", params: { muscle: m } })
-                }
-              />
-            ))}
-          </View>
-        </Section>
-      )}
+      <View>
+        {[
+          ...e.primaryMuscles.map((m) => ({ m, role: "library.primaryOne" })),
+          ...e.secondaryMuscles.map((m) => ({ m, role: "library.secondaryOne" })),
+        ].map(({ m, role }) => (
+          <Row
+            key={m}
+            title={muscleById(m)?.name[lang] ?? m}
+            value={t(role)}
+            onPress={() =>
+              router.push({ pathname: "/exercises", params: { muscle: m } })
+            }
+          />
+        ))}
+      </View>
 
       {/* Ausführung und Fehler: nur geprüfte Inhalte */}
       {text?.cues.length ? (
@@ -165,7 +142,7 @@ export default function ExerciseDetail() {
 
       {e.alternatives.length > 0 && (
         <Section title={t("library.alternatives")}>
-          <View style={{ gap: spacing.sm }}>
+          <View>
             {e.alternatives.map((a) => {
               const alt = getExercise(a);
               return alt ? (
@@ -210,35 +187,6 @@ function Fact({
       </T>
       <T variant="h3">{value}</T>
     </View>
-  );
-}
-
-function MusclePill({
-  label,
-  bg,
-  fg,
-  onPress,
-}: {
-  label: string;
-  bg: string;
-  fg: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={{
-        backgroundColor: bg,
-        paddingHorizontal: spacing.md,
-        paddingVertical: 8,
-        borderRadius: radius.pill,
-      }}
-    >
-      <T variant="small" style={{ color: fg, fontFamily: "Inter_600SemiBold" }}>
-        {label}
-      </T>
-    </Pressable>
   );
 }
 

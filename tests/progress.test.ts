@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { EXERCISES } from '../src/lib/exercises';
 import { areaOfPattern } from '../src/lib/areas';
-import { periodRange, summarize } from '../src/lib/progress';
+import { bestGain, periodRange, summarize } from '../src/lib/progress';
 import type { WorkoutLog } from '../src/lib/types';
 
 const byArea = (a: string) => EXERCISES.find((e) => areaOfPattern(e.pattern) === a)!.id;
@@ -68,4 +68,23 @@ test('Fortschritt: Jahr und Tagesform-Durchschnitt', () => {
   const m = summarize(logs, checkins, 'month', NOW);
   assert.equal(m.workouts, 0);
   assert.equal(m.avgReadiness, 70);
+});
+
+test('Fortschritt: größte Steigerung zählt nur echte Verbesserungen', () => {
+  const at = (daysAgo: number, id: string, reps: number, weight: number, done = true): WorkoutLog => ({
+    id: `${daysAgo}${id}`,
+    dayId: 'd1',
+    date: new Date(NOW.getTime() - daysAgo * 86400000).toISOString(),
+    durationMin: 30,
+    exercises: [{ exerciseId: id, sets: [{ reps, weight, done }] }],
+  });
+  assert.equal(bestGain([], NOW), null);
+  assert.equal(bestGain([at(7, 'bw_squat', 8, 0)], NOW), null, 'nur eine Einheit');
+  assert.equal(bestGain([at(7, 'bw_squat', 12, 0), at(1, 'bw_squat', 8, 0)], NOW), null, 'Rückschritt');
+  const g = bestGain([at(1, 'bw_squat', 12, 0), at(30, 'bw_squat', 8, 0), at(90, 'bw_squat', 2, 0)], NOW)!;
+  assert.deepEqual([g.exerciseId, g.kind, g.delta], ['bw_squat', 'reps', 4], 'älter als 8 Wochen zählt nicht');
+  const w = bestGain([at(20, 'back_squat', 8, 40), at(1, 'back_squat', 6, 50)], NOW)!;
+  assert.deepEqual([w.kind, w.delta], ['weight', 10]);
+  assert.equal(bestGain([at(20, 'goblet_squat', 8, 0), at(1, 'goblet_squat', 8, 10)], NOW), null, 'nicht vergleichbar');
+  assert.equal(bestGain([at(20, 'bw_squat', 8, 0), at(1, 'bw_squat', 12, 0, false)], NOW), null, 'nicht erledigt');
 });

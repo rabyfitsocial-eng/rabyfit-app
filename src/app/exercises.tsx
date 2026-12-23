@@ -242,7 +242,7 @@ export default function Exercises() {
         </View>
       )}
 
-      <View style={{ gap: spacing.sm }}>
+      <View>
         {results.length === 0 ? (
           <T muted>{t("library.noResults")}</T>
         ) : (
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   more: {
     alignItems: "center",
     paddingVertical: spacing.md,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     borderWidth: 1,
   },
   filterBtn: {
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     gap: 6,
     height: 40,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     borderWidth: 1,
   },
 });

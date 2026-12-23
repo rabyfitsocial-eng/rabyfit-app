@@ -109,7 +109,7 @@ export function HealthStep({ d, onChange }: { d: HealthDraft; onChange: (d: Heal
           </View>
 
           {d.redFlags.length > 0 && (
-            <Card style={{ gap: spacing.md, backgroundColor: colors.accentSoft }}>
+            <Card style={{ gap: spacing.md, borderTopWidth: 2, borderTopColor: colors.accent }}>
               <T>{t('health.warning')}</T>
               <Option
                 label={t('health.cleared')}
@@ -135,7 +135,7 @@ export function HealthStep({ d, onChange }: { d: HealthDraft; onChange: (d: Heal
               <Chip label={t('health.none')} selected={!!d.conditionsNone} onPress={() => set({ conditionsNone: !d.conditionsNone, conditions: [] })} />
             </View>
             {d.conditions.includes('pregnancy') && (
-              <Card style={{ backgroundColor: colors.accentSoft }}>
+              <Card style={{ borderTopWidth: 2, borderTopColor: colors.accent }}>
                 <T>{t('health.pregnancyHint')}</T>
               </Card>
             )}

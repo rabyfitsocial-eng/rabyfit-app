@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from "react-native";
@@ -13,8 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MoveDemo } from "@/components/MoveDemo";
 import { NoPlanCard } from "@/components/NoPlanCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
-import { Button, IconButton, ProgressBar, Screen, T } from "@/components/ui";
-import { areaOfPattern } from "@/lib/areas";
+import { Button, IconButton, ProgressBar, Row, Screen, Slashes, T } from "@/components/ui";
 import { exerciseById } from "@/lib/exercises";
 import {
   estimateMinutes,
@@ -119,6 +119,10 @@ function Session({
   const [leaving, setLeaving] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  /** Von Hand geöffnete Übung. Sonst ist die offen, die gerade dran ist. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offsets = useRef<Record<string, number>>({});
   const [demoOpen, setDemoOpen] = useState<Record<string, boolean>>({});
   const trimmed = useRef<Record<string, LoggedSet[]>>({});
   const lastAt = useRef(Date.now());
@@ -309,6 +313,95 @@ function Session({
     else setLeaving(true);
   };
 
+  const currentId = day.exercises.find((x) =>
+    sets[x.exerciseId]?.some((st) => !st.done),
+  )?.exerciseId;
+  const openId =
+    picked && day.exercises.some((x) => x.exerciseId === picked)
+      ? picked
+      : currentId;
+  const openExercise = day.exercises.find((x) => x.exerciseId === openId);
+  const openSets = (openId && sets[openId]) || [];
+  const openSet = openSets.findIndex((x) => !x.done);
+  // Beim Wechsel der Übung an ihren Anfang rollen, sonst steht man mitten in der Liste
+  const shownId = useRef(openId);
+  useEffect(() => {
+    if (shownId.current === openId) return;
+    shownId.current = openId;
+    const id = setTimeout(
+      () =>
+        scroll.current?.scrollTo({
+          y: Math.max(0, (openId ? (offsets.current[openId] ?? 0) : 0) - spacing.lg),
+          animated: true,
+        }),
+      60,
+    );
+    return () => clearTimeout(id);
+  }, [openId]);
+  const at = currentId
+    ? day.exercises.findIndex((x) => x.exerciseId === currentId)
+    : day.exercises.length;
+  /** Übung direkt vor der aktuellen, wenn alle ihre Sätze erledigt sind */
+  const justDone = day.exercises[at - 1]?.exerciseId;
+  const rirFor = (id: string, timed: boolean) => {
+    // RIR für den zuletzt abgehakten Satz (freiwillig)
+    const list = sets[id] ?? [];
+    const i = list.map((x) => x.done).lastIndexOf(true);
+    if (i < 0 || timed) return null;
+    return (
+      <View
+        style={{
+          paddingHorizontal: spacing.sm,
+          paddingTop: spacing.sm,
+          gap: spacing.sm,
+        }}
+      >
+        <T variant="small" muted>
+          {t("steer.rirQuestion", { n: i + 1 })}
+        </T>
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          {RIR_OPTIONS.map((r) => {
+            const active = list[i].rir === r;
+            return (
+              <Pressable
+                key={r}
+                accessibilityRole="button"
+                accessibilityLabel={t("steer.rirLabel", { n: r })}
+                accessibilityState={{ selected: active }}
+                onPress={() =>
+                  update(id, i, {
+                    rir: active ? undefined : r,
+                  })
+                }
+                style={[
+                  styles.rir,
+                  {
+                    backgroundColor: active
+                      ? colors.accent
+                      : colors.surfaceAlt,
+                  },
+                ]}
+              >
+                <T
+                  variant="label"
+                  style={{
+                    color: active ? colors.onAccent : colors.text,
+                    letterSpacing: 0,
+                  }}
+                >
+                  {r === 4 ? "4+" : String(r)}
+                </T>
+              </Pressable>
+            );
+          })}
+        </View>
+        <T variant="small" faint>
+          {t("steer.rirHint")}
+        </T>
+      </View>
+    );
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View
@@ -371,16 +464,15 @@ function Session({
                     style={[
                       styles.chip,
                       {
-                        backgroundColor: active
-                          ? colors.accent
-                          : colors.surface,
+                        borderColor: active ? colors.text : colors.line,
+                        backgroundColor: active ? colors.text : "transparent",
                       },
                     ]}
                   >
                     <T
                       variant="label"
                       style={{
-                        color: active ? colors.onAccent : colors.text,
+                        color: active ? colors.bg : colors.text,
                         letterSpacing: 0,
                       }}
                     >
@@ -394,10 +486,11 @@ function Session({
       </View>
 
       <ScrollView
+        ref={scroll}
         contentContainerStyle={{
           padding: spacing.xl,
-          paddingBottom: 180,
-          gap: spacing.xxl,
+          paddingBottom: 240,
+          gap: spacing.lg,
         }}
         keyboardShouldPersistTaps="handled"
       >
@@ -416,13 +509,37 @@ function Session({
                 "medball",
               ].includes(q),
             );
-          // Ablauf automatisch bei der Übung zeigen, die gerade dran ist
-          const currentId = day.exercises.find((x) =>
-            sets[x.exerciseId]?.some((st) => !st.done),
-          )?.exerciseId;
-          const showDemo = demoOpen[e.exerciseId] ?? e.exerciseId === currentId;
+          const list = sets[e.exerciseId] ?? [];
+          const done = list.filter((x) => x.done).length;
+          const showDemo = demoOpen[e.exerciseId] ?? done < list.length;
+          // Nur eine Übung ist offen, alle anderen sind eine Zeile
+          if (e.exerciseId !== openId)
+            return (
+              <View
+                key={e.exerciseId}
+                onLayout={(ev) => {
+                  offsets.current[e.exerciseId] = ev.nativeEvent.layout.y;
+                }}
+              >
+                <Row
+                  title={ex?.name[lang] ?? ""}
+                  hint={`${list.length} × ${timed ? `${e.reps} s` : e.reps}`}
+                  onPress={() => setPicked(e.exerciseId)}
+                >
+                  <Slashes done={done} total={list.length} />
+                </Row>
+                {/* Frage zum letzten Satz, wenn die nächste Übung schon offen ist */}
+                {e.exerciseId === justDone && rirFor(e.exerciseId, timed)}
+              </View>
+            );
           return (
-            <View key={e.exerciseId} style={{ gap: spacing.md }}>
+            <View
+              key={e.exerciseId}
+              onLayout={(ev) => {
+                offsets.current[e.exerciseId] = ev.nativeEvent.layout.y;
+              }}
+              style={{ gap: spacing.md }}
+            >
               <View style={{ gap: 4 }}>
                 <T variant="label" faint>
                   {t("workout.exerciseOf", {
@@ -479,7 +596,43 @@ function Session({
                     </T>
                   );
                 })()}
-                {!sets[e.exerciseId]?.some((x) => x.done) && (
+              </View>
+              {ex && (
+                <View
+                  style={{
+                    gap: spacing.xs,
+                  }}
+                >
+                  {showDemo && (
+                    <MoveDemo
+                      exerciseId={e.exerciseId}
+                      height={210}
+                      caption={false}
+                    />
+                  )}
+                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      setDemoOpen((p) => ({ ...p, [e.exerciseId]: !showDemo }))
+                    }
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      paddingVertical: spacing.sm,
+                    }}
+                  >
+                    <Ionicons
+                      name={showDemo ? "chevron-up" : "play-circle-outline"}
+                      size={18}
+                      color={colors.accentText}
+                    />
+                    <T variant="label" accent>
+                      {showDemo ? t("demo.hide") : t("demo.show")}
+                    </T>
+                  </Pressable>
+                {done === 0 && (
                   <Pressable
                     accessibilityRole="button"
                     onPress={() =>
@@ -491,8 +644,7 @@ function Session({
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 6,
-                      alignSelf: "flex-start",
-                      paddingVertical: 4,
+                      paddingVertical: spacing.sm,
                     }}
                   >
                     <Ionicons
@@ -505,6 +657,7 @@ function Session({
                     </T>
                   </Pressable>
                 )}
+                  </View>
                 {swapOpen === e.exerciseId && (
                   <View
                     style={{
@@ -549,45 +702,6 @@ function Session({
                     )}
                   </View>
                 )}
-              </View>
-              {ex && (
-                <View
-                  style={{
-                    backgroundColor: colors.surface,
-                    borderRadius: radius.lg,
-                    paddingVertical: spacing.md,
-                    gap: spacing.xs,
-                  }}
-                >
-                  {showDemo && (
-                    <MoveDemo
-                      exerciseId={e.exerciseId}
-                      color={colors[areaOfPattern(ex.pattern)]}
-                      height={170}
-                    />
-                  )}
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      setDemoOpen((p) => ({ ...p, [e.exerciseId]: !showDemo }))
-                    }
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                      paddingVertical: 4,
-                    }}
-                  >
-                    <Ionicons
-                      name={showDemo ? "chevron-up" : "play-circle-outline"}
-                      size={18}
-                      color={colors.accentText}
-                    />
-                    <T variant="label" accent>
-                      {showDemo ? t("demo.hide") : t("demo.show")}
-                    </T>
-                  </Pressable>
                 </View>
               )}
               {visionKindFor(e.exerciseId) &&
@@ -596,7 +710,6 @@ function Session({
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => {
-                      const list = sets[e.exerciseId] ?? [];
                       const i = Math.max(
                         0,
                         list.findIndex((x) => !x.done),
@@ -615,8 +728,7 @@ function Session({
                     style={[
                       styles.vision,
                       {
-                        borderColor: colors.accentText,
-                        backgroundColor: colors.accentSoft,
+                        borderColor: colors.line,
                       },
                     ]}
                   >
@@ -628,19 +740,49 @@ function Session({
                     <T variant="label" accent style={{ flex: 1 }}>
                       {t("vision.withCamera")}
                     </T>
-                    <T
-                      variant="label"
-                      style={{
-                        color: colors.textMuted,
-                        fontSize: 10,
-                        letterSpacing: 1.4,
-                      }}
-                    >
-                      VISION
-                    </T>
                   </Pressable>
                 )}
-              <View style={[styles.table, { backgroundColor: colors.surface }]}>
+              {/* Der nächste Satz groß: ein Tipp genügt */}
+              {done < list.length &&
+                (() => {
+                  const i = list.findIndex((x) => !x.done);
+                  return (
+                    <View style={{ gap: spacing.md }}>
+                      <View style={styles.focus}>
+                        <Text
+                          maxFontSizeMultiplier={1}
+                          style={[font.giant, { color: colors.text }]}
+                        >
+                          {list[i].reps}
+                        </Text>
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <T variant="h3">
+                            {timed
+                              ? t("workout.secondsLong")
+                              : t("workout.repsLong")}
+                          </T>
+                          {weighted && list[i].weight > 0 && (
+                            <T variant="h3">
+                              {fmtKg(list[i].weight, lang)} kg
+                            </T>
+                          )}
+                          <T muted style={{ marginBottom: spacing.sm }}>
+                            {t("workout.setOf", {
+                              n: i + 1,
+                              total: list.length,
+                            })}
+                          </T>
+                          <Slashes
+                            done={list.filter((x) => x.done).length}
+                            total={list.length}
+                            height={24}
+                          />
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })()}
+              <View style={styles.table}>
                 <View style={styles.row}>
                   <T
                     variant="label"
@@ -714,64 +856,7 @@ function Session({
                     </Pressable>
                   </View>
                 ))}
-                {(() => {
-                  // RIR für den zuletzt abgehakten Satz (freiwillig)
-                  const list = sets[e.exerciseId] ?? [];
-                  const i = list.map((x) => x.done).lastIndexOf(true);
-                  if (i < 0 || timed) return null;
-                  return (
-                    <View
-                      style={{
-                        paddingHorizontal: spacing.sm,
-                        paddingTop: spacing.sm,
-                        gap: spacing.sm,
-                      }}
-                    >
-                      <T variant="small" muted>
-                        {t("steer.rirQuestion", { n: i + 1 })}
-                      </T>
-                      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                        {RIR_OPTIONS.map((r) => {
-                          const active = list[i].rir === r;
-                          return (
-                            <Pressable
-                              key={r}
-                              accessibilityRole="button"
-                              accessibilityLabel={t("steer.rirLabel", { n: r })}
-                              accessibilityState={{ selected: active }}
-                              onPress={() =>
-                                update(e.exerciseId, i, {
-                                  rir: active ? undefined : r,
-                                })
-                              }
-                              style={[
-                                styles.rir,
-                                {
-                                  backgroundColor: active
-                                    ? colors.accent
-                                    : colors.surfaceAlt,
-                                },
-                              ]}
-                            >
-                              <T
-                                variant="label"
-                                style={{
-                                  color: active ? colors.onAccent : colors.text,
-                                  letterSpacing: 0,
-                                }}
-                              >
-                                {r === 4 ? "4+" : String(r)}
-                              </T>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                      <T variant="small" faint>
-                        {t("steer.rirHint")}
-                      </T>
-                    </View>
-                  );
-                })()}
+                {rirFor(e.exerciseId, timed)}
               </View>
             </View>
           );
@@ -937,12 +1022,25 @@ function Session({
             </View>
           </View>
         ) : (
-          <Button
-            title={t("workout.finish")}
-            icon="flag"
-            onPress={finish}
-            variant={doneCount ? "primary" : "secondary"}
-          />
+          <View style={{ gap: spacing.xs }}>
+            {/* Immer sichtbar, ohne zu rollen */}
+            {openSet >= 0 && openExercise && (
+              <Button
+                title={t("workout.setDone")}
+                onPress={() => {
+                  toggleSet(openExercise, openSet);
+                  // Letzter Satz: weiter mit der nächsten offenen Übung
+                  if (openSets.filter((x) => !x.done).length === 1)
+                    setPicked(null);
+                }}
+              />
+            )}
+            <Button
+              title={t("workout.finish")}
+              onPress={finish}
+              variant={openSet >= 0 ? "ghost" : "primary"}
+            />
+          </View>
         )}
       </View>
     </View>
@@ -1015,7 +1113,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     gap: spacing.md,
   },
-  table: { borderRadius: radius.lg, padding: spacing.sm, gap: 2 },
+  focus: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  table: { gap: 2, marginHorizontal: -spacing.sm },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -1052,7 +1151,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.sm, borderWidth: 1 },
   rir: {
     flex: 1,
     height: 40,

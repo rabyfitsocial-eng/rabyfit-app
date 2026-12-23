@@ -43,8 +43,8 @@ export function OpenWorkoutCard({
     <Card
       style={{
         gap: spacing.md,
-        borderWidth: 1.5,
-        borderColor: colors.accentText,
+        borderTopWidth: 2,
+        borderTopColor: colors.accent,
       }}
     >
       <View style={{ gap: spacing.xs }}>
@@ -88,7 +88,6 @@ export function OpenWorkoutCard({
           {!planBlock(profile?.health) && (
             <Button
               title={t("open.continue")}
-              icon="arrow-forward"
               onPress={onContinue ?? resume}
             />
           )}

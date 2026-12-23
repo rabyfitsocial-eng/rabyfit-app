@@ -46,3 +46,4 @@ yarn-error.*
 
 # Testausgabe
 .test-out/
+__pycache__/

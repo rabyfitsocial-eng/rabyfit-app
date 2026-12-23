@@ -60,6 +60,11 @@ export const VISION_RULES = {
     minBodyLine: 160,
     minDownMs: 500,
   } satisfies PushupRules,
+  /**
+   * Schulterdrücken: NUR Messwerte, keine Bewertung und keine Hinweise, bis Ramy die Regeln freigibt.
+   * Gezählt wird mit dem Entwurf „overheadPress“ aus spec.ts.
+   */
+  press: { status: "vorläufig", view: "diagonal", rated: false },
 } as const;
 
 export type VisionKind = keyof typeof VISION_RULES;
@@ -70,6 +75,8 @@ export const VISION_EXERCISES: Record<string, VisionKind> = {
   goblet_squat: "squat",
   back_squat: "squat",
   pushup: "pushup",
+  ohp: "press",
+  db_ohp: "press",
 };
 
 export const visionKindFor = (exerciseId?: string): VisionKind | undefined =>

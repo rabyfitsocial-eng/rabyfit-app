@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -6,10 +5,9 @@ import { Pressable, View } from 'react-native';
 import { BodyMap } from '@/components/BodyMap';
 import { ExerciseList } from '@/components/ExerciseList';
 import { ReadinessRing } from '@/components/ReadinessRing';
-import { Button, Card, Screen, Section, T } from '@/components/ui';
+import { Button, Card, Fold, Row, Screen, T } from '@/components/ui';
 import { catalogById } from '@/lib/catalog';
 import { EXERCISES } from '@/lib/exercises';
-import { muscleById } from '@/lib/muscles';
 import { nextPlanDay } from '@/lib/planGenerator';
 import { adviceFor, checkInFor, localDay, readinessLevel, readinessScore, recentMuscleLoad, type CheckIn } from '@/lib/readiness';
 import { useApp } from '@/state/AppState';
@@ -20,7 +18,7 @@ const KEYS: Key[] = ['form', 'sleep', 'muscles', 'load'];
 
 /** Recovery-Assistent: Tages-Check, Empfehlung, zuletzt belastete Muskeln, Beweglichkeit. */
 export default function Recovery() {
-  const { t, lang, colors, checkins, saveCheckIn, logs, plan } = useApp();
+  const { t, checkins, saveCheckIn, logs, plan } = useApp();
   const today = checkInFor(checkins);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Partial<Record<Key, number>>>({});
@@ -68,7 +66,7 @@ export default function Recovery() {
         <Card style={{ alignItems: 'center', gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', gap: spacing.lg }}>
             {(['front', 'back'] as const).map((v) => (
-              <BodyMap key={v} view={v} height={220} color={colors.recovery} highlight={loadMap} onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })} />
+              <BodyMap key={v} view={v} height={300} highlight={loadMap} onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })} />
             ))}
           </View>
           <T variant="small" muted>
@@ -77,50 +75,12 @@ export default function Recovery() {
         </Card>
       )}
 
-      <Section title={t('recovery.recent')}>
-        {recent.length === 0 ? (
-          <T variant="small" muted>
-            {t('recovery.recentEmpty')}
-          </T>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {recent.map(({ muscle, sets }) => (
-              <Pressable
-                key={muscle}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/exercises', params: { muscle } })}
-                style={{ backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 8, flexDirection: 'row', gap: 6 }}
-              >
-                <T variant="small" style={{ fontFamily: 'Inter_600SemiBold' }}>
-                  {muscleById(muscle)?.name[lang] ?? muscle}
-                </T>
-                <T variant="small" muted>
-                  {Math.max(1, Math.round(sets)) === 1 ? t('recovery.set') : t('recovery.sets', { n: Math.round(sets) })}
-                </T>
-              </Pressable>
-            ))}
-          </View>
-        )}
-      </Section>
-
-      <Pressable accessibilityRole="button" onPress={() => router.push('/office-break')}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.recoverySoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="cafe-outline" size={22} color={colors.recovery} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T variant="h3">{t('today.officeBreak')}</T>
-            <T variant="small" muted>
-              {t('today.officeBreakText')}
-            </T>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-        </Card>
-      </Pressable>
-
-      <Section title={t('areas.mobility')}>
-        <ExerciseList ids={mobility} color={colors.recovery} />
-      </Section>
+      <View>
+        <Row title={t('today.officeBreak')} hint={t('today.officeBreakText')} onPress={() => router.push('/office-break')} />
+        <Fold title={t('areas.mobility')} value={t('today.exercises', { count: mobility.length })}>
+          <ExerciseList ids={mobility} />
+        </Fold>
+      </View>
 
       <T variant="small" faint>
         {t('recovery.disclaimer')}
@@ -185,37 +145,33 @@ function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; /** Fe
         <ReadinessRing score={score} label={t('recovery.score')} size={124} />
         <View style={{ flex: 1, gap: spacing.sm }}>
           <T variant="h2">{t(`recovery.levels.${readinessLevel(score)}`)}</T>
-          {KEYS.map((k) => (
-            <View key={k} style={{ gap: 4 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <T variant="small" muted>
-                  {t(`recovery.${k}`)}
-                </T>
-                <T variant="small">{c[k]}/5</T>
-              </View>
-              <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.line }}>
-                <View style={{ width: `${c[k] * 20}%`, height: 4, borderRadius: 2, backgroundColor: colors.recovery }} />
-              </View>
-            </View>
-          ))}
+          <T muted>{trainedToday ? t('recovery.advice.doneToday') : !onTrain ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`)}</T>
         </View>
       </Card>
-      <T variant="small" muted>
-        {t('recovery.whyText', { score, avg })}
-      </T>
-      <Card style={{ gap: spacing.md, backgroundColor: colors.recoverySoft }}>
-        <T>{trainedToday ? t('recovery.advice.doneToday') : !onTrain ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`)}</T>
-        {trainedToday || !onTrain || advice === 'recover' ? (
-          <Button title={t('recovery.startMobility')} icon="leaf-outline" onPress={() => router.push('/office-break')} />
-        ) : (
-          <Button title={advice === 'trainLighter' ? t('recovery.startLight') : t('recovery.startTraining')} icon="arrow-forward" onPress={() => onTrain(advice === 'trainLighter')} />
-        )}
-      </Card>
-      <Pressable accessibilityRole="button" onPress={onEdit} style={{ alignSelf: 'flex-start', paddingVertical: spacing.xs }}>
+      {trainedToday || !onTrain || advice === 'recover' ? (
+        <Button title={t('recovery.startMobility')} onPress={() => router.push('/office-break')} />
+      ) : (
+        <Button title={advice === 'trainLighter' ? t('recovery.startLight') : t('recovery.startTraining')} onPress={() => onTrain(advice === 'trainLighter')} />
+      )}
+      <Fold title={t('recovery.details')}>
+        {KEYS.map((k) => (
+          <View key={k} style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T variant="small" muted>
+                {t(`recovery.${k}`)}
+              </T>
+              <T variant="small">{c[k]}/5</T>
+            </View>
+            <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.line }}>
+              <View style={{ width: `${c[k] * 20}%`, height: 4, borderRadius: 2, backgroundColor: colors.recovery }} />
+            </View>
+          </View>
+        ))}
         <T variant="small" muted>
-          {t('recovery.edit')}
+          {t('recovery.whyText', { score, avg })}
         </T>
-      </Pressable>
+        <Button title={t('recovery.edit')} variant="ghost" onPress={onEdit} />
+      </Fold>
     </View>
   );
 }

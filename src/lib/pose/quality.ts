@@ -19,6 +19,7 @@ export type QualityReason =
 const SIDE_IDS = {
   squat: { left: [11, 23, 25, 27], right: [12, 24, 26, 28] },
   pushup: { left: [11, 13, 15, 23, 27], right: [12, 14, 16, 24, 28] },
+  press: { left: [11, 13, 15, 23], right: [12, 14, 16, 24] },
 } as const;
 
 export function requiredIds(kind: VisionKind, lms: Landmark[]): number[] {
@@ -41,13 +42,16 @@ export function assessQuality(
   if (Math.min(...vis) < QUALITY.limited)
     return { quality: "none", reason: "jointsHidden" };
   // Körpergröße im Bild als Summe der Segmentlängen: bleibt in der Hocke gleich (anders als die Bildhöhe)
-  const chain = kind === "squat" ? pts : [pts[0], pts[3], pts[4]];
+  // Beim Schulterdrücken reicht der Oberkörper (Schulter–Hüfte), er ist etwa ein Drittel dieser Strecke
+  const chain =
+    kind === "squat" ? pts : kind === "press" ? [pts[0], pts[3]] : [pts[0], pts[3], pts[4]];
   let size = 0;
   for (let i = 1; i < chain.length; i++)
     size += Math.hypot(
       chain[i].x - chain[i - 1].x,
       chain[i].y - chain[i - 1].y,
     );
+  if (kind === "press") size *= 3;
   if (size < QUALITY.minBodyHeight)
     return { quality: "none", reason: "tooFar" };
   if (kind === "pushup") {
