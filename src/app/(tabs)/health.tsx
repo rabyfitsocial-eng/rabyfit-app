@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { BodyMap } from "@/components/BodyMap";
 import { ExerciseRow } from "@/components/ExerciseRow";
 import { Button, Card, Chip, Screen, Section, T } from "@/components/ui";
+import { FEATURES } from "@/config/features";
 import { filterExercises, sortExercises } from "@/lib/catalog";
 import type { BodyView } from "@/lib/bodyMap";
 import { useCatalog } from "@/lib/exerciseStore";
@@ -35,7 +36,7 @@ export default function Health() {
   );
 
   return (
-    <Screen eyebrow={t("areas.healthEyebrow")} title={t("tabs.health")}>
+    <Screen eyebrow={t("areas.healthEyebrow")} title={t("today.bodyTitle")} onBack={FEATURES.nutrition ? () => router.navigate("/training") : undefined}>
       <T muted>{t("bodymap.intro")}</T>
 
       <Card style={{ gap: spacing.md, alignItems: "center" }}>

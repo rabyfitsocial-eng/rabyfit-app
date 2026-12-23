@@ -10,7 +10,7 @@ Gebaut mit Expo (SDK 58), React Native, TypeScript und Expo Router.
 - **Heute**: Training des Tages, Wochenübersicht, Serie, Ernährungsziele, Coach-Tipp
 - **Training**: Plan, aktives Workout mit Satz-Logger (letzte Werte vorausgefüllt) und Pausentimer
 - **Neu (+)**: Gewicht und Wasser eintragen; Foto-Scan und Barcode als Platzhalter
-- **Ernährung**: Tagesziele (Kalorien, Makros, Wasser)
+- **Ernährung**: Kalorienzähler mit Mahlzeiten, Suche (7.137 Lebensmittel aus dem BLS 4.0), Barcode (Open Food Facts), Tagesziel, Wasser. Tagebuch nur auf dem Handy
 - **Fortschritt**: Gewichtskurve, Anzahl Trainings, Volumen, Bestleistungen, Verlauf
 - **KI-Coach**: Chat mit Vorschlägen; läuft im Demo-Modus, bis Supabase verbunden ist
 - **Profil**: Sprache (DE/EN), Hell/Dunkel/System, Daten löschen
@@ -61,7 +61,7 @@ supabase/           Datenbank-Schema und Edge Function für den KI-Coach
 ## Nächste Schritte
 
 - Supabase verbinden (Login mit Apple/Google/E-Mail, Daten synchronisieren)
-- Foto-Scan und Barcode (Open Food Facts) für die Ernährung
+- Foto-Scan für die Ernährung
 - Übungsvideos und Muskelkarte
 - Abo mit RevenueCat und 7 Tage gratis
 - App-Icon und Splashscreen im eigenen Markenlook

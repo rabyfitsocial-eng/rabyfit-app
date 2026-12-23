@@ -67,7 +67,7 @@ export default function Progress() {
           </T>
         </View>
       )}
-      {FEATURES.nutrition && (
+      {FEATURES.quickAdd && (
         <Card style={{ gap: spacing.md }}>
           <T variant="label" muted>
             {t('progress.bodyweight')}

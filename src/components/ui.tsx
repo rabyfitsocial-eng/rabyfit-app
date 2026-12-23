@@ -87,6 +87,8 @@ export function Screen({
       <ScrollView
         contentContainerStyle={[{ paddingTop: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 140, gap: spacing.xl }, contentStyle]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         {hero}
         {(title || eyebrow) && (
@@ -317,18 +319,20 @@ export function Option({
   selected,
   onPress,
   icon,
+  role = 'radio',
 }: {
   label: string;
   hint?: string;
   selected: boolean;
   onPress: () => void;
   icon?: IconName;
+  role?: 'radio' | 'checkbox';
 }) {
   const { colors } = useApp();
   return (
     <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityRole={role}
+      accessibilityState={role === 'checkbox' ? { checked: selected } : { selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.option,

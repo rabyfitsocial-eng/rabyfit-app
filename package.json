@@ -40,7 +40,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node --test .test-out/tests/planGenerator.test.js .test-out/tests/catalog.test.js .test-out/tests/readiness.test.js .test-out/tests/squat.test.js .test-out/tests/progress.test.js .test-out/tests/health.test.js .test-out/tests/levelTest.test.js .test-out/tests/sync.test.js .test-out/tests/training.test.js .test-out/tests/vision.test.js .test-out/tests/spec.test.js .test-out/tests/library.test.js .test-out/tests/persistence.test.js .test-out/tests/workoutDraft.test.js .test-out/tests/moveSheets.test.js .test-out/tests/bodyMap.test.js .test-out/tests/live.test.js .test-out/tests/press.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test .test-out/tests/planGenerator.test.js .test-out/tests/catalog.test.js .test-out/tests/readiness.test.js .test-out/tests/squat.test.js .test-out/tests/progress.test.js .test-out/tests/health.test.js .test-out/tests/levelTest.test.js .test-out/tests/sync.test.js .test-out/tests/training.test.js .test-out/tests/vision.test.js .test-out/tests/spec.test.js .test-out/tests/library.test.js .test-out/tests/persistence.test.js .test-out/tests/workoutDraft.test.js .test-out/tests/moveSheets.test.js .test-out/tests/bodyMap.test.js .test-out/tests/live.test.js .test-out/tests/press.test.js .test-out/tests/nutrition.test.js",
     "test:db": "node supabase/tests/rls.test.mjs"
   },
   "private": true
