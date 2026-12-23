@@ -35,12 +35,12 @@ export type PoseFrame = { ts: number; a: number; m: [number, number]; lms: PoseP
 /** Je Übung und Körperseite: Linien (mit Namen für die Einfärbung) und nummerierte Messpunkte wie in der Anzeige */
 const SKELETON = {
   squat: {
-    left: { lines: [["trunk", 11, 23], ["thigh", 23, 25], ["shin", 25, 27], ["foot", 29, 31]], tags: [[1, 25, 25], [2, 11, 23], [3, 23, 25]] },
-    right: { lines: [["trunk", 12, 24], ["thigh", 24, 26], ["shin", 26, 28], ["foot", 30, 32]], tags: [[1, 26, 26], [2, 12, 24], [3, 24, 26]] },
+    left: { lines: [["trunk", 11, 23], ["thigh", 23, 25], ["shin", 25, 27], ["foot", 29, 31]], tags: [[1, 25, 25, ""], [2, 11, 23, "trunk"], [3, 23, 25, "thigh"]] },
+    right: { lines: [["trunk", 12, 24], ["thigh", 24, 26], ["shin", 26, 28], ["foot", 30, 32]], tags: [[1, 26, 26, ""], [2, 12, 24, "trunk"], [3, 24, 26, "thigh"]] },
   },
   pushup: {
-    left: { lines: [["arm", 11, 13], ["arm", 13, 15], ["trunk", 11, 23], ["trunk", 23, 27]], tags: [[1, 13, 13], [2, 23, 23]] },
-    right: { lines: [["arm", 12, 14], ["arm", 14, 16], ["trunk", 12, 24], ["trunk", 24, 28]], tags: [[1, 14, 14], [2, 24, 24]] },
+    left: { lines: [["arm", 11, 13], ["arm", 13, 15], ["trunk", 11, 23], ["trunk", 23, 27]], tags: [[1, 13, 13, "arm"], [2, 23, 23, "trunk"]] },
+    right: { lines: [["arm", 12, 14], ["arm", 14, 16], ["trunk", 12, 24], ["trunk", 24, 28]], tags: [[1, 14, 14, "arm"], [2, 24, 24, "trunk"]] },
   },
 } as const;
 
@@ -118,13 +118,13 @@ function draw(lms, now) {
   // Nummern neben dem Körper, auf der Seite mit mehr Platz
   const mid = K.lines.reduce((a, l) => a + at(lms[l[1]])[0] + at(lms[l[2]])[0], 0) / (2 * K.lines.length), dir = mid < W / 2 ? 1 : -1;
   ctx.font = '700 ' + 13 * D + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const [n, a, b] of K.tags) {
+  for (const [n, a, b, name] of K.tags) {
     if (!seen(a) || !seen(b)) continue;
     const [x1, y1] = at(lms[a]), [x2, y2] = at(lms[b]), x = (x1 + x2) / 2, y = (y1 + y2) / 2;
     // Bei flachen Linien steht die Nummer darüber, sonst daneben
     const flat = Math.abs(x2 - x1) > Math.abs(y2 - y1);
     const tx = flat ? x : Math.max(16 * D, Math.min(W - 16 * D, x + dir * 46 * D)), ty = flat ? y - 34 * D : y;
-    const line = K.lines.find(l => l[1] === a && l[2] === b) || K.lines.find(l => l[2] === a) || K.lines[0], col = COLORS[marks[line[0]]] || '${line}';
+    const col = COLORS[marks[name]] || '${line}';
     ctx.strokeStyle = col; ctx.lineWidth = 1.5 * D; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(tx, ty, 11 * D, 0, 7); ctx.fill();
     ctx.fillStyle = '${bg}'; ctx.fillText(n, tx, ty + 0.5 * D);
