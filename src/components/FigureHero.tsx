@@ -3,10 +3,11 @@ import { Image, useWindowDimensions, View } from 'react-native';
 
 import { useApp } from '@/state/AppState';
 
-/** Eigene gerenderte Figur (MakeHuman-Basismodell, CC0). Freigestellt, passt auf hell und dunkel. */
+/** Anatomische Figur aus tools/anatomie (BodyParts3D, CC BY 4.0). Freigestellt, passt auf hell und dunkel. */
 const SOURCE = {
-  back: require('../../assets/figure/mo-ruecken.webp'),
-  squat: require('../../assets/figure/mo-kniebeuge.webp'),
+  back: require('../../assets/figure/anatomie-ruecken.webp'),
+  torso: require('../../assets/figure/anatomie-oberkoerper.webp'),
+  legs: require('../../assets/figure/anatomie-beine.webp'),
 };
 
 /**
@@ -47,6 +48,8 @@ export function FigureHero({
         locations={[0, (textAt * 0.45) / (height - textAt * 0.55), 1]}
         style={{ position: 'absolute', left: 0, right: 0, top: textAt * 0.55, bottom: 0 }}
       />
+      {/* Oben angeschnittene Figur läuft weich in die Kopfzeile aus */}
+      {top < -0.2 && <LinearGradient colors={[colors.bg, `${colors.bg}00`]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 56 }} />}
     </View>
   );
 }

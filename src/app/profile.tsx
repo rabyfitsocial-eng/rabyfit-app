@@ -148,6 +148,10 @@ export default function Profile() {
         <T variant="small" faint style={{ textAlign: 'center' }}>
           {APP_NAME} · {t('profile.version')} {Constants.expoConfig?.version ?? '1.0.0'}
         </T>
+        {/* Pflichtangabe der Lizenz CC BY 4.0 */}
+        <T variant="small" faint style={{ textAlign: 'center' }}>
+          {t('profile.figureCredit')}
+        </T>
       </View>
     </Screen>
   );

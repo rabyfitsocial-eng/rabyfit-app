@@ -750,5 +750,6 @@ export const en: Dictionary = {
     revokeConfirmCloud: 'Without consent we may not store your answers and workouts. Withdrawing deletes everything on this device and your online backup, and you start over. Continue?',
     legal: '{{app}} is not a medical device. Content is for general fitness and does not replace medical advice.',
     version: 'Version',
+    figureCredit: 'Anatomical figure: BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0), modified for RABYFIT.',
   },
 };

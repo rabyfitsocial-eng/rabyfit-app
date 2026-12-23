@@ -24,7 +24,7 @@ export default function Training() {
       title={today ? undefined : t("training.yourPlan")}
       hero={
         today && (
-          <FigureHero figure="squat" width={1.95} left={-0.31} top={-0.36} textAt={220} />
+          <FigureHero figure="torso" width={1.55} left={-0.27} top={-0.5} textAt={220} />
         )
       }
     >

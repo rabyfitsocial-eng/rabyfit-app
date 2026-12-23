@@ -67,7 +67,7 @@ export default function Recovery() {
         <Card style={{ alignItems: 'center', gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', gap: spacing.lg }}>
             {(['front', 'back'] as const).map((v) => (
-              <BodyMap key={v} view={v} height={220} color={colors.recovery} highlight={loadMap} onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })} />
+              <BodyMap key={v} view={v} height={300} highlight={loadMap} onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })} />
             ))}
           </View>
           <T variant="small" muted>

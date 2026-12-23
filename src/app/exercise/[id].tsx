@@ -39,7 +39,7 @@ export default function ExerciseDetail() {
       showHeaderActions={false}
       hero={
         rendered && (
-          <FigureHero figure="squat" width={1.33} left={-0.22} top={-0.1} textAt={370} />
+          <FigureHero figure="legs" width={1.5} left={-0.25} top={-0.42} textAt={370} />
         )
       }
     >
@@ -111,8 +111,7 @@ export default function ExerciseDetail() {
             <BodyMap
               key={v}
               view={v}
-              height={220}
-              color={color}
+              height={300}
               highlight={Object.fromEntries([
                 ...e.secondaryMuscles.map((m) => [m, 0.4]),
                 ...e.primaryMuscles.map((m) => [m, 1]),

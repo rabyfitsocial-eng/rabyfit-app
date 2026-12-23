@@ -748,6 +748,7 @@ export const de = {
     revokeConfirmCloud: 'Ohne Einwilligung dürfen wir deine Antworten und Trainings nicht speichern. Beim Widerruf wird alles auf diesem Gerät und auch deine Online-Sicherung gelöscht, und du startest neu. Fortfahren?',
     legal: '{{app}} ist kein Medizinprodukt. Inhalte dienen der allgemeinen Fitness und ersetzen keine ärztliche Beratung.',
     version: 'Version',
+    figureCredit: 'Anatomische Figur: BodyParts3D, © The Database Center for Life Science, Lizenz CC BY 4.0 (creativecommons.org/licenses/by/4.0), für RABYFIT bearbeitet.',
   },
 };
 
