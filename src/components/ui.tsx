@@ -300,7 +300,8 @@ export function Button({
       {/* Schräge Kante wie im R-Logo */}
       {filled && (
         <View style={styles.buttonEdge}>
-          <Svg width="100%" height="100%" viewBox="0 0 19 56" preserveAspectRatio="none">
+          {/* absolut, sonst wächst das Svg auf dem Handy mit und bläht den Knopf auf */}
+          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 19 56" preserveAspectRatio="none">
             <Path d="M0 0H19L0.6 56H0Z" fill={bg} />
           </Svg>
         </View>

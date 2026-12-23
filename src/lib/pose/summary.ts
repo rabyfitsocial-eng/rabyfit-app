@@ -2,6 +2,7 @@
  * Auswertung nach dem Satz: nachvollziehbare Einzelbewertungen statt Prozent-Score.
  * Jede Prüfung sagt, wie viele Wiederholungen im Zielbereich lagen, oder ehrlich „nicht messbar“.
  */
+import type { SpecRep } from "./spec";
 import type { PushupRep } from "./pushup";
 import type { VisionKind } from "./rules";
 import type { SquatRep } from "./squat";
@@ -22,11 +23,11 @@ export type SetSummary = {
   rated: number;
   checks: CheckResult[];
   /** Kurzer Tipp für den nächsten Satz (i18n-Schlüssel) */
-  tip: CheckKey | "keepGoing" | "noRating";
+  tip: CheckKey | "keepGoing" | "noRating" | "measureOnly";
   /** Kennzahlen zum Anzeigen */
   avgBottom: number | null;
   avgDownMs: number | null;
-  /** Tiefster Wert je Wiederholung (Knie bzw. Ellbogen), für das Balkendiagramm */
+  /** Tiefster (Schulterdrücken: größter) Wert je Wiederholung (Knie bzw. Ellbogen), für das Balkendiagramm */
   bottoms: number[];
 };
 
@@ -113,6 +114,26 @@ export function summarizePushup(
     rated.map((r) => r.minElbow),
     rated.map((r) => r.downMs),
   );
+}
+
+/** Schulterdrücken: nur Messwerte, keine Prüfungen */
+export function summarizePress(
+  history: SpecRep[],
+  totalReps: number,
+  /** Zeit nach oben je Wiederholung aus der Live-Messung */
+  upMs: number[] = history.map((r) => r.moveMs),
+): SetSummary {
+  const tops = history.map((r) => Math.round(r.extremes.lockout?.max ?? 0));
+  return {
+    kind: "press",
+    reps: totalReps,
+    rated: 0,
+    checks: [],
+    tip: "measureOnly",
+    avgBottom: avg(tops),
+    avgDownMs: avg(upMs),
+    bottoms: tops,
+  };
 }
 
 function finish(

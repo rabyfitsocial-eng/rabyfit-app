@@ -320,6 +320,9 @@ function Session({
     picked && day.exercises.some((x) => x.exerciseId === picked)
       ? picked
       : currentId;
+  const openExercise = day.exercises.find((x) => x.exerciseId === openId);
+  const openSets = (openId && sets[openId]) || [];
+  const openSet = openSets.findIndex((x) => !x.done);
   // Beim Wechsel der Übung an ihren Anfang rollen, sonst steht man mitten in der Liste
   const shownId = useRef(openId);
   useEffect(() => {
@@ -486,7 +489,7 @@ function Session({
         ref={scroll}
         contentContainerStyle={{
           padding: spacing.xl,
-          paddingBottom: 180,
+          paddingBottom: 240,
           gap: spacing.lg,
         }}
         keyboardShouldPersistTaps="handled"
@@ -776,14 +779,6 @@ function Session({
                           />
                         </View>
                       </View>
-                      <Button
-                        title={t("workout.setDone")}
-                        onPress={() => {
-                          toggleSet(e, i);
-                          // Letzter Satz: weiter mit der nächsten offenen Übung
-                          if (done === list.length - 1) setPicked(null);
-                        }}
-                      />
                     </View>
                   );
                 })()}
@@ -1027,11 +1022,25 @@ function Session({
             </View>
           </View>
         ) : (
-          <Button
-            title={t("workout.finish")}
-            onPress={finish}
-            variant={doneCount === total ? "primary" : "secondary"}
-          />
+          <View style={{ gap: spacing.xs }}>
+            {/* Immer sichtbar, ohne zu rollen */}
+            {openSet >= 0 && openExercise && (
+              <Button
+                title={t("workout.setDone")}
+                onPress={() => {
+                  toggleSet(openExercise, openSet);
+                  // Letzter Satz: weiter mit der nächsten offenen Übung
+                  if (openSets.filter((x) => !x.done).length === 1)
+                    setPicked(null);
+                }}
+              />
+            )}
+            <Button
+              title={t("workout.finish")}
+              onPress={finish}
+              variant={openSet >= 0 ? "ghost" : "primary"}
+            />
+          </View>
         )}
       </View>
     </View>

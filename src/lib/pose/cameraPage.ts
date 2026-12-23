@@ -42,6 +42,10 @@ const SKELETON = {
     left: { lines: [["arm", 11, 13], ["arm", 13, 15], ["trunk", 11, 23], ["trunk", 23, 27]], tags: [[1, 13, 13, "arm"], [2, 23, 23, "trunk"]] },
     right: { lines: [["arm", 12, 14], ["arm", 14, 16], ["trunk", 12, 24], ["trunk", 24, 28]], tags: [[1, 14, 14, "arm"], [2, 24, 24, "trunk"]] },
   },
+  press: {
+    left: { lines: [["arm", 11, 13], ["arm", 13, 15], ["trunk", 11, 23]], tags: [[1, 11, 13, "arm"], [2, 11, 23, "trunk"], [3, 13, 15, "arm"]] },
+    right: { lines: [["arm", 12, 14], ["arm", 14, 16], ["trunk", 12, 24]], tags: [[1, 12, 14, "arm"], [2, 12, 24, "trunk"], [3, 14, 16, "arm"]] },
+  },
 } as const;
 
 export function cameraHtml(o: CameraPageOptions = {}) {
@@ -60,6 +64,8 @@ export function cameraHtml(o: CameraPageOptions = {}) {
 <script type="module">
 const send = (m) => { const s = JSON.stringify(m); if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(s); else window.parent && window.parent.postMessage(s, '*'); };
 const SKELETON = ${json(SKELETON[o.kind ?? "squat"])}, DEMO = ${json(o.demo)};
+// Beim Schulterdrücken zählt der Weg der Hand, sonst der Weg der Schulter
+const PRESS = ${o.kind === 'press'};
 const COLORS = { ok: '${ok}', hint: '${hint}' };
 const v = document.getElementById('v'), c = document.getElementById('c'), ctx = c.getContext('2d');
 let facing = 'user', stream = null, landmarker = null, last = -1, lastSent = 0, marks = {}, side = null, trail = [], home = null;
@@ -91,9 +97,10 @@ function draw(lms, now) {
   side = d >= 0 ? 'left' : 'right';
   const K = SKELETON[side], sh = side === 'left' ? 11 : 12;
   ctx.lineCap = 'round';
-  // Weg der Schulter in den letzten 2,5 Sekunden und senkrechte Hilfslinie durch die Startposition
-  if (seen(sh)) {
-    trail.push({ t: now, x: lms[sh].x, y: lms[sh].y });
+  const pt = PRESS ? sh + 4 : sh;
+  // Weg des Messpunkts in den letzten 2,5 Sekunden und senkrechte Hilfslinie durch die Startposition
+  if (seen(sh) && seen(pt)) {
+    trail.push({ t: now, x: lms[pt].x, y: lms[pt].y });
     trail = trail.filter(p => now - p.t < 2500);
     if (!home || lms[sh].y < home.y) home = { x: lms[sh].x, y: lms[sh].y };
     else if (lms[sh].y < home.y + 0.02) home = { x: home.x + 0.05 * (lms[sh].x - home.x), y: home.y + 0.02 * (lms[sh].y - home.y) };
@@ -130,7 +137,7 @@ function draw(lms, now) {
     ctx.fillStyle = '${bg}'; ctx.fillText(n, tx, ty + 0.5 * D);
   }
 }
-const CHAINS = [[11, 23, 25, 27], [12, 24, 26, 28]];
+const CHAINS = PRESS ? [[11, 23], [12, 24]] : [[11, 23, 25, 27], [12, 24, 26, 28]];
 function loop() {
   if (landmarker && v.readyState >= 2 && v.currentTime !== last) {
     last = v.currentTime;

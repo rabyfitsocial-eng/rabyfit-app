@@ -51,6 +51,7 @@ import {
   type SquatState,
 } from "@/lib/pose/squat";
 import {
+  summarizePress,
   summarizePushup,
   summarizeSquat,
   type SetSummary,
@@ -61,6 +62,13 @@ import {
   stabilize,
   type StableQuality,
 } from "@/lib/pose/filter";
+import {
+  initialPress,
+  measurePress,
+  stepPress,
+  type PressState,
+} from "@/lib/pose/press";
+import type { SpecRep } from "@/lib/pose/spec";
 import { publishVision } from "@/lib/pose/visionBus";
 import { useApp } from "@/state/AppState";
 import { BRAND, fonts, radius, spacing } from "@/theme/colors";
@@ -72,10 +80,11 @@ const MUTED = "#C3B4A1";
 const DEFAULT_EXERCISE: Record<VisionKind, string> = {
   squat: "bw_squat",
   pushup: "pushup",
+  press: "db_ohp",
 };
 
 /**
- * RABYFIT Vision: Kamera-Technik-Check (Kniebeuge, Liegestütz).
+ * RABYFIT Vision: Kamera-Technik-Check (Kniebeuge, Liegestütz, beim Schulterdrücken nur Messwerte).
  * Bild und Video bleiben auf dem Handy, gespeichert werden nur Zahlen pro Satz.
  * Bei unsicherer Erkennung wird nur gezählt oder gar nicht ausgewertet, nie eine Bewertung vorgetäuscht.
  * Aufruf aus dem Training: /camera?kind=squat&exercise=back_squat&target=10&set=0&from=workout
@@ -93,7 +102,7 @@ export default function CameraCheck() {
   const { height } = useWindowDimensions();
   const [permission, requestPermission] = useCameraPermissions();
   const [kind, setKind] = useState<VisionKind>(
-    params.kind === "pushup" ? "pushup" : "squat",
+    params.kind && params.kind in DEFAULT_EXERCISE ? params.kind : "squat",
   );
   const exerciseId = params.exercise ?? DEFAULT_EXERCISE[kind];
   const target = Number(params.target) || 0;
@@ -119,17 +128,18 @@ export default function CameraCheck() {
     cue: string;
     values: LiveValue[];
     track: LiveState;
-  }>({ reps: 0, cue: "good", values: [], track: initialLive() });
+  }>({ reps: 0, cue: "good", values: [], track: initialLive(kind) });
   const [demo, setDemo] = useState<CameraPageOptions["demo"]>();
   // Das Beispiel darf nie Zahlen ins Training übernehmen
   const fromWorkout = inWorkout && !demo;
-  const track = useRef<LiveState>(initialLive());
+  const track = useRef<LiveState>(initialLive(kind));
   const side = useRef<"left" | "right" | undefined>(undefined);
   const marksSent = useRef("");
   const [summary, setSummary] = useState<SetSummary | null>(null);
   const record = useRef<{ id: string; date: string } | null>(null);
   const squat = useRef<SquatState>(initialSquat());
   const push = useRef<PushupState>(initialPushup());
+  const press = useRef<PressState>(initialPress());
   const lastSpoken = useRef(0);
   const web = useRef<PoseCameraHandle>(null);
   const html = useMemo(
@@ -206,6 +216,23 @@ export default function CameraCheck() {
         { key: "c", deg: f.thigh, mark: marks.thigh },
       ];
       follow(f.visible, reps > before ? squat.current.lastRep : undefined);
+    } else if (kind === "press") {
+      // Nur zählen und messen, keine Hinweise und keine Farben
+      const f = measurePress(lms);
+      const before = press.current.reps;
+      press.current = stepPress(press.current, lms, f, ts);
+      reps = press.current.reps;
+      cue = "measureOnly";
+      visible = f.visible;
+      const start = press.current.spec.top;
+      extended = start !== null && f.elbow < -start + 15;
+      values = [
+        { key: "a", deg: f.elbow },
+        { key: "b", deg: f.lean },
+        { key: "c", deg: f.forearm },
+      ];
+      if (f.visible && !f.racked) track.current = { ...track.current, top: null, acc: null, closing: false, phase: "ready", v: 0 };
+      follow(f.visible && f.racked, reps > before ? press.current.lastRep : undefined);
     } else {
       const f = measurePushup(lms);
       const before = push.current.reps;
@@ -231,14 +258,15 @@ export default function CameraCheck() {
       follow(f.visible, reps > before ? push.current.lastRep : undefined);
     }
     /** Weg, Tempo und Zeiten mitschreiben */
-    function follow(ok: boolean, rep?: SquatRep | PushupRep) {
+    function follow(ok: boolean, rep?: SquatRep | PushupRep | SpecRep) {
       if (ok) {
         side.current = chooseSide(lms, side.current);
         const m = meters[side.current === "left" ? 0 : 1];
-        const len = chainLength(lms, side.current);
+        const len = chainLength(lms, side.current, kind);
         track.current = stepLive(track.current, {
           t: ts,
-          shoulderY: lms[side.current === "left" ? 11 : 12].y,
+          // Schulterdrücken: Hand, Abstand wächst nach oben. Sonst Schulter, Abstand wächst nach unten.
+          y: kind === "press" ? -lms[side.current === "left" ? 15 : 16].y : lms[side.current === "left" ? 11 : 12].y,
           scale: m > 0 && len > 0 ? m / len : 0,
           extended,
         });
@@ -254,7 +282,7 @@ export default function CameraCheck() {
     // Höchstens ein Hinweis pro Wiederholung, sonst nur die Zahl ansagen
     if (reps !== lastSpoken.current) {
       const hint =
-        cue !== "good" && cue !== "notVisible"
+        !["good", "notVisible", "measureOnly"].includes(cue)
           ? `. ${t(`vision.cues.${cue}`)}`
           : "";
       const goal =
@@ -294,13 +322,21 @@ export default function CameraCheck() {
   const resetCounters = () => {
     squat.current = initialSquat();
     push.current = initialPushup();
+    press.current = initialPress();
     lastSpoken.current = 0;
     smoothed.current = null;
-    track.current = initialLive();
+    track.current = initialLive(kind);
     side.current = undefined;
     marksSent.current = "";
     setAdjust(0);
     setLive({ reps: 0, cue: "good", values: [], track: track.current });
+  };
+
+  const pickKind = (k: VisionKind) => {
+    setKind(k);
+    // Die Messrichtung hängt an der Übung (Schulterdrücken: nach oben)
+    track.current = initialLive(k);
+    setLive((l) => ({ ...l, track: track.current }));
   };
 
   const endSet = () => {
@@ -308,7 +344,13 @@ export default function CameraCheck() {
     const s =
       kind === "squat"
         ? summarizeSquat(squat.current.history, squat.current.reps)
-        : summarizePushup(push.current.history, push.current.reps);
+        : kind === "press"
+          ? summarizePress(
+              press.current.spec.history,
+              press.current.reps,
+              track.current.reps.map((r) => r.downMs),
+            )
+          : summarizePushup(push.current.history, push.current.reps);
     setSummary(s);
     if (!demo && !settings.visionIntroSeen) setSettings({ visionIntroSeen: true });
     record.current = {
@@ -334,7 +376,9 @@ export default function CameraCheck() {
     const howKeys =
       kind === "squat"
         ? ["how1", "how2", "how3", "how4"]
-        : ["push1", "push2", "push3", "push4"];
+        : kind === "press"
+          ? ["press1", "press2", "press3", "press4"]
+          : ["push1", "push2", "push3", "push4"];
     return (
       <Screen
         eyebrow="RABYFIT VISION"
@@ -343,16 +387,21 @@ export default function CameraCheck() {
         showHeaderActions={false}
       >
         {!fromWorkout && (
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
             <Chip
               label={t("vision.kinds.squat")}
               selected={kind === "squat"}
-              onPress={() => setKind("squat")}
+              onPress={() => pickKind("squat")}
             />
             <Chip
               label={t("vision.kinds.pushup")}
               selected={kind === "pushup"}
-              onPress={() => setKind("pushup")}
+              onPress={() => pickKind("pushup")}
+            />
+            <Chip
+              label={t("vision.kinds.press")}
+              selected={kind === "press"}
+              onPress={() => pickKind("press")}
             />
           </View>
         )}
@@ -467,7 +516,7 @@ export default function CameraCheck() {
   }
 
   // ---------- Live ----------
-  const cueIsHint = status === "ready" && quality.q === "good" && !["good", "notVisible"].includes(live.cue);
+  const cueIsHint = status === "ready" && quality.q === "good" && !["good", "notVisible", "measureOnly"].includes(live.cue);
   const ampel =
     quality.q === "good"
       ? colors.success
@@ -484,7 +533,7 @@ export default function CameraCheck() {
               : "camera.loadingModel",
         ) + (status === "error" ? ` ${error}` : "")
       : quality.q === "none"
-        ? t(`vision.reasons.${quality.reason}`)
+        ? t(`vision.reasons.${kind === "press" && quality.reason === "jointsHidden" ? "armHidden" : quality.reason}`)
         : quality.q === "limited"
           ? t("vision.limited")
           : t(`vision.cues.${live.cue}`);
@@ -650,15 +699,19 @@ export function VisionSummary({
             value={
               summary.avgDownMs !== null ? `${fmtS(summary.avgDownMs)} s` : "–"
             }
-            label={t("vision.kpiDown")}
+            label={t(`vision.kpiDown.${summary.kind}`)}
           />
         </View>
-        <View style={[styles.tip, { borderColor: colors.accentText }]}>
-          <T variant="label" accent>
-            {t("vision.tipTitle")}
-          </T>
-          <T variant="h3">{t(`vision.tips.${summary.kind}.${summary.tip}`)}</T>
-        </View>
+        {summary.tip === "measureOnly" ? (
+          <T muted>{t("vision.measureOnly")}</T>
+        ) : (
+          <View style={[styles.tip, { borderColor: colors.accentText }]}>
+            <T variant="label" accent>
+              {t("vision.tipTitle")}
+            </T>
+            <T variant="h3">{t(`vision.tips.${summary.kind}.${summary.tip}`)}</T>
+          </View>
+        )}
         {onAdjust && (
           <View
             style={{
@@ -689,57 +742,59 @@ export function VisionSummary({
             ))}
           </View>
         )}
-        {summary.rated < summary.reps && (
+        {summary.tip !== "measureOnly" && summary.rated < summary.reps && (
           <T variant="small" muted>
             {t("vision.ratedOf", { rated: summary.rated, reps: summary.reps })}
           </T>
         )}
 
-        <Card style={{ paddingVertical: spacing.xs }}>
-          {summary.checks.map((c, i) => {
-            const fg =
-              c.status === "ok"
-                ? colors.recovery
-                : c.status === "hint"
-                  ? colors.accentText
-                  : colors.textMuted;
-            const bg =
-              c.status === "ok"
-                ? colors.recoverySoft
-                : c.status === "hint"
-                  ? colors.accentSoft
-                  : colors.surfaceAlt;
-            const label =
-              c.status === "notMeasured"
-                ? t(
-                    c.key === "kneeTrack"
-                      ? "vision.onlyFront"
-                      : "vision.notMeasured",
-                  )
-                : c.status === "hint" && c.fromRep
-                  ? t("vision.fromRep", { n: c.fromRep })
-                  : t("vision.inRange", { n: c.inRange, total: c.total });
-            return (
-              <View
-                key={c.key}
-                style={[
-                  styles.check,
-                  i > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
-                ]}
-              >
-                <T style={{ flex: 1 }}>{t(`vision.checks.${c.key}`)}</T>
-                <View style={[styles.status, { backgroundColor: bg }]}>
-                  <T
-                    variant="small"
-                    style={{ color: fg, fontFamily: "Archivo_700Bold" }}
-                  >
-                    {label}
-                  </T>
+        {summary.checks.length > 0 && (
+          <Card style={{ paddingVertical: spacing.xs }}>
+            {summary.checks.map((c, i) => {
+              const fg =
+                c.status === "ok"
+                  ? colors.recovery
+                  : c.status === "hint"
+                    ? colors.accentText
+                    : colors.textMuted;
+              const bg =
+                c.status === "ok"
+                  ? colors.recoverySoft
+                  : c.status === "hint"
+                    ? colors.accentSoft
+                    : colors.surfaceAlt;
+              const label =
+                c.status === "notMeasured"
+                  ? t(
+                      c.key === "kneeTrack"
+                        ? "vision.onlyFront"
+                        : "vision.notMeasured",
+                    )
+                  : c.status === "hint" && c.fromRep
+                    ? t("vision.fromRep", { n: c.fromRep })
+                    : t("vision.inRange", { n: c.inRange, total: c.total });
+              return (
+                <View
+                  key={c.key}
+                  style={[
+                    styles.check,
+                    i > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
+                  ]}
+                >
+                  <T style={{ flex: 1 }}>{t(`vision.checks.${c.key}`)}</T>
+                  <View style={[styles.status, { backgroundColor: bg }]}>
+                    <T
+                      variant="small"
+                      style={{ color: fg, fontFamily: "Archivo_700Bold" }}
+                    >
+                      {label}
+                    </T>
+                  </View>
                 </View>
-              </View>
-            );
-          })}
-        </Card>
+              );
+            })}
+          </Card>
+        )}
 
         {track && track.reps.length > 0 && (
           <RepDetails kind={summary.kind} track={track} />

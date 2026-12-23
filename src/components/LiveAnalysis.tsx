@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
 import { T } from '@/components/ui';
-import { LIVE_PHASES, type LiveRep, type LiveState } from '@/lib/pose/live';
+import { LIVE_PHASES, upward, type LiveRep, type LiveState } from '@/lib/pose/live';
 import type { VisionKind } from '@/lib/pose/rules';
 import { useApp } from '@/state/AppState';
 import { fonts, palettes, spacing, type Palette } from '@/theme/colors';
@@ -21,7 +21,7 @@ const useNumber = () => {
     x.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 };
 
-/** Kurve: Höhe der Schulter, darunter Balken für das Tempo. Helle Felder sind gezählte Wiederholungen. */
+/** Kurve: Höhe des Messpunkts (Schulter oder Hand), darunter Balken für das Tempo. Helle Felder sind gezählte Wiederholungen. */
 function MotionChart({ track, from, to, selected, c, height = 92 }: { track: LiveState; from: number; to: number; selected?: number; c: Palette; height?: number }) {
   const W = Math.min(useWindowDimensions().width, 480) - spacing.lg * 2;
   const curve = height * 0.66;
@@ -30,14 +30,18 @@ function MotionChart({ track, from, to, selected, c, height = 92 }: { track: Liv
   const span = Math.max(1, to - from);
   const low = Math.min(-0.25, ...track.samples.map((s) => s.h));
   const x = (t: number) => ((t - from) / span) * W;
-  const y = (h: number) => 6 + (Math.min(0, h) / low) * (curve - 10);
+  // Beim Schulterdrücken geht der Weg vom Start nach oben, die Kurve also auch
+  const y = (h: number) => {
+    const u = Math.min(0, h) / low;
+    return 6 + (track.upward ? 1 - u : u) * (curve - 10);
+  };
   const top = Math.max(0.5, ...track.samples.map((s) => Math.abs(s.v)));
   const line = pts.map((s, i) => `${i ? 'L' : 'M'}${x(s.t).toFixed(1)} ${y(s.h).toFixed(1)}`).join('');
   const last = pts[pts.length - 1];
   const bars = (up: boolean) =>
     pts
-      .filter((s) => (up ? s.v > 0.03 : s.v < -0.03))
-      .map((s) => `M${x(s.t).toFixed(1)} ${base}V${(base - (s.v / top) * height * 0.15).toFixed(1)}`)
+      .filter((s) => ((track.upward ? -s.v : s.v) > 0.03) === up && Math.abs(s.v) > 0.03)
+      .map((s) => `M${x(s.t).toFixed(1)} ${base}V${(base - ((track.upward ? -s.v : s.v) / top) * height * 0.15).toFixed(1)}`)
       .join('');
   return (
     <Svg width={W} height={height} accessible={false}>
@@ -112,19 +116,20 @@ export function LivePanel({ kind, track, values, target, maxHeight }: { kind: Vi
   const { t } = useApp();
   const c = palettes.dark;
   const n = useNumber();
+  const up = upward(kind) ? 'Up' : '';
   const [picked, setPicked] = useState<number | null>(null);
   const now = track.lastT ?? 0;
   const from = Math.max(track.samples[0]?.t ?? 0, now - WINDOW_MS);
   const rep = picked !== null ? track.reps[picked] : undefined;
   return (
     <ScrollView style={{ flexGrow: 0, maxHeight }} contentContainerStyle={styles.panel} bounces={false}>
-      <View style={{ flexDirection: 'row' }} accessibilityLabel={t(`vision.live.phases.${track.phase}`)}>
+      <View style={{ flexDirection: 'row' }} accessibilityLabel={t(`vision.live.phases${up}.${track.phase}`)}>
         {LIVE_PHASES.map((p) => {
           const on = track.phase === p;
           return (
             <View key={p} style={[styles.phase, { borderBottomColor: on ? c.accent : c.line }]}>
               <T variant="label" style={{ color: on ? c.text : c.textFaint, fontFamily: on ? fonts.bodyBold : fonts.bodyMedium }}>
-                {t(`vision.live.phases.${p}`)}
+                {t(`vision.live.phases${up}.${p}`)}
               </T>
             </View>
           );
@@ -132,14 +137,14 @@ export function LivePanel({ kind, track, values, target, maxHeight }: { kind: Vi
       </View>
       <View style={styles.row}>
         <T variant="small" style={[styles.tiny, { color: c.textMuted, flex: 1 }]}>
-          {t('vision.live.path')}
+          {t(`vision.live.path.${kind}`)}
         </T>
         <T variant="small" style={[styles.tiny, { color: c.textMuted }]}>
           {t('vision.live.speed')}{' '}
           <T variant="label" style={{ color: c.text, fontFamily: fonts.bodyBold }}>
             {t('vision.live.approx')} {n(Math.abs(track.v) < 0.03 ? 0 : Math.abs(track.v), 1)} m/s
           </T>{' '}
-          {t(`vision.live.moving.${track.phase}`)}
+          {t(`vision.live.moving${up}.${track.phase}`)}
         </T>
       </View>
       <MotionChart track={track} from={from} to={from + WINDOW_MS} selected={picked ?? undefined} c={c} height={76} />
@@ -174,9 +179,17 @@ function RepNumbers({ kind, rep, c }: { kind: VisionKind; rep: LiveRep; c: Palet
   const rows: [string, string][] = [
     [t(`vision.live.bottom.${kind}`), `${rep.bottom}°`],
     [t(`vision.live.body.${kind}`), `${rep.body}°`],
-    [t('vision.live.downTime'), s(rep.downMs)],
-    [t('vision.live.holdTime'), s(rep.holdMs)],
-    [t('vision.live.upTime'), s(rep.upMs)],
+    ...(upward(kind)
+      ? ([
+          [t('vision.live.upTime'), s(rep.downMs)],
+          [t('vision.live.holdTimeUp'), s(rep.holdMs)],
+          [t('vision.live.downTime'), s(rep.upMs)],
+        ] as [string, string][])
+      : ([
+          [t('vision.live.downTime'), s(rep.downMs)],
+          [t('vision.live.holdTime'), s(rep.holdMs)],
+          [t('vision.live.upTime'), s(rep.upMs)],
+        ] as [string, string][])),
     [t('vision.live.peak'), `${t('vision.live.approx')} ${n(rep.peakUp, 1)} m/s`],
   ];
   return (
@@ -227,7 +240,7 @@ export function RepDetails({ kind, track }: { kind: VisionKind; track: LiveState
         ))}
       </View>
       <T variant="small" faint>
-        {t('vision.live.estimated')}
+        {t(upward(kind) ? 'vision.live.estimatedHand' : 'vision.live.estimated')}
       </T>
     </View>
   );

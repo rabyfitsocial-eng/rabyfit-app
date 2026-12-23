@@ -15,7 +15,7 @@ function runRep(st = initialLive(), t0 = 0, dt = 60) {
   const seen = new Set<string>();
   for (let t = 0; t <= 4000; t += dt) {
     const d = depth(t);
-    st = stepLive(st, { t: t0 + t, shoulderY: 0.2 + d / SCALE, scale: SCALE, extended: d < 0.05 });
+    st = stepLive(st, { t: t0 + t, y: 0.2 + d / SCALE, scale: SCALE, extended: d < 0.05 });
     seen.add(st.phase);
     if (!done && t > 3400) {
       st = closeRep(st, 'squat', rep);
@@ -51,9 +51,9 @@ test('Live: zweite Wiederholung übernimmt nichts von der ersten', () => {
 test('Live: unsichere Wiederholung wird nicht bewertet, Lücken erzeugen kein Tempo', () => {
   const { st } = runRep();
   assert.ok(closeRep(st, 'squat', { ...rep, cues: [], rated: false }).reps[1].marks.every((m) => m.ok === null));
-  const jump = stepLive(st, { t: 9000, shoulderY: 0.6, scale: SCALE, extended: false });
+  const jump = stepLive(st, { t: 9000, y: 0.6, scale: SCALE, extended: false });
   assert.equal(jump.v, 0);
-  assert.equal(stepLive(initialLive(), { t: 0, shoulderY: 0.2, scale: 0, extended: true }).samples.length, 0, 'ohne Maßstab keine Werte');
+  assert.equal(stepLive(initialLive(), { t: 0, y: 0.2, scale: 0, extended: true }).samples.length, 0, 'ohne Maßstab keine Werte');
 });
 
 test('Live: Bildformat verzerrt keine Winkel', () => {
