@@ -7,7 +7,7 @@ import type { PushupRep } from "./pushup";
 import type { VisionKind } from "./rules";
 import type { SquatRep } from "./squat";
 
-export type CheckKey = "depth" | "trunk" | "tempo" | "kneeTrack" | "bodyLine";
+export type CheckKey = "depth" | "trunk" | "trunkChange" | "tempo" | "kneeTrack" | "bodyLine";
 export type CheckResult = {
   key: CheckKey;
   status: "ok" | "hint" | "notMeasured";
@@ -29,6 +29,11 @@ export type SetSummary = {
   avgDownMs: number | null;
   /** Tiefster (Schulterdrücken: größter) Wert je Wiederholung (Knie bzw. Ellbogen), für das Balkendiagramm */
   bottoms: number[];
+  /** Personalisierter Rechenkern: gewähltes Profil, Kalibrierung, verworfene Wiederholungen, Herkunft der Zielwerte */
+  profileId?: string;
+  calibrated?: boolean;
+  dropouts?: number;
+  limits?: Partial<Record<CheckKey, { value: number; source: "pilot" | "user" | "calibration" }>>;
 };
 
 function check(key: CheckKey, flags: boolean[]): CheckResult {

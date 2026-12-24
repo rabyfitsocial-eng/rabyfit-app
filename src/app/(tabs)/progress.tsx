@@ -5,7 +5,7 @@ import { AreaBars } from '@/components/AreaBars';
 import { FEATURES } from '@/config/features';
 import { AreaChart, Card, Chip, Divider, Fold, Metric, Row, Screen, Slashes, Section, T } from '@/components/ui';
 import { MUSCLE_GROUPS } from '@/lib/muscles';
-import { loadTrend, setsPerMuscle, weekStart } from '@/lib/training';
+import { loadTrend, setsPerMuscleSplit, weekStart } from '@/lib/training';
 import { AREAS } from '@/lib/areas';
 import { exerciseById } from '@/lib/exercises';
 import { bestGain, summarize, type Period } from '@/lib/progress';
@@ -17,7 +17,9 @@ export default function Progress() {
   const { t, lang, weights, logs, plan, checkins, colors } = useApp();
   const volume = useMemo(() => {
     const ws = weekStart();
-    return Object.entries(setsPerMuscle(logs, ws, new Date(ws.getTime() + 7 * 86400000))).sort((a, b) => b[1] - a[1]);
+    return Object.entries(setsPerMuscleSplit(logs, ws, new Date(ws.getTime() + 7 * 86400000))).sort(
+      (a, b) => b[1].direct + b[1].indirect - (a[1].direct + a[1].indirect),
+    );
   }, [logs]);
   const load = useMemo(() => loadTrend(logs), [logs]);
   const [period, setPeriod] = useState<Period>('week');
@@ -156,9 +158,16 @@ export default function Progress() {
               </T>
             ) : (
               volume.map(([m, n]) => (
-                <Row key={m} title={MUSCLE_GROUPS.find((g) => g.id === m)?.name[lang] ?? m} value={fmt(n, n % 1 ? 1 : 0)}>
-                  {/* Ein Strich je vollem Satz */}
-                  <Slashes done={Math.min(12, Math.floor(n))} total={Math.max(1, Math.min(12, Math.floor(n)))} />
+                <Row
+                  key={m}
+                  title={MUSCLE_GROUPS.find((g) => g.id === m)?.name[lang] ?? m}
+                  value={`${fmt(n.direct, n.direct % 1 ? 1 : 0)} ${t('steer.direct')} · ${fmt(n.indirect, n.indirect % 1 ? 1 : 0)} ${t('steer.indirect')}`}
+                >
+                  {/* Ein Strich je direktem Satz, hell je indirektem Satz */}
+                  <Slashes
+                    done={Math.min(12, Math.floor(n.direct))}
+                    total={Math.max(1, Math.min(12, Math.floor(n.direct + n.indirect)))}
+                  />
                 </Row>
               ))
             )}

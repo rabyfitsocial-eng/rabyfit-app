@@ -19,6 +19,8 @@ import { nextPlan, planHints, safePlan } from "@/lib/planGenerator";
 import type { LevelTestRun } from "@/lib/levelTest";
 import type { VisionSetRecord } from "@/lib/pose/summary";
 import { localDay, type CheckIn } from "@/lib/readiness";
+import type { Calibration } from "@/lib/vision/engine";
+import type { UserTargets } from "@/lib/vision/evaluate";
 import { supabase } from "@/lib/supabase";
 import {
   belongsToOther,
@@ -54,6 +56,14 @@ type Settings = {
   visionVoice?: boolean;
   /** Einführung schon gesehen: aus dem Training direkt live starten */
   visionIntroSeen?: boolean;
+  /** Gewählte Variante je Übungsfamilie (z. B. squat → squat_lowbar) */
+  visionProfile?: Record<string, string>;
+  /** Persönliche Kalibrierung je Variante (nur auf dem Handy) */
+  visionCalibrations?: Record<string, Calibration>;
+  /** Verfügbare Gewichtsstufen je Gerät (kg) */
+  weightSteps?: Partial<Record<string, number>>;
+  /** Eigene Zielbereiche je Variante */
+  visionTargets?: Record<string, UserTargets>;
 };
 const DESIGN_VERSION = 2;
 
