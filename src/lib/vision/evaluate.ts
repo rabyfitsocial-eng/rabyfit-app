@@ -80,6 +80,23 @@ export function evaluateRep(
     upMs: rep.upMs,
   };
   if (rep.reference) return { ...base, targets: [], changes: [] };
+  // Mit Ersatz-Zähler (schräge Kamera) gezählt: Winkel unzuverlässig, keine Bewertung
+  if (rep.counter === "fallback")
+    return {
+      ...base,
+      targets: p.targets.map((t) => ({
+        key: t.key,
+        ruleId: t.ruleId,
+        status: "notMeasured" as const,
+        ...resolveLimit(t, user, cal),
+      })),
+      changes: p.changes.map((c) => ({
+        key: c.key,
+        ruleId: c.ruleId,
+        status: "notMeasured" as const,
+        basis: cal ? ("calibration" as const) : ("firstRep" as const),
+      })),
+    };
   const targets = p.targets.map((t): TargetResult => {
     const { limit, source } = resolveLimit(t, user, cal);
     const value = valueOf(rep, t.metric, t.use);
@@ -141,7 +158,9 @@ export function evaluateSet(
   cal: Calibration | null | undefined,
   user: UserTargets | undefined,
 ): RepEvaluation[] {
-  const first = history.find((r) => !r.reference && r.unreliable.length === 0);
+  const first = history.find(
+    (r) => !r.reference && r.counter === "primary" && r.unreliable.length === 0,
+  );
   return history.map((r) => evaluateRep(p, r, cal, user, first));
 }
 
@@ -229,7 +248,7 @@ export function summarize(
     checks,
     avgDownMs: avg(counted.map((r) => r.downMs)),
     avgUpMs: avg(counted.map((r) => r.upMs)),
-    turns: counted.map((r) => r.turn),
+    turns: counted.filter((r) => r.counter === "primary").map((r) => r.turn),
   };
 }
 

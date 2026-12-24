@@ -128,6 +128,23 @@ export const RULES: RuleEntry[] = [
     ...v1,
   },
   {
+    ruleId: "SQ-COUNT-02",
+    variants: SQUATS,
+    parameter:
+      "Hüfthöhe über dem Knöchel (senkrecht), nur wenn die Kamera nicht seitlich steht",
+    formula:
+      "Knöchel.y − Hüfte.y (Anteil der Bildhöhe), persönliche Ausgangshöhe = größter Wert im Stehen",
+    target:
+      "Zählen, wenn die Hüfte um 25 % der eigenen Ausgangshöhe sinkt; fertig bei ≤ 6 % darunter",
+    tolerance: "nur Zählen, keine Bewertung",
+    kind: "technischer_pilotwert",
+    sources: [],
+    evidence: "keine",
+    basis:
+      "Senkrechte Abstände hängen kaum vom Blickwinkel ab; echtes Testvideo mit schräger Kamera: Kniewinkel-Zähler 0 von 6, Hüfthöhe siehe QS-Bericht",
+    ...v1,
+  },
+  {
     ruleId: "SQ-DEPTH-01",
     variants: SQUATS,
     parameter: "Oberschenkel (Hüfte→Knie) zur Waagerechten am tiefsten Punkt",

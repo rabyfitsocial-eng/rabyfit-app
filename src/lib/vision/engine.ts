@@ -88,6 +88,8 @@ export type RepRecord = {
   /** Zeit von Bewegungsbeginn bis Umkehrpunkt und vom Umkehrpunkt bis Ende (nur Info) */
   downMs: number;
   upMs: number;
+  /** Welcher Zähler die Wiederholung erkannt hat (Ersatz = Hüfthöhe bei schräger Kamera) */
+  counter: "primary" | "fallback";
   /** Zähl-Messgröße am Umkehrpunkt (Grad) */
   turn: number;
   /** Zähl-Messgröße in der Ausgangsposition vor der Wiederholung (Grad) */
@@ -118,6 +120,9 @@ export type EngineState = {
   lostFrames: number;
   frames: number;
   quality: FrameQuality;
+  /** Ersatz-Zähler: Ausgangshöhe und ob die laufende Wiederholung damit gezählt wird */
+  fbTop: number | null;
+  usingFallback: boolean;
   /** Kamera steht seitlich genug für Winkel-Bewertungen */
   viewOk: boolean;
   /** aktuelle Werte (für Anzeige) */
@@ -146,6 +151,8 @@ export const initialEngine = (referenceReps = 0): EngineState => ({
   frames: 0,
   quality: "none",
   viewOk: true,
+  fbTop: null,
+  usingFallback: false,
   values: {},
   referenceLeft: referenceReps,
 });
@@ -203,6 +210,10 @@ export function computeMetric(
       return relativeOffset(P("shoulder"), base, P("hip"));
     case "bodyIncline":
       return inclineFromVertical(base, P("shoulder"));
+    case "hipHeight": {
+      const h = P("ankle").y - P("hip").y;
+      return h > 0.02 ? h : null;
+    }
   }
 }
 
@@ -263,6 +274,7 @@ export function step(
     p.counter.metric,
     ...p.metrics,
     ...(p.position ? [p.position.metric] : []),
+    ...(p.fallback ? [p.fallback.metric] : []),
   ])) {
     const v = computeMetric(m, lms, side, aspect, p, cfg);
     if (v === null) {
@@ -288,21 +300,50 @@ export function step(
     !!p.position &&
     (pos === undefined || pos < p.position.min || pos > p.position.max);
 
-  const counterVal = values[p.counter.metric];
+  // Ersatz-Zähler, wenn die Kamera nicht seitlich steht (Winkel dann unzuverlässig): Hüfthöhe über dem Knöchel.
+  // Senkrechte Abstände hängen kaum vom Blickwinkel ab. Gilt nur zum Zählen, nie zum Bewerten.
+  const fb = p.fallback;
+  const fbVal = fb ? values[fb.metric] : undefined;
+  if (fb && fbVal !== undefined && st.phase === "top")
+    next.fbTop = Math.max(st.fbTop ?? fbVal, fbVal);
+  const useFb =
+    st.phase === "work"
+      ? st.usingFallback
+      : !!fb && !next.viewOk && fbVal !== undefined;
+  next.usingFallback = useFb;
+
+  const counterVal = useFb ? fbVal : values[p.counter.metric];
   if (counterVal === undefined || wrongPosition) return lose(p, next, dt, cfg);
 
   next.gapMs = 0;
   const allMetrics = p.metrics.every((m) => values[m] !== undefined);
   next.quality = allMetrics ? "good" : "limited";
 
-  // 4. Zählen
-  const v = signed(p, counterVal);
-  const repAt = repThreshold(p, cal);
+  // 4. Zählen (Arbeitsphase heißt immer: Wert wird kleiner)
+  let v: number,
+    top: number | null,
+    repAt: number,
+    startDrop: number,
+    finishMargin: number;
+  if (useFb && fb) {
+    v = counterVal;
+    top = next.fbTop;
+    const ref = top ?? v;
+    repAt = ref * (1 - fb.dropFraction);
+    startDrop = ref * 0.05;
+    finishMargin = ref * fb.finishFraction;
+  } else {
+    v = signed(p, counterVal);
+    top = st.phase === "top" ? Math.max(st.top ?? v, v) : st.top;
+    repAt = repThreshold(p, cal);
+    startDrop = p.counter.startDrop;
+    finishMargin = p.counter.finishMargin;
+  }
   if (st.phase === "top") {
-    next.top = Math.max(st.top ?? v, v);
-    if (v < next.top - p.counter.startDrop && st.startedAt === null)
-      next.startedAt = t;
-    if (v >= next.top - 5) next.startedAt = null;
+    if (!useFb) next.top = top;
+    const ref = top ?? v;
+    if (v < ref - startDrop && st.startedAt === null) next.startedAt = t;
+    if (v >= ref - Math.min(5, startDrop / 3)) next.startedAt = null;
     if (v < repAt) {
       next.phase = "work";
       next.turnAt = t;
@@ -319,17 +360,28 @@ export function step(
     next.turnVal = v;
     next.turnAt = t;
   }
-  if (v >= (st.top ?? v) - p.counter.finishMargin) {
+  if (v >= (top ?? v) - finishMargin) {
     const startAt = st.startedAt ?? st.turnAt ?? t;
+    const primary = next.extremes[p.counter.metric];
     const rep: RepRecord = {
       index: st.reps + 1,
-      reference: st.referenceLeft > 0,
+      reference: st.referenceLeft > 0 && !useFb,
+      counter: useFb ? "fallback" : "primary",
       extremes: next.extremes,
       unreliable: next.unreliable,
       downMs: Math.round((next.turnAt ?? t) - startAt),
       upMs: Math.round(t - (next.turnAt ?? t)),
-      turn: Math.round(unsigned(p, next.turnVal ?? v)),
-      start: Math.round(unsigned(p, st.top ?? v)),
+      // Bei Ersatz-Zähler: Winkel der Haupt-Messgröße nur zur Info (unzuverlässig, nicht bewertet)
+      turn: useFb
+        ? Math.round(
+            primary
+              ? p.counter.direction === "decrease"
+                ? primary.min
+                : primary.max
+              : 0,
+          )
+        : Math.round(unsigned(p, next.turnVal ?? v)),
+      start: useFb ? 0 : Math.round(unsigned(p, st.top ?? v)),
     };
     return {
       ...next,
@@ -339,9 +391,12 @@ export function step(
       turnVal: null,
       extremes: {},
       unreliable: [],
+      usingFallback: false,
       reps: st.reps + 1,
       history: [...st.history, rep],
-      referenceLeft: Math.max(0, st.referenceLeft - 1),
+      referenceLeft: useFb
+        ? st.referenceLeft
+        : Math.max(0, st.referenceLeft - 1),
     };
   }
   return next;
@@ -421,7 +476,7 @@ export function calibrationFrom(
   reps: RepRecord[],
   date = new Date().toISOString(),
 ): Calibration | null {
-  const refs = reps.filter((r) => r.reference);
+  const refs = reps.filter((r) => r.reference && r.counter === "primary");
   if (refs.length < 3) return null;
   const med = (xs: number[]) => {
     const s = [...xs].sort((a, b) => a - b);

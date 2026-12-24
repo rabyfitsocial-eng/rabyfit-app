@@ -958,5 +958,17 @@
     "missedHint": "0/15",
     "dropouts": 0,
     "lostPct": 0
+  },
+  {
+    "group": "Echtes Video",
+    "scenario": "MO-Animation, Kamera schräg (Ersatz-Zähler Hüfthöhe)",
+    "case": "6 Kniebeugen",
+    "countOk": "1/1",
+    "counted": "6",
+    "angleErr": "–",
+    "falseHint": "0/0",
+    "missedHint": "0/0",
+    "dropouts": 0,
+    "lostPct": 0
   }
 ]

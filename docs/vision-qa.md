@@ -1,6 +1,6 @@
 # RABYFIT Vision: Qualitätssicherung mit künstlichen Testpersonen
 
-Stand 2026-12-21. 5 Wiederholungen je Satz, je Fall 3 Durchläufe mit anderem Zufall.
+Stand 2026-12-24. 5 Wiederholungen je Satz, je Fall 3 Durchläufe mit anderem Zufall.
 Simulation der Rechenlogik. Ersetzt keine echten Testvideos (Licht und Kleidung sind nur als Messrauschen und geringere Sichtbarkeit nachgebildet).
 
 | Gruppe | Fall | Bewegung | Zählung richtig | Gezählt | Max. Winkelabweichung (°) | Falsche Hinweise | Fehlende Hinweise | Verworfene Wdh. | Bilder ohne Erkennung (%) |
@@ -85,5 +85,6 @@ Simulation der Rechenlogik. Ersetzt keine echten Testvideos (Licht und Kleidung 
 | Liegestütz knee | Weite Kleidung + dunkel | Hüfte hängt (0,15) | 3/3 | 5/5/5 | 11 | 0/1 | 0/1 | 0 | 27 |
 | Liegestütz knee | Lange Arme | Körper gerade | 3/3 | 5/5/5 | 4 | 0/15 | 0/15 | 0 | 0 |
 | Liegestütz knee | Lange Arme | Hüfte hängt (0,15) | 3/3 | 5/5/5 | 4 | 0/15 | 0/15 | 0 | 0 |
+| Echtes Video | MO-Animation, Kamera schräg (Ersatz-Zähler Hüfthöhe) | 6 Kniebeugen | 1/1 | 6 | – | 0/0 | 0/0 | 0 | 0 |
 
 Erklärung: „Falsche Hinweise“ = Hinweis gegeben, obwohl das Pilotziel in Wahrheit erreicht war. „Fehlende Hinweise“ = kein Hinweis, obwohl das Ziel in Wahrheit nicht erreicht war.

@@ -22,7 +22,9 @@ export type MetricKey =
   | "trunkLean"
   | "thighSlope"
   | "hipOffset"
-  | "bodyIncline";
+  | "bodyIncline"
+  /** Hüfthöhe über dem Knöchel (senkrecht, Anteil der Bildhöhe): Ersatz-Zähler */
+  | "hipHeight";
 
 export type MetricDef = {
   key: MetricKey;
@@ -85,6 +87,16 @@ export type Profile = {
   };
   targets: Target[];
   changes: ChangeCheck[];
+  /**
+   * Ersatz-Zähler bei schräger Kamera: Hüfthöhe. Gezählt wird, wenn sie um dropFraction unter die eigene
+   * Ausgangshöhe sinkt; fertig, wenn sie wieder höchstens finishFraction darunter liegt. Nur Zählen, keine Bewertung.
+   */
+  fallback?: {
+    ruleId: string;
+    metric: MetricKey;
+    dropFraction: number;
+    finishFraction: number;
+  };
   /** Fußpunkt der Körperlinie: Knöchel, beim Knie-Liegestütz das Knie */
   base?: "ankle" | "knee";
   /** Lage-Prüfung, damit z. B. ein Liegestütz nicht im Stehen „gezählt“ wird */
@@ -101,6 +113,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
   // Der Fußpunkt ist der Knöchel bzw. beim Knie-Liegestütz das Knie (siehe Profil.base).
   hipOffset: { key: "hipOffset", points: ["shoulder", "hip", "ankle"] },
   bodyIncline: { key: "bodyIncline", points: ["shoulder", "ankle"] },
+  hipHeight: { key: "hipHeight", points: ["hip", "ankle"] },
 };
 
 const SQUAT_COUNTER: Profile["counter"] = {
@@ -111,6 +124,13 @@ const SQUAT_COUNTER: Profile["counter"] = {
   finishMargin: 10, // vorläufig behalten (Ramy 21.12.)
   pilotRepAt: 120,
   romFraction: 0.6,
+};
+
+const SQUAT_FALLBACK: Profile["fallback"] = {
+  ruleId: "SQ-COUNT-02",
+  metric: "hipHeight",
+  dropFraction: 0.25,
+  finishFraction: 0.06,
 };
 
 const SQUAT_DEPTH: Target = {
@@ -148,6 +168,7 @@ const squat = (
   exercises,
   metrics: ["kneeAngle", "thighSlope", "trunkLean", "hipAngle"],
   counter: SQUAT_COUNTER,
+  fallback: SQUAT_FALLBACK,
   targets: [SQUAT_DEPTH],
   changes: [SQUAT_TRUNK_CHANGE],
 });

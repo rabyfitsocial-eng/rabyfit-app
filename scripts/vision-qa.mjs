@@ -119,6 +119,17 @@ for (const [id, opts] of pushVariants)
   for (const [name, over] of pushScenarios)
     for (const sag of [0, 0.15]) rows.push({ group: `Liegestütz ${id.replace('pushup_', '')}`, scenario: name, case: sag ? 'Hüfte hängt (0,15)' : 'Körper gerade', ...agg((s) => runPush(id, opts, { ...BASE, ...over }, sag, s)) });
 
+// Echtes Testvideo: eigene MO-Animation, Kamera schräg (nicht seitlich), 270×480
+{
+  const data = JSON.parse(fs.readFileSync(new URL('../tests/fixtures/mo_kniebeuge_schraeg.json', import.meta.url), 'utf8'));
+  const p = profileById('squat_bodyweight');
+  let st = initialEngine(0);
+  for (const [ts, l] of data) st = step(p, st, l.map(([x, y, v]) => ({ x, y, visibility: v })), ts, 270 / 480, null);
+  const evals = evaluateSet(p, st.history, null, undefined);
+  const judged = evals.reduce((a, e) => a + e.targets.filter((x) => x.status !== 'notMeasured').length, 0);
+  rows.push({ group: 'Echtes Video', scenario: 'MO-Animation, Kamera schräg (Ersatz-Zähler Hüfthöhe)', case: '6 Kniebeugen', countOk: st.reps === 6 ? '1/1' : '0/1', counted: String(st.reps), angleErr: '–', falseHint: `0/${judged}`, missedHint: `0/${judged}`, dropouts: st.dropouts, lostPct: Math.round((100 * st.lostFrames) / st.frames) });
+}
+
 const md = [
   '# RABYFIT Vision: Qualitätssicherung mit künstlichen Testpersonen',
   '',

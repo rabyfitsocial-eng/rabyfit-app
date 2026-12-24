@@ -267,13 +267,55 @@ test("Wissensbasis: jede Regel-ID eines Profils ist dokumentiert, nichts ist fre
   }
 });
 
-test('Kamera zu schräg: weiter zählen, aber keine Winkel-Bewertung', () => {
-  const p = profileById('squat_bodyweight')!;
+test("Kamera zu schräg: weiter zählen, aber keine Winkel-Bewertung", () => {
+  const p = profileById("squat_bodyweight")!;
   const r = rng(4);
   const cam = { yaw: 35, roll: 0, aspect: 9 / 16 };
   let st = initialEngine();
-  for (const f of trajectory(172, 62, 4, 1200, 1000, 600, 60, r)) st = step(p, st, project(squatPose(BODIES.durchschnitt, f.v).pts, cam, good, r), f.t, cam.aspect, null);
+  for (const f of trajectory(172, 62, 4, 1200, 1000, 600, 60, r))
+    st = step(
+      p,
+      st,
+      project(squatPose(BODIES.durchschnitt, f.v).pts, cam, good, r),
+      f.t,
+      cam.aspect,
+      null,
+    );
   assert.equal(st.reps, 4);
-  const depth = summarize(p, st.history, st.dropouts, null, undefined).checks.find((c) => c.key === 'depth')!;
+  const depth = summarize(
+    p,
+    st.history,
+    st.dropouts,
+    null,
+    undefined,
+  ).checks.find((c) => c.key === "depth")!;
   assert.equal(depth.measured, 0);
+});
+
+test("Echtes Testvideo (eigene MO-Animation, Kamera schräg, 270×480): 6 von 6 gezählt, nichts bewertet", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const file = path.join(
+    process.cwd(),
+    "tests/fixtures/mo_kniebeuge_schraeg.json",
+  );
+  const data = JSON.parse(fs.readFileSync(file, "utf8")) as [
+    number,
+    [number, number, number][],
+  ][];
+  const p = profileById("squat_bodyweight")!;
+  let st = initialEngine();
+  for (const [ts, l] of data)
+    st = step(
+      p,
+      st,
+      l.map(([x, y, v]) => ({ x, y, visibility: v })),
+      ts,
+      270 / 480,
+      null,
+    );
+  assert.equal(st.reps, 6);
+  assert.ok(st.history.every((r) => r.counter === "fallback"));
+  const s = summarize(p, st.history, st.dropouts, null, undefined);
+  assert.ok(s.checks.every((c) => c.measured === 0));
 });
