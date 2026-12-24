@@ -9,11 +9,11 @@ import { Button, Screen, T } from '@/components/ui';
 import { APP_NAME } from '@/config/brand';
 import type { FoodParams } from '@/lib/foodNav';
 import type { Food } from '@/lib/nutrition';
-import { lookupBarcode, validBarcode } from '@/lib/openFoodFacts';
+import { lookupBarcode, productCode, validBarcode } from '@/lib/openFoodFacts';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
-const TYPES: BarcodeType[] = ['ean13', 'ean8', 'upc_a'];
+const TYPES: BarcodeType[] = ['ean13', 'ean8', 'upc_a', 'qr'];
 const AGENT = `${APP_NAME}/${Constants.expoConfig?.version ?? '1.0.0'}`;
 
 type Problem = { kind: 'missing' | 'incomplete' | 'offline' | 'bad'; code: string; name?: string };
@@ -25,6 +25,7 @@ export default function ScanFood() {
   const [permission, ask] = useCameraPermissions();
   const [number, setNumber] = useState('');
   const [busy, setBusy] = useState(false);
+  const [otherQr, setOtherQr] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   // Die Kamera meldet denselben Code viele Male pro Sekunde
   const locked = useRef(false);
@@ -55,6 +56,14 @@ export default function ScanFood() {
     if (res.status === 'found') pick(res.food);
     else setProblem({ kind: res.status, code, name: res.status === 'incomplete' ? res.name : undefined });
   };
+  const scanned = (type: string, data: string) => {
+    if (locked.current) return;
+    const code = productCode(data);
+    if (code) void lookup(code);
+    // Oft klebt ein Werbe-QR neben dem Strichcode: Hinweis zeigen, aber weiter scannen
+    else if (type === 'qr') setOtherQr(true);
+    else void lookup(data);
+  };
   const again = () => {
     locked.current = false;
     setProblem(null);
@@ -66,7 +75,7 @@ export default function ScanFood() {
       {permission?.granted ? (
         <View style={{ height: 260, overflow: 'hidden', backgroundColor: colors.surface }}>
           {!problem && !busy && (
-            <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: TYPES }} onBarcodeScanned={({ data }) => void lookup(data)} />
+            <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: TYPES }} onBarcodeScanned={({ type, data }) => scanned(type, data)} />
           )}
         </View>
       ) : permission && !permission.canAskAgain ? (
@@ -78,6 +87,7 @@ export default function ScanFood() {
         <Button title={t('nutrition.scanAllow')} icon="camera-outline" onPress={() => void ask()} />
       )}
 
+      {otherQr && !problem && !busy && <T>{t('nutrition.scanOtherQr')}</T>}
       {busy && <T muted>{t('nutrition.scanSearching')}</T>}
       {problem && (
         <View style={{ gap: spacing.md }}>

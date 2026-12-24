@@ -13,7 +13,7 @@ export const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Nährwerte, bei Lebensmitteln immer je 100 g (oder 100 ml) */
 export type Nutrients = { kcal: number; protein: number; carbs: number; fat: number };
 
-export type FoodSource = 'bls' | 'off' | 'own';
+export type FoodSource = 'bls' | 'off' | 'own' | 'ai';
 export type Food = {
   id: string;
   name: string;
@@ -42,7 +42,12 @@ export type NutritionGoal = {
   body?: Body;
   consentAt?: string;
 };
-export type NutritionState = { goal: NutritionGoal | null; diary: DiaryEntry[] };
+export type NutritionState = {
+  goal: NutritionGoal | null;
+  diary: DiaryEntry[];
+  /** Einwilligung, Essensfotos an den KI-Dienst zu senden (ISO-Zeit) */
+  photoConsentAt?: string;
+};
 export const emptyNutrition: NutritionState = { goal: null, diary: [] };
 
 /** So viele Tage bleibt das Tagebuch auf dem Handy. Der Gesamtstand liegt in einem Speicherfeld, das auf Android begrenzt ist. */

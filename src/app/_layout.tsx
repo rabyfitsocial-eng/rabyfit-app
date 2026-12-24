@@ -63,6 +63,7 @@ function RootNavigator() {
         <Stack.Screen name="food/portion" />
         <Stack.Screen name="food/own" />
         <Stack.Screen name="food/scan" />
+        <Stack.Screen name="food/photo" />
         <Stack.Screen name="food/goal" />
       </Stack>
     </ThemeProvider>

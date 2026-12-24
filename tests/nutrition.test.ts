@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { EVERYDAY, SERVINGS } from '../src/lib/everydayFoods';
 import { buildIndex, normalize, searchFoods, type FoodRow } from '../src/lib/foodSearch';
+import { askMeal, exampleMeal, parseMeal } from '../src/lib/mealPhoto';
 import {
   autoTargets,
   basalRate,
@@ -20,7 +21,7 @@ import {
   type DiaryEntry,
   type Food,
 } from '../src/lib/nutrition';
-import { lookupBarcode, parseProduct, validBarcode } from '../src/lib/openFoodFacts';
+import { lookupBarcode, parseProduct, productCode, validBarcode } from '../src/lib/openFoodFacts';
 import type { Goal, Lifestyle, Profile } from '../src/lib/types';
 
 const food = (id: string, kcal = 100): Food => ({ id, name: id, source: 'own', per100: { kcal, protein: 10, carbs: 5, fat: 2 } });
@@ -178,4 +179,51 @@ test('Alltagswörter zeigen auf vorhandene Lebensmittel und stehen oben', () => 
   }
   for (const c of Object.keys(SERVINGS)) assert.ok(codes.has(c), c);
   for (const q of ['Haferflocken', 'Döner', 'Currywurst', 'Pizza', 'Apfel']) assert.ok(searchFoods(ix, q).length, q);
+});
+
+test('QR-Codes: Produktnummer nur aus GS1-Codes', () => {
+  const ok: [string, string][] = [
+    ['4006381333931', '4006381333931'],
+    ['https://id.gs1.org/01/04006381333931', '4006381333931'],
+    ['https://example.com/de/01/04006381333931/10/ABC?17=270101', '4006381333931'],
+    ['https://id.gs1.org/01/00000096385074', '96385074'],
+    ['(01)04006381333931(17)270101', '4006381333931'],
+    [']Q30104006381333931', '4006381333931'],
+  ];
+  for (const [text, code] of ok) assert.equal(productCode(text), code, text);
+  for (const bad of ['', 'https://example.com', 'https://example.com/?x=/01/04006381333931', 'https://id.gs1.org/01/04006381333932', 'https://id.gs1.org/01/040063813339311', 'WIFI:S:x;;'])
+    assert.equal(productCode(bad), null, bad);
+});
+
+const rice = { name: ' Reis ', grams: 200.4, kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 };
+
+test('Essensfoto: Antwort der KI wird streng geprüft', () => {
+  assert.deepEqual(parseMeal({ items: [rice] }), [
+    { food: { id: 'ai:reis', name: 'Reis', source: 'ai', per100: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 } }, grams: 200 },
+  ]);
+  assert.deepEqual(parseMeal({ items: [] }), []);
+  // Ein unbrauchbarer Teil macht die ganze Antwort ungültig, sonst fehlen still Kalorien
+  for (const wrong of [{ grams: 0 }, { grams: '200' }, { kcal: 1300 }, { fat: -1 }, { carbs: 103 }, { name: ' ' }, { protein: null }, { kcal: NaN }])
+    assert.equal(parseMeal({ items: [rice, { ...rice, ...wrong }] }), null, JSON.stringify(wrong));
+  for (const wrong of [null, {}, 'x', { items: 'x' }, { items: [null] }, { items: Array(13).fill(rice) }]) assert.equal(parseMeal(wrong), null);
+  for (const l of ['de', 'en'] as const) assert.ok(exampleMeal(l).every((x) => x.grams > 0 && x.food.per100.kcal > 0));
+});
+
+test('Essensfoto: Absagen und Netzfehler', async () => {
+  let sent: Record<string, unknown> = {};
+  const via = (reply: { data?: unknown; error?: unknown }) =>
+    askMeal(
+      { functions: { invoke: async (_n, o) => ((sent = o.body), { data: null, error: null, ...reply }) } },
+      { base64: '/9j/x', note: ` ${'n'.repeat(300)}`, lang: 'de' },
+    ).then((r) => r.status);
+  const http = (status: number, body: unknown = {}) => ({ error: { context: new Response(JSON.stringify(body), { status }) } });
+  assert.equal(await via({ data: { items: [rice] } }), 'found');
+  assert.equal((sent.note as string).length, 200);
+  assert.equal(await via({ data: { items: [] } }), 'nothing');
+  assert.equal(await via({ data: { items: [{}] } }), 'busy');
+  assert.equal(await via(http(401)), 'signin');
+  assert.equal(await via(http(429, { error: 'daily_limit' })), 'limit');
+  assert.equal(await via(http(429, { error: 'rate_limited' })), 'busy');
+  assert.equal(await via(http(502)), 'busy');
+  assert.equal(await via({ error: new Error('net') }), 'offline');
 });

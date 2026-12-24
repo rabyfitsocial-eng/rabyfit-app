@@ -94,7 +94,7 @@ export default function Portion() {
         />
       )}
       <T variant="small" faint>
-        {t(food.source === 'bls' ? 'nutrition.credit' : food.source === 'off' ? 'nutrition.creditOff' : 'nutrition.creditOwn')}
+        {t({ bls: 'nutrition.credit', off: 'nutrition.creditOff', own: 'nutrition.creditOwn', ai: 'nutrition.creditAi' }[food.source])}
       </T>
     </Screen>
   );

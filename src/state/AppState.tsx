@@ -132,6 +132,7 @@ type Ctx = Persisted & {
   saveFood: (e: DiaryEntry) => void;
   removeFood: (id: string) => void;
   setNutritionGoal: (g: NutritionGoal | null) => void;
+  setPhotoConsent: (on: boolean) => void;
   setChat: (c: ChatMessage[]) => void;
   saveCheckIn: (c: CheckIn) => void;
   /** Speichert den Test, übernimmt das Level ins Profil und passt den Plan an */
@@ -483,6 +484,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })),
     setNutritionGoal: (goal) =>
       update((p) => ({ ...p, nutrition: { ...p.nutrition, goal } })),
+    setPhotoConsent: (on) =>
+      update((p) => ({
+        ...p,
+        nutrition: { ...p.nutrition, photoConsentAt: on ? new Date().toISOString() : undefined },
+      })),
     setChat: (chat) => update((p) => ({ ...p, chat })),
     saveCheckIn: (c) =>
       update((p) => ({

@@ -42,8 +42,10 @@ npx tsc --noEmit
    ```bash
    supabase secrets set ANTHROPIC_API_KEY=...
    supabase functions deploy coach
+   supabase functions deploy meal-photo
    ```
-   Das Modell lässt sich über das Secret `CLAUDE_MODEL` wechseln.
+   Das Modell lässt sich über die Secrets `CLAUDE_MODEL` (Coach) und `MEAL_PHOTO_MODEL` (Essensfotos) wechseln.
+   Kostenbremse für Fotos: `MEAL_PHOTO_DAILY_LIMIT` je Nutzer (10) und `MEAL_PHOTO_TOTAL_LIMIT` für alle zusammen (50) pro Tag, dazu Migration `0007_meal_photo_limit.sql`.
 
 ## Ordnerstruktur
 
@@ -61,7 +63,7 @@ supabase/           Datenbank-Schema und Edge Function für den KI-Coach
 ## Nächste Schritte
 
 - Supabase verbinden (Login mit Apple/Google/E-Mail, Daten synchronisieren)
-- Foto-Scan für die Ernährung
+- KI für Essensfotos einschalten (gebaut, zeigt ohne Supabase nur ein Beispiel)
 - Übungsvideos und Muskelkarte
 - Abo mit RevenueCat und 7 Tage gratis
 - App-Icon und Splashscreen im eigenen Markenlook

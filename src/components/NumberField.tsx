@@ -13,6 +13,7 @@ export function Field({
   keyboard = 'decimal-pad',
   autoFocus,
   maxLength = 7,
+  placeholder,
 }: {
   label: string;
   hint?: string;
@@ -21,6 +22,7 @@ export function Field({
   keyboard?: KeyboardTypeOptions;
   autoFocus?: boolean;
   maxLength?: number;
+  placeholder?: string;
 }) {
   const { colors } = useApp();
   const text = keyboard === 'default';
@@ -42,7 +44,7 @@ export function Field({
         autoFocus={autoFocus}
         selectTextOnFocus={!text}
         maxLength={maxLength}
-        placeholder={text ? undefined : '0'}
+        placeholder={placeholder ?? (text ? undefined : '0')}
         placeholderTextColor={colors.textFaint}
         style={[text ? font.h3 : font.numberSm, { color: colors.text, textAlign: 'right', paddingVertical: spacing.md, minWidth: 96, flex: text ? 1 : undefined, width: text ? undefined : maxLength > 8 ? 176 : 120 }]}
       />

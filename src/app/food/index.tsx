@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Row, Screen, Section, T } from '@/components/ui';
+import { FEATURES } from '@/config/features';
 import { foodIndex } from '@/lib/foodData';
 import { readDate, readMeal, type FoodParams } from '@/lib/foodNav';
 import { searchFoods, toFood } from '@/lib/foodSearch';
@@ -72,6 +73,9 @@ export default function FoodSearch() {
       )}
 
       <View style={{ gap: spacing.md }}>
+        {FEATURES.mealPhoto && (
+          <Button title={t('nutrition.photo')} icon="camera-outline" variant="secondary" onPress={() => router.push({ pathname: '/food/photo', params: { date, meal } })} />
+        )}
         <Button title={t('nutrition.scan')} icon="barcode-outline" variant="secondary" onPress={() => router.push({ pathname: '/food/scan', params: { date, meal } })} />
         <Button title={t('nutrition.own')} icon="create-outline" variant="ghost" onPress={() => router.push({ pathname: '/food/own', params: { date, meal } })} />
       </View>

@@ -19,6 +19,21 @@ export function validBarcode(code: string) {
   return (10 - (sum % 10)) % 10 === digits[0];
 }
 
+/**
+ * Produktnummer aus dem gescannten Text. Strichcodes liefern sie direkt. QR-Codes auf Packungen enthalten sie nur,
+ * wenn sie nach GS1 aufgebaut sind: als Link (https://id.gs1.org/01/0400…) oder als Text ((01)0400…).
+ * Der Link wird nur gelesen, nie geöffnet. Null bei allen anderen QR-Codes, z. B. reiner Werbung.
+ */
+export function productCode(data: string): string | null {
+  const s = data.trim();
+  const gtin = /^\d{8}$|^\d{12,14}$/.test(s)
+    ? s
+    : (/^https?:\/\/[^?#]*\/01\/(\d{8}|\d{12,14})(?=[/?#]|$)/i.exec(s) ?? /^(?:\]Q3)?\(01\)(\d{14})/.exec(s) ?? /^\]Q301(\d{14})/.exec(s))?.[1];
+  if (!gtin || !validBarcode(gtin)) return null;
+  // GTIN-14 ist mit Nullen aufgefüllt, auf der Packung und in der Datenbank steht die kurze Form
+  return gtin.length === 14 ? gtin.replace(/^0{6}(?=\d{8}$)|^0/, '') : gtin;
+}
+
 const num = (x: unknown): number | null => {
   const n = typeof x === 'string' && x.trim() ? Number(x) : x;
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
