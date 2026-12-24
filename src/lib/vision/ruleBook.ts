@@ -300,7 +300,7 @@ export const RULES: RuleEntry[] = [
     formula:
       "waagerechter Abstand linke/rechte Hüfte (× Seitenverhältnis) / Rumpflänge",
     target:
-      "> 0,15 (etwa 20–25° aus der Seitenansicht gedreht): weiter zählen, aber keine Winkel-Bewertung",
+      "> 0,12 (etwa 15–20° aus der Seitenansicht gedreht): weiter zählen, aber keine Winkel-Bewertung",
     tolerance: "–",
     kind: "technischer_pilotwert",
     sources: [],
