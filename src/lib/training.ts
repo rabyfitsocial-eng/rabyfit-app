@@ -12,9 +12,15 @@ import {
 import { allowedForHealth } from "./health";
 import type { LoggedSet, PlannedExercise, Profile, WorkoutLog } from "./types";
 
-/** RIR = Wiederholungen „im Tank“. RPE = 10 − RIR (4+ zählt als 4). */
+/**
+ * RIR = Wiederholungen „im Tank“ (Reps in Reserve). RPE-Skala nach RIR: RPE = 10 − RIR.
+ * RIR 0 = RPE 10 (nichts mehr möglich), RIR 1 = RPE 9, RIR 2 = RPE 8, RIR 3 = RPE 7, RIR 4+ = RPE ≤ 6.
+ */
 export const RIR_OPTIONS = [0, 1, 2, 3, 4] as const;
 export const rpeFromRir = (rir: number) => 10 - Math.min(4, Math.max(0, rir));
+export const rirLabel = (rir: number) => (rir >= 4 ? "4+" : String(rir));
+export const rpeLabel = (rir: number) =>
+  rir >= 4 ? "≤ 6" : String(rpeFromRir(rir));
 
 const WEIGHTED: Equipment[] = [
   "dumbbells",
@@ -26,12 +32,43 @@ const WEIGHTED: Equipment[] = [
 export const isWeighted = (ex?: Exercise) =>
   !!ex && !ex.timed && ex.needs.some((q) => WEIGHTED.includes(q));
 
-/** Gewichtssprung: große Übungen mit Langhantel/Maschine 2,5 kg, sonst 1 kg (pro Hand bei Kurzhanteln). */
-export function weightStep(ex: Exercise) {
-  return ex.needs.includes("barbell") || ex.needs.includes("machines")
-    ? 2.5
-    : 1;
+/** Verfügbare Gewichtsstufen je Gerät (kleinster möglicher Sprung, kg). Vom Nutzer änderbar. */
+export type WeightSteps = Partial<Record<Equipment, number>>;
+export const DEFAULT_WEIGHT_STEPS: Record<
+  "barbell" | "machines" | "dumbbells" | "kettlebell" | "medball",
+  number
+> = {
+  barbell: 2.5,
+  machines: 2.5,
+  dumbbells: 2,
+  kettlebell: 4,
+  medball: 1,
+};
+
+/** Kleinste verfügbare Stufe für die Übung */
+export function weightStep(ex: Exercise, steps: WeightSteps = {}) {
+  const eq = (
+    ["barbell", "machines", "dumbbells", "kettlebell", "medball"] as const
+  ).find((q) => ex.needs.includes(q));
+  return eq ? (steps[eq] ?? DEFAULT_WEIGHT_STEPS[eq]) : 1;
 }
+
+/** Relative Steigerung (Pilotwert 2,5 %), aufgerundet auf die verfügbare Stufe, mindestens eine Stufe. */
+export const RELATIVE_INCREASE = 0.025;
+export function weightIncrease(
+  ex: Exercise,
+  weight: number,
+  steps: WeightSteps = {},
+) {
+  const step = weightStep(ex, steps);
+  return Math.max(
+    step,
+    Math.ceil((weight * RELATIVE_INCREASE) / step - 1e-9) * step,
+  );
+}
+
+/** So viele Einheiten hintereinander muss das obere Ende erreicht sein, bevor das Gewicht steigt (Pilotwert) */
+export const CONFIRM_SESSIONS = 2;
 
 /** Wiederholungsbereich: geplanter Wert ist die Obergrenze, 2 darunter die Untergrenze. */
 export const repRange = (planned: PlannedExercise) => ({
@@ -43,23 +80,41 @@ export type Suggestion = {
   reps: number;
   weight: number;
   /** Warum: für den kleinen Hinweis im Training */
-  reason: "first" | "moreReps" | "moreWeight" | "hold" | "moreTime";
+  reason:
+    | "first"
+    | "moreReps"
+    | "moreWeight"
+    | "hold"
+    | "moreTime"
+    | "confirm"
+    | "rirNeeded";
 };
 
+const doneSets = (s: LoggedSet[] | null | undefined) =>
+  (s ?? []).filter((x) => x.done);
+
 /**
- * Doppelte Progression.
- * - Alle Sätze am oberen Ende des Bereichs und nicht am Limit (RIR ≥ 1 oder keine Angabe): Gewicht hoch, Wdh. auf Untergrenze.
- * - Sonst: 1 Wiederholung mehr, bis die Obergrenze erreicht ist.
- * - Letztes Mal am Limit (RIR 0) und Obergrenze nicht geschafft, oder schlechte Tagesform: halten.
+ * Doppelte Progression über mehrere Einheiten.
+ * - Gewicht steigt erst, wenn in den letzten CONFIRM_SESSIONS Einheiten alle Sätze das obere Ende erreicht haben
+ *   und kein Satz am Limit war (RIR 0). Steigerung relativ (2,5 %), gerundet auf die verfügbaren Gewichtsstufen.
+ * - Nie allein wegen der Kamera: Kamera-gezählte Sätze ohne eigene RIR-Angabe zählen nicht als Bestätigung.
+ * - Sonst: 1 Wiederholung mehr bis zur Obergrenze. Am Limit oder schlechte Tagesform: halten.
  * Ohne Zusatzgewicht: Wiederholungen steigen bis Obergrenze + 5. Zeitübungen: +5 s bis + 30 s.
+ * history: Sätze der letzten Einheiten, neueste zuerst (ein einzelnes Satz-Array wird als eine Einheit gelesen).
  */
 export function suggestNext(
   planned: PlannedExercise,
-  last: LoggedSet[] | null,
-  opts: { lowReadiness?: boolean } = {},
+  history: LoggedSet[][] | LoggedSet[] | null,
+  opts: { lowReadiness?: boolean; steps?: WeightSteps } = {},
 ): Suggestion {
   const ex = exerciseById(planned.exerciseId);
-  const done = (last ?? []).filter((s) => s.done);
+  const sessions: LoggedSet[][] = !history
+    ? []
+    : Array.isArray(history[0])
+      ? (history as LoggedSet[][])
+      : [history as LoggedSet[]];
+  const last = sessions[0] ?? null;
+  const done = doneSets(last);
   if (!ex || done.length === 0)
     return {
       reps: planned.reps,
@@ -88,12 +143,33 @@ export function suggestNext(
   }
 
   const { low, high } = repRange(planned);
-  if (minReps >= high && !atLimit)
-    return {
-      reps: low,
-      weight: round(weight + weightStep(ex)),
-      reason: "moreWeight",
-    };
+  const reachedTop = (s: LoggedSet[]) => {
+    const d = doneSets(s);
+    return (
+      d.length > 0 &&
+      Math.min(...d.map((x) => x.reps)) >= high &&
+      !d.some((x) => x.rir === 0) &&
+      Math.max(...d.map((x) => x.weight)) >= weight
+    );
+  };
+  // Kamera allein reicht nicht: mindestens ein Satz selbst eingetragen oder mit RIR-Angabe
+  const confirmedByUser = (s: LoggedSet[]) =>
+    doneSets(s).some((x) => x.source !== "camera" || x.rir !== undefined);
+
+  if (reachedTop(last)) {
+    if (!confirmedByUser(last))
+      return { reps: high, weight, reason: "rirNeeded" };
+    const streak = sessions
+      .slice(0, CONFIRM_SESSIONS)
+      .filter((s) => reachedTop(s) && confirmedByUser(s)).length;
+    if (streak >= CONFIRM_SESSIONS)
+      return {
+        reps: low,
+        weight: round(weight + weightIncrease(ex, weight, opts.steps)),
+        reason: "moreWeight",
+      };
+    return { reps: high, weight, reason: "confirm" };
+  }
   if (atLimit && minReps < high)
     return { reps: Math.max(low, minReps), weight, reason: "hold" };
   return {
@@ -139,13 +215,17 @@ export function alternativesFor(
     .slice(0, 4);
 }
 
-/** Harte Sätze je Muskel (Körperkarten-IDs) in einem Zeitraum: Hauptmuskel 1, Hilfsmuskel 0,5. */
-export function setsPerMuscle(
+/** Sätze je Muskel (Körperkarten-IDs) in einem Zeitraum, direkt (Hauptmuskel) und indirekt (Hilfsmuskel) getrennt. */
+export function setsPerMuscleSplit(
   logs: WorkoutLog[],
   from: Date,
   to: Date,
-): Record<string, number> {
-  const out: Record<string, number> = {};
+): Record<string, { direct: number; indirect: number }> {
+  const out: Record<string, { direct: number; indirect: number }> = {};
+  const add = (m: string, k: "direct" | "indirect", n: number) => {
+    out[m] = out[m] ?? { direct: 0, indirect: 0 };
+    out[m][k] += n;
+  };
   for (const log of logs) {
     const d = new Date(log.date);
     if (d < from || d >= to) continue;
@@ -154,11 +234,23 @@ export function setsPerMuscle(
       if (!c) continue;
       const n = e.sets.filter((s) => s.done).length;
       if (!n) continue;
-      c.primaryMuscles.forEach((m) => (out[m] = (out[m] ?? 0) + n));
-      c.secondaryMuscles.forEach((m) => (out[m] = (out[m] ?? 0) + n * 0.5));
+      c.primaryMuscles.forEach((m) => add(m, "direct", n));
+      c.secondaryMuscles.forEach((m) => add(m, "indirect", n));
     }
   }
   return out;
+}
+
+/** Gewichtete Summe (Hauptmuskel 1, Hilfsmuskel 0,5), für Vergleiche über die Zeit */
+export function setsPerMuscle(
+  logs: WorkoutLog[],
+  from: Date,
+  to: Date,
+): Record<string, number> {
+  const split = setsPerMuscleSplit(logs, from, to);
+  return Object.fromEntries(
+    Object.entries(split).map(([m, v]) => [m, v.direct + v.indirect * 0.5]),
+  );
 }
 
 /** Montag 0:00 der Woche von `now`. */

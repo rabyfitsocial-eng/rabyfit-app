@@ -19,10 +19,16 @@ import {
   fitDayToMinutes,
   isDeloadWeek,
 } from "@/lib/planGenerator";
-import { lastSetsFor } from "@/lib/stats";
+import { recentSetsFor } from "@/lib/stats";
 import { visionKindFor } from "@/lib/pose/rules";
 import { onVision, takeVision, type VisionHandoff } from "@/lib/pose/visionBus";
-import { alternativesFor, RIR_OPTIONS, suggestNext } from "@/lib/training";
+import {
+  alternativesFor,
+  RIR_OPTIONS,
+  rirLabel,
+  rpeLabel,
+  suggestNext,
+} from "@/lib/training";
 import type { LoggedSet, PlannedExercise, SessionMinutes } from "@/lib/types";
 import { useApp } from "@/state/AppState";
 import { font, radius, spacing } from "@/theme/colors";
@@ -56,8 +62,10 @@ export default function Workout() {
   };
 
   const buildSets = (e: PlannedExercise): LoggedSet[] => {
-    const last = lastSetsFor(logs, e.exerciseId);
-    const next = suggestNext(e, last, { lowReadiness: light === "1" });
+    const next = suggestNext(e, recentSetsFor(logs, e.exerciseId), {
+      lowReadiness: light === "1",
+      steps: settings.weightSteps,
+    });
     const count = deload ? Math.max(2, e.sets - 1) : e.sets;
     return Array.from({ length: count }, () => ({
       reps: next.reps,
@@ -83,16 +91,24 @@ export default function Workout() {
           out[e.exerciseId] = buildSets(e);
           return;
         }
-        const count = Math.max(deload ? Math.max(2, e.sets - 1) : e.sets, had.filter((x) => x.done).length);
+        const count = Math.max(
+          deload ? Math.max(2, e.sets - 1) : e.sets,
+          had.filter((x) => x.done).length,
+        );
         const last = had[had.length - 1];
         if (count <= had.length) {
           // Weggefallene Sätze merken, damit sie bei „voll“ mit ihren Werten zurückkommen
-          if (count < had.length) trimmed.current[e.exerciseId] = had.slice(count);
+          if (count < had.length)
+            trimmed.current[e.exerciseId] = had.slice(count);
           out[e.exerciseId] = had.slice(0, count);
           return;
         }
         const back = trimmed.current[e.exerciseId] ?? [];
-        const extra = Array.from({ length: count - had.length }, (_, j) => back[j] ?? { reps: last.reps, weight: last.weight, done: false });
+        const extra = Array.from(
+          { length: count - had.length },
+          (_, j) =>
+            back[j] ?? { reps: last.reps, weight: last.weight, done: false },
+        );
         trimmed.current[e.exerciseId] = back.slice(extra.length);
         out[e.exerciseId] = [...had, ...extra];
       });
@@ -110,7 +126,9 @@ export default function Workout() {
         return {
           ...prev,
           [h.exerciseId]: list.map((x, j) =>
-            j === h.setIndex ? { ...x, reps: h.reps, done: true } : x,
+            j === h.setIndex
+              ? { ...x, reps: h.reps, done: true, source: h.source }
+              : x,
           ),
         };
       });
@@ -147,7 +165,16 @@ export default function Workout() {
   const update = (exId: string, i: number, patch: Partial<LoggedSet>) =>
     setSets((prev) => ({
       ...prev,
-      [exId]: prev[exId].map((s, j) => (j === i ? { ...s, ...patch } : s)),
+      // Selbst geänderte Wiederholungen gelten nicht mehr als reine Kamera-Zählung
+      [exId]: prev[exId].map((s, j) =>
+        j === i
+          ? {
+              ...s,
+              ...patch,
+              ...(patch.reps !== undefined ? { source: undefined } : {}),
+            }
+          : s,
+      ),
     }));
 
   // Ohne erledigten Satz wird nichts gespeichert (sonst zählt ein leeres Training als erledigt)
@@ -329,9 +356,14 @@ export default function Workout() {
                   {t("workout.rest")} {e.restSec} s
                 </T>
                 {(() => {
-                  const sug = suggestNext(e, lastSetsFor(logs, e.exerciseId), {
-                    lowReadiness: light === "1",
-                  });
+                  const sug = suggestNext(
+                    e,
+                    recentSetsFor(logs, e.exerciseId),
+                    {
+                      lowReadiness: light === "1",
+                      steps: settings.weightSteps,
+                    },
+                  );
                   if (sug.reason === "first") return null;
                   const val = timed
                     ? `${sug.reps} s`
@@ -605,7 +637,10 @@ export default function Workout() {
                             <Pressable
                               key={r}
                               accessibilityRole="button"
-                              accessibilityLabel={t("steer.rirLabel", { n: r })}
+                              accessibilityLabel={t("steer.rirLabel", {
+                                n: rirLabel(r),
+                                rpe: rpeLabel(r),
+                              })}
                               accessibilityState={{ selected: active }}
                               onPress={() =>
                                 update(e.exerciseId, i, {
@@ -628,7 +663,7 @@ export default function Workout() {
                                   letterSpacing: 0,
                                 }}
                               >
-                                {r === 4 ? "4+" : String(r)}
+                                {rirLabel(r)}
                               </T>
                             </Pressable>
                           );

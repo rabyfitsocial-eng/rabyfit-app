@@ -57,6 +57,8 @@ type Settings = {
   visionProfile?: Record<string, string>;
   /** Persönliche Kalibrierung je Variante (nur auf dem Handy) */
   visionCalibrations?: Record<string, Calibration>;
+  /** Verfügbare Gewichtsstufen je Gerät (kg) */
+  weightSteps?: Partial<Record<string, number>>;
   /** Eigene Zielbereiche je Variante */
   visionTargets?: Record<string, UserTargets>;
 };
