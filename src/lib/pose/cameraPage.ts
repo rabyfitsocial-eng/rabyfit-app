@@ -84,7 +84,7 @@ function loop() {
     draw(lms);
     if (now - lastSent > 60) {
       lastSent = now;
-      send({ t: 'pose', ts: now, lms: lms ? lms.map(p => [+p.x.toFixed(4), +p.y.toFixed(4), +(p.visibility ?? 1).toFixed(2)]) : null });
+      send({ t: 'pose', ts: now, w: v.videoWidth || 0, h: v.videoHeight || 0, lms: lms ? lms.map(p => [+p.x.toFixed(4), +p.y.toFixed(4), +(p.visibility ?? 1).toFixed(2)]) : null });
     }
   }
   requestAnimationFrame(loop);

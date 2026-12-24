@@ -141,5 +141,6 @@ export type VisionSetRecord = {
   id: string;
   date: string;
   exerciseId: string;
-  summary: SetSummary;
+  /** Ältere Sätze: SetSummary. Ab Version 2: Auswertung des personalisierten Rechenkerns. */
+  summary: SetSummary | import("../vision/evaluate").VisionSummary;
 };

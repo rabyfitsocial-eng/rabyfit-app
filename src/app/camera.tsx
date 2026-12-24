@@ -21,36 +21,35 @@ import { Button, Card, Chip, Screen, T } from "@/components/ui";
 import { exerciseById } from "@/lib/exercises";
 import { cameraHtml } from "@/lib/pose/cameraPage";
 import {
-  assessQuality,
-  type Quality,
-  type QualityReason,
-} from "@/lib/pose/quality";
-import {
-  initialPushup,
-  measurePushup,
-  stepPushup,
-  type PushupState,
-} from "@/lib/pose/pushup";
-import { VISION_RULES, type VisionKind } from "@/lib/pose/rules";
-import {
-  initialSquat,
-  measure,
-  stepSquat,
-  type Landmark,
-  type SquatState,
-} from "@/lib/pose/squat";
-import {
-  summarizePushup,
-  summarizeSquat,
-  type SetSummary,
-} from "@/lib/pose/summary";
-import {
   initialStable,
-  smoothLandmarks,
   stabilize,
   type StableQuality,
 } from "@/lib/pose/filter";
+import { assessQuality, type QualityReason } from "@/lib/pose/quality";
 import { publishVision } from "@/lib/pose/visionBus";
+import {
+  calibrationFrom,
+  initialEngine,
+  step,
+  type Calibration,
+  type EngineState,
+} from "@/lib/vision/engine";
+import {
+  evaluateRep,
+  liveCue,
+  summarize,
+  type CheckSummary,
+  type UserTargets,
+  type VisionSummary,
+} from "@/lib/vision/evaluate";
+import type { Pt } from "@/lib/vision/geometry";
+import {
+  activeProfiles,
+  profileById,
+  profileForExercise,
+  type Profile,
+  type Target,
+} from "@/lib/vision/profiles";
 import { useApp } from "@/state/AppState";
 import { BRAND, radius, spacing } from "@/theme/colors";
 
@@ -60,20 +59,32 @@ const WebView = RNWebView as unknown as React.ComponentType<
   WebViewProps & { ref?: React.Ref<WebViewHandle> }
 >;
 
-const DEFAULT_EXERCISE: Record<VisionKind, string> = {
+type Family = "squat" | "pushup";
+const DEFAULT_EXERCISE: Record<Family, string> = {
   squat: "bw_squat",
   pushup: "pushup",
 };
+const REFERENCE_REPS = 3;
+
+/** Wert eines Ziels lesbar machen */
+export function fmtTarget(t: Target, v: number, horizontal: string) {
+  if (t.metric === "hipOffset") return `${Math.round(v * 100)} %`;
+  if (t.metric === "thighSlope")
+    return v === 0 ? horizontal : `${v > 0 ? "+" : ""}${Math.round(v)}°`;
+  return `${Math.round(v)}°`;
+}
 
 /**
- * RABYFIT Vision: Kamera-Technik-Check (Kniebeuge, Liegestütz).
+ * RABYFIT Vision: personalisierter Bewegungs-Check (Kniebeuge, Liegestütz; Varianten als Profile).
+ * - Zählen und Bewerten sind getrennt. Bei unsicherer Erkennung wird weder gezählt noch korrigiert.
+ * - Kalibrierung: Startposition + 3 Referenzwiederholungen (werden nie als „korrekt“ bewertet).
+ * - Ziele individuell einstellbar. Alle Grenzwerte vorläufig (siehe lib/vision/ruleBook.ts).
  * Bild und Video bleiben auf dem Handy, gespeichert werden nur Zahlen pro Satz.
- * Bei unsicherer Erkennung wird nur gezählt oder gar nicht ausgewertet, nie eine Bewertung vorgetäuscht.
  * Aufruf aus dem Training: /camera?kind=squat&exercise=back_squat&target=10&set=0&from=workout
  */
 export default function CameraCheck() {
   const params = useLocalSearchParams<{
-    kind?: VisionKind;
+    kind?: Family;
     exercise?: string;
     target?: string;
     set?: string;
@@ -82,36 +93,55 @@ export default function CameraCheck() {
   const { t, lang, colors, settings, setSettings, saveVisionSet } = useApp();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
-  const [kind, setKind] = useState<VisionKind>(
+  const [family, setFamily] = useState<Family>(
     params.kind === "pushup" ? "pushup" : "squat",
   );
-  const exerciseId = params.exercise ?? DEFAULT_EXERCISE[kind];
+  const exerciseId = params.exercise ?? DEFAULT_EXERCISE[family];
   const target = Number(params.target) || 0;
   const fromWorkout = params.from === "workout";
   const voice = settings.visionVoice !== false;
 
+  // Profil: eigene Wahl je Familie, sonst Voreinstellung der Übung, sonst erstes aktives
+  const profileId =
+    settings.visionProfile?.[family] ??
+    profileForExercise(exerciseId)?.id ??
+    activeProfiles(family)[0].id;
+  const profile = profileById(profileId) ?? activeProfiles(family)[0];
+  const cal: Calibration | null =
+    settings.visionCalibrations?.[profile.id] ?? null;
+  const user: UserTargets | undefined = settings.visionTargets?.[profile.id];
+
+  const [mode, setMode] = useState<"set" | "calibrate">("set");
   // Aus dem Training und schon einmal gesehen: direkt live starten (weniger Klicks)
   const [started, setStarted] = useState(
     fromWorkout && !!settings.visionIntroSeen && Platform.OS !== "web",
   );
   const [adjust, setAdjust] = useState(0);
-  const smoothed = useRef<Landmark[] | null>(null);
   const stable = useRef<StableQuality>(initialStable());
   const [status, setStatus] = useState<"camera" | "model" | "ready" | "error">(
     "camera",
   );
   const [error, setError] = useState("");
-  const [quality, setQuality] = useState<{ q: Quality; reason: QualityReason }>(
-    { q: "none", reason: "noPerson" },
-  );
   const [live, setLive] = useState<{
     reps: number;
-    cue: string;
+    quality: "good" | "limited" | "none";
+    reason: QualityReason | "notSideOn";
+    cue: string | null;
     main: number | null;
-  }>({ reps: 0, cue: "good", main: null });
-  const [summary, setSummary] = useState<SetSummary | null>(null);
-  const squat = useRef<SquatState>(initialSquat());
-  const push = useRef<PushupState>(initialPushup());
+    refLeft: number;
+  }>({
+    reps: 0,
+    quality: "none",
+    reason: "noPerson",
+    cue: null,
+    main: null,
+    refLeft: 0,
+  });
+  const [summary, setSummary] = useState<VisionSummary | null>(null);
+  const [calResult, setCalResult] = useState<Calibration | "failed" | null>(
+    null,
+  );
+  const engine = useRef<EngineState>(initialEngine());
   const lastSpoken = useRef(0);
   const web = useRef<WebViewHandle>(null);
   const html = useMemo(
@@ -145,55 +175,56 @@ export default function CameraCheck() {
     });
   };
 
-  const onPose = (raw: Landmark[] | null, ts: number) => {
-    const lms = raw ? smoothLandmarks(smoothed.current, raw) : null;
-    smoothed.current = lms;
-    const qa0 = assessQuality(kind, lms);
-    stable.current = stabilize(stable.current, qa0.quality, qa0.reason);
-    const qa = { quality: stable.current.shown, reason: stable.current.reason };
-    setQuality({ q: qa.quality, reason: qa.reason });
-    if (!lms || qa.quality === "none") {
-      setLive((l) => ({ ...l, cue: "notVisible" }));
-      return;
-    }
-    // Bei unsicherer Erkennung nur zählen, keine Hinweise
-    const evaluate = qa.quality === "good";
-    let reps = 0;
-    let cue = "good";
-    let main: number | null = null;
-    if (kind === "squat") {
-      const f = measure(lms);
-      squat.current = stepSquat(squat.current, f, ts, undefined, evaluate);
-      reps = squat.current.reps;
-      cue = squat.current.cue;
-      main = f.visible ? Math.round(f.knee) : null;
-    } else {
-      const f = measurePushup(lms);
-      push.current = stepPushup(
-        push.current,
-        f,
-        ts,
-        VISION_RULES.pushup,
-        evaluate,
+  const onPose = (lms: Pt[] | null, ts: number, aspect: number) => {
+    const p = profile;
+    const st = step(
+      p,
+      engine.current,
+      lms,
+      ts,
+      aspect,
+      mode === "calibrate" ? null : cal,
+    );
+    const prevReps = engine.current.reps;
+    engine.current = st;
+
+    // Angezeigte Ampel: ruhig (wechselt erst nach mehreren Bildern)
+    stable.current = stabilize(stable.current, st.quality, "ok");
+    const q = stable.current.shown;
+    let reason: QualityReason | "notSideOn" = "ok";
+    if (q === "none")
+      reason = lms ? assessQuality(family, lms).reason : "noPerson";
+    if (reason === "ok" && q === "none") reason = "jointsHidden";
+    if (q !== "none" && !st.viewOk) reason = "notSideOn";
+
+    let cue = live.cue;
+    if (st.reps !== prevReps) {
+      const rep = st.history[st.history.length - 1];
+      const first = st.history.find(
+        (r) => !r.reference && r.unreliable.length === 0,
       );
-      reps = push.current.reps;
-      cue = push.current.cue;
-      main = f.visible ? Math.round(f.elbow) : null;
+      cue = liveCue(p, evaluateRep(p, rep, cal, user, first));
+      if (mode === "calibrate") {
+        say(`${t("vision2.calLive", { n: st.reps })}`);
+        if (st.referenceLeft === 0) finishCalibration(st);
+      } else if (st.reps !== lastSpoken.current) {
+        const n = st.reps + adjust;
+        const hint = cue ? `. ${t(`vision2.cues.${cue}`)}` : "";
+        const goal =
+          target && n === target ? `. ${t("vision.goalReached")}` : "";
+        say(`${n}${hint}${goal}`);
+        lastSpoken.current = st.reps;
+      }
     }
-    setLive({ reps, cue, main });
-    // Höchstens ein Hinweis pro Wiederholung, sonst nur die Zahl ansagen
-    if (reps !== lastSpoken.current) {
-      const hint =
-        cue !== "good" && cue !== "notVisible"
-          ? `. ${t(`vision.cues.${cue}`)}`
-          : "";
-      const goal =
-        target && reps + adjust === target
-          ? `. ${t("vision.goalReached")}`
-          : "";
-      say(`${reps + adjust}${hint}${goal}`);
-      lastSpoken.current = reps;
-    }
+    const mainVal = st.values[p.counter.metric];
+    setLive({
+      reps: st.reps,
+      quality: q,
+      reason,
+      cue,
+      main: mainVal !== undefined ? Math.round(mainVal) : null,
+      refLeft: st.referenceLeft,
+    });
   };
 
   const onMessage = (e: WebViewMessageEvent) => {
@@ -202,6 +233,8 @@ export default function CameraCheck() {
       s?: string;
       msg?: string;
       ts?: number;
+      w?: number;
+      h?: number;
       lms?: [number, number, number][] | null;
     };
     try {
@@ -214,28 +247,63 @@ export default function CameraCheck() {
       setStatus("error");
       setError(m.msg ?? "");
     }
-    if (m.t === "pose")
+    if (m.t === "pose") {
+      // Seitenverhältnis des Kamerabilds (Breite/Höhe); ohne Angabe Hochformat 3:4 annehmen
+      const aspect = m.w && m.h ? m.w / m.h : 3 / 4;
       onPose(
         m.lms ? m.lms.map(([x, y, v]) => ({ x, y, visibility: v })) : null,
         m.ts ?? Date.now(),
+        aspect,
       );
+    }
   };
 
-  const resetCounters = () => {
-    squat.current = initialSquat();
-    push.current = initialPushup();
+  const resetCounters = (nextMode: "set" | "calibrate" = "set") => {
+    engine.current = initialEngine(
+      nextMode === "calibrate" ? REFERENCE_REPS : 0,
+    );
+    stable.current = initialStable();
     lastSpoken.current = 0;
-    smoothed.current = null;
     setAdjust(0);
-    setLive({ reps: 0, cue: "good", main: null });
+    setLive({
+      reps: 0,
+      quality: "none",
+      reason: "noPerson",
+      cue: null,
+      main: null,
+      refLeft: nextMode === "calibrate" ? REFERENCE_REPS : 0,
+    });
+  };
+
+  const finishCalibration = (st: EngineState) => {
+    Speech.stop();
+    const c = calibrationFrom(profile, st.history);
+    if (c)
+      setSettings({
+        visionCalibrations: {
+          ...(settings.visionCalibrations ?? {}),
+          [profile.id]: c,
+        },
+      });
+    setCalResult(c ?? "failed");
+  };
+
+  const startLive = async (nextMode: "set" | "calibrate") => {
+    const p = permission?.granted ? permission : await requestPermission();
+    if (!p.granted) return;
+    setMode(nextMode);
+    resetCounters(nextMode);
+    setStarted(true);
   };
 
   const endSet = () => {
     Speech.stop();
-    const s =
-      kind === "squat"
-        ? summarizeSquat(squat.current.history, squat.current.reps)
-        : summarizePushup(push.current.history, push.current.reps);
+    if (mode === "calibrate") {
+      finishCalibration(engine.current);
+      return;
+    }
+    const st = engine.current;
+    const s = summarize(profile, st.history, st.dropouts, cal, user);
     setSummary(s);
     if (!settings.visionIntroSeen) setSettings({ visionIntroSeen: true });
     if (s.reps > 0)
@@ -247,12 +315,73 @@ export default function CameraCheck() {
       });
   };
 
+  const setUserTarget = (key: string, v: number | "cal" | null) => {
+    const cur = { ...(settings.visionTargets?.[profile.id] ?? {}) };
+    if (v === null) delete cur[key];
+    else cur[key] = v;
+    setSettings({
+      visionTargets: { ...(settings.visionTargets ?? {}), [profile.id]: cur },
+    });
+  };
+
+  const dateFmt = (iso: string) =>
+    new Date(iso).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB");
+
+  // ---------- Ergebnis der Kalibrierung ----------
+  if (calResult) {
+    return (
+      <Screen
+        eyebrow="RABYFIT VISION"
+        title={t("vision2.calResultTitle")}
+        onBack={() => {
+          setCalResult(null);
+          setStarted(false);
+        }}
+        showHeaderActions={false}
+      >
+        <Card style={{ gap: spacing.sm }}>
+          <T>
+            {calResult === "failed"
+              ? t("vision2.calFailed")
+              : t("vision2.calResultText", {
+                  top: Math.round(calResult.top),
+                  bottom: Math.round(calResult.bottom),
+                  rom: Math.round(calResult.rom),
+                })}
+          </T>
+          <T variant="small" muted>
+            {t("vision2.calExplain")}
+          </T>
+        </Card>
+        <Button
+          title={
+            calResult === "failed" ? t("vision2.calAgain") : t("camera.start")
+          }
+          icon="videocam-outline"
+          onPress={() => {
+            setCalResult(null);
+            startLive(calResult === "failed" ? "calibrate" : "set");
+          }}
+        />
+        <Button
+          title={t("vision.done")}
+          variant="ghost"
+          onPress={() => {
+            setCalResult(null);
+            setStarted(false);
+          }}
+        />
+      </Screen>
+    );
+  }
+
   // ---------- Einstieg ----------
   if (!started) {
     const howKeys =
-      kind === "squat"
+      family === "squat"
         ? ["how1", "how2", "how3", "how4"]
         : ["push1", "push2", "push3", "push4"];
+    const adjustable = profile.targets.filter((x) => x.options.length > 0);
     return (
       <Screen
         eyebrow="RABYFIT VISION"
@@ -264,17 +393,105 @@ export default function CameraCheck() {
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <Chip
               label={t("vision.kinds.squat")}
-              selected={kind === "squat"}
-              onPress={() => setKind("squat")}
+              selected={family === "squat"}
+              onPress={() => setFamily("squat")}
             />
             <Chip
               label={t("vision.kinds.pushup")}
-              selected={kind === "pushup"}
-              onPress={() => setKind("pushup")}
+              selected={family === "pushup"}
+              onPress={() => setFamily("pushup")}
             />
           </View>
         )}
-        <T muted>{t(`vision.intro.${kind}`)}</T>
+        <T muted>{t(`vision.intro.${family}`)}</T>
+
+        <View style={{ gap: spacing.sm }}>
+          <T variant="label" muted>
+            {t("vision2.variant")}
+          </T>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: spacing.sm }}
+          >
+            {activeProfiles(family).map((p) => (
+              <Chip
+                key={p.id}
+                label={p.name[lang]}
+                selected={p.id === profile.id}
+                onPress={() =>
+                  setSettings({
+                    visionProfile: {
+                      ...(settings.visionProfile ?? {}),
+                      [family]: p.id,
+                    },
+                  })
+                }
+              />
+            ))}
+          </ScrollView>
+        </View>
+
+        <Card style={{ gap: spacing.sm }}>
+          <T variant="h3">{t("vision2.calTitle")}</T>
+          <T variant="small" muted>
+            {cal
+              ? t("vision2.calDone", {
+                  date: dateFmt(cal.date),
+                  top: Math.round(cal.top),
+                  rom: Math.round(cal.rom),
+                })
+              : t("vision2.calNone")}
+          </T>
+          <T variant="small" faint>
+            {t("vision2.calExplain")}
+          </T>
+          {Platform.OS !== "web" && (
+            <Button
+              title={cal ? t("vision2.calAgain") : t("vision2.calStart")}
+              variant="ghost"
+              onPress={() => startLive("calibrate")}
+            />
+          )}
+        </Card>
+
+        {adjustable.map((x) => {
+          const cur = user?.[x.key];
+          return (
+            <View key={x.key} style={{ gap: spacing.sm }}>
+              <T variant="label" muted>
+                {t("vision2.targetTitle")} · {t(`vision2.checks.${x.key}`)}
+              </T>
+              <T variant="small" faint>
+                {t(`vision2.targetHint.${x.metric}`)}
+              </T>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: spacing.sm }}
+              >
+                {x.options.map((o) => (
+                  <Chip
+                    key={o}
+                    label={`${fmtTarget(x, o, t("vision2.horizontal"))}${o === x.pilot ? ` · ${t("vision2.pilot")}` : ""}`}
+                    selected={cur === o || (cur === undefined && o === x.pilot)}
+                    onPress={() =>
+                      setUserTarget(x.key, o === x.pilot ? null : o)
+                    }
+                  />
+                ))}
+                {x.fromCalibration && cal?.reference[x.metric] && (
+                  <Chip
+                    label={t("vision2.fromCal")}
+                    selected={cur === "cal"}
+                    onPress={() => setUserTarget(x.key, "cal")}
+                  />
+                )}
+              </ScrollView>
+            </View>
+          );
+        })}
+
         <Card style={{ gap: spacing.md }}>
           {howKeys.map((k, i) => (
             <View key={k} style={{ flexDirection: "row", gap: spacing.md }}>
@@ -342,16 +559,11 @@ export default function CameraCheck() {
           <Button
             title={t("camera.start")}
             icon="videocam-outline"
-            onPress={async () => {
-              const p = permission?.granted
-                ? permission
-                : await requestPermission();
-              if (p.granted) setStarted(true);
-            }}
+            onPress={() => startLive("set")}
           />
         )}
         <T variant="small" faint>
-          {t("vision.provisional")}
+          {t("vision2.disclaimer")}
         </T>
       </Screen>
     );
@@ -360,8 +572,9 @@ export default function CameraCheck() {
   // ---------- Auswertung nach dem Satz ----------
   if (summary) {
     return (
-      <VisionSummary
+      <VisionSummaryView
         summary={summary}
+        profile={profile}
         exerciseId={exerciseId}
         fromWorkout={fromWorkout}
         adjust={adjust}
@@ -371,11 +584,13 @@ export default function CameraCheck() {
           setSummary(null);
         }}
         onDone={() => {
-          if (fromWorkout && summary.reps + adjust > 0)
+          const n = summary.reps - summary.referenceReps + adjust;
+          if (fromWorkout && n > 0)
             publishVision({
               exerciseId,
               setIndex: Number(params.set) || 0,
-              reps: summary.reps + adjust,
+              reps: n,
+              source: "camera",
             });
           router.back();
         }}
@@ -385,9 +600,9 @@ export default function CameraCheck() {
 
   // ---------- Live ----------
   const ampel =
-    quality.q === "good"
+    live.quality === "good"
       ? colors.success
-      : quality.q === "limited"
+      : live.quality === "limited"
         ? BRAND.orange
         : colors.danger;
   const cueText =
@@ -399,11 +614,20 @@ export default function CameraCheck() {
               ? "camera.loadingCamera"
               : "camera.loadingModel",
         ) + (status === "error" ? ` ${error}` : "")
-      : quality.q === "none"
-        ? t(`vision.reasons.${quality.reason}`)
-        : quality.q === "limited"
-          ? t("vision.limited")
-          : t(`vision.cues.${live.cue}`);
+      : live.quality === "none"
+        ? live.reason === "ok" || live.reason === "notSideOn"
+          ? t("vision2.lost")
+          : t(`vision.reasons.${live.reason}`)
+        : live.reason === "notSideOn"
+          ? t("vision2.countOnly")
+          : mode === "calibrate"
+            ? t("vision2.calLive", {
+                n: Math.min(REFERENCE_REPS, live.reps + 1),
+              })
+            : live.cue
+              ? t(`vision2.cues.${live.cue}`)
+              : t("vision2.counting");
+  const shownReps = mode === "calibrate" ? live.reps : live.reps + adjust;
 
   return (
     <View style={{ flex: 1, backgroundColor: BRAND.brown }}>
@@ -423,7 +647,7 @@ export default function CameraCheck() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
-          onPress={() => router.back()}
+          onPress={() => (fromWorkout ? router.back() : setStarted(false))}
           style={styles.round}
         >
           <Ionicons name="close" size={22} color={BRAND.cream} />
@@ -442,17 +666,17 @@ export default function CameraCheck() {
             style={{ color: BRAND.cream, flexShrink: 1 }}
             numberOfLines={1}
           >
-            {exerciseById(exerciseId)?.name[lang]} ·{" "}
-            {t(`vision.view.${VISION_RULES[kind].view}`)}
+            {profile.name[lang]}
+            {mode === "calibrate" ? ` · ${t("vision2.calTitle")}` : ""}
           </T>
         </View>
         <View
           style={styles.pill}
-          accessibilityLabel={t(`vision.quality.${quality.q}`)}
+          accessibilityLabel={t(`vision.quality.${live.quality}`)}
         >
           <View style={[styles.dot, { backgroundColor: ampel }]} />
           <T variant="small" style={{ color: BRAND.cream }}>
-            {t(`vision.quality.${quality.q}`)}
+            {t(`vision.quality.${live.quality}`)}
           </T>
         </View>
       </View>
@@ -466,35 +690,44 @@ export default function CameraCheck() {
             fontFamily: "Inter_700Bold",
           }}
         >
-          {live.reps + adjust}
-          {target ? (
+          {mode === "calibrate"
+            ? `${Math.min(shownReps, REFERENCE_REPS)}`
+            : shownReps}
+          {mode === "calibrate" ? (
+            <T style={{ color: "#B09A85", fontSize: 20 }}>
+              {" "}
+              / {REFERENCE_REPS}
+            </T>
+          ) : target ? (
             <T style={{ color: "#B09A85", fontSize: 20 }}> / {target}</T>
           ) : null}
         </T>
         <T variant="small" style={{ color: "#D4C3AF" }}>
           {t("camera.reps")}
           {live.main !== null
-            ? ` · ${t(`vision.main.${kind}`)} ${live.main}°`
+            ? ` · ${t(`vision.main.${family}`)} ${live.main}°`
             : ""}
         </T>
       </View>
-      <View style={[styles.adjust, { top: insets.top + 150 }]}>
-        {[-1, 1].map((d) => (
-          <Pressable
-            key={d}
-            accessibilityRole="button"
-            accessibilityLabel={t(d < 0 ? "vision.minus" : "vision.plus")}
-            onPress={() => setAdjust((a) => Math.max(-live.reps, a + d))}
-            style={styles.adjustBtn}
-          >
-            <Ionicons
-              name={d < 0 ? "remove" : "add"}
-              size={20}
-              color={BRAND.cream}
-            />
-          </Pressable>
-        ))}
-      </View>
+      {mode === "set" && (
+        <View style={[styles.adjust, { top: insets.top + 150 }]}>
+          {[-1, 1].map((d) => (
+            <Pressable
+              key={d}
+              accessibilityRole="button"
+              accessibilityLabel={t(d < 0 ? "vision.minus" : "vision.plus")}
+              onPress={() => setAdjust((a) => Math.max(-live.reps, a + d))}
+              style={styles.adjustBtn}
+            >
+              <Ionicons
+                name={d < 0 ? "remove" : "add"}
+                size={20}
+                color={BRAND.cream}
+              />
+            </Pressable>
+          ))}
+        </View>
+      )}
       <View style={[styles.privacy, { top: insets.top + 64 }]}>
         <T variant="small" style={{ color: "#D4C3AF", fontSize: 11 }}>
           {t("vision.privacyShort")}
@@ -509,9 +742,7 @@ export default function CameraCheck() {
             styles.cue,
             {
               borderColor:
-                quality.q === "good" && live.cue === "good"
-                  ? colors.success
-                  : ampel,
+                live.quality === "good" && !live.cue ? colors.success : ampel,
             },
           ]}
         >
@@ -570,9 +801,10 @@ export default function CameraCheck() {
   );
 }
 
-/** Technikauswertung nach dem Satz: Einzelbewertungen, kein Prozent-Score. */
-export function VisionSummary({
+/** Auswertung nach dem Satz: Ziel erreicht / Veränderung zur Referenz / nicht messbar. Kein Score, keine Diagnose. */
+export function VisionSummaryView({
   summary,
+  profile,
   exerciseId,
   onAgain,
   onDone,
@@ -580,7 +812,8 @@ export function VisionSummary({
   adjust = 0,
   onAdjust,
 }: {
-  summary: SetSummary;
+  summary: VisionSummary;
+  profile: Profile;
   exerciseId: string;
   onAgain: () => void;
   onDone: () => void;
@@ -588,14 +821,44 @@ export function VisionSummary({
   adjust?: number;
   onAdjust?: (d: number) => void;
 }) {
-  const reps = summary.reps + adjust;
+  const counted = summary.reps - summary.referenceReps;
+  const reps = counted + adjust;
   const { t, lang, colors } = useApp();
   const insets = useSafeAreaInsets();
-  const fmtS = (ms: number) =>
-    (ms / 1000).toLocaleString(lang === "de" ? "de-DE" : "en-GB", {
-      maximumFractionDigits: 1,
-    });
-  const maxB = Math.max(180, ...summary.bottoms);
+  const fmtS = (ms: number | null) =>
+    ms === null
+      ? "–"
+      : (ms / 1000).toLocaleString(lang === "de" ? "de-DE" : "en-GB", {
+          maximumFractionDigits: 1,
+        });
+  const avgTurn = summary.turns.length
+    ? Math.round(
+        summary.turns.reduce((a, b) => a + b, 0) / summary.turns.length,
+      )
+    : null;
+  const maxB = Math.max(180, ...summary.turns);
+  const label = (c: CheckSummary) => {
+    if (c.measured === 0) return t("vision2.notMeasured");
+    if (c.kind === "target")
+      return t("vision2.checkTarget", { ok: c.ok, n: c.measured });
+    if (c.ok < c.measured && c.firstOff)
+      return t("vision2.changedFrom", { n: c.firstOff });
+    return t("vision2.checkChange", { ok: c.ok, n: c.measured });
+  };
+  const sub = (c: CheckSummary) => {
+    if (c.kind === "change")
+      return t(
+        `vision2.basis.${summary.calibrated ? "calibration" : "firstRep"}`,
+      );
+    const tg = profile.targets.find((x) => x.key === c.key);
+    if (!tg || c.limit === undefined) return "";
+    const op = tg.op === "atMost" ? "≤" : "≥";
+    const v =
+      tg.use === "maxAbs"
+        ? `± ${fmtTarget(tg, c.limit, t("vision2.horizontal"))}`
+        : `${op} ${fmtTarget(tg, c.limit, t("vision2.horizontal"))}`;
+    return t(`vision2.limit.${c.source ?? "pilot"}`, { v });
+  };
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
@@ -616,7 +879,7 @@ export function VisionSummary({
         </View>
         <View style={{ gap: 2 }}>
           <T variant="label" muted>
-            {exerciseById(exerciseId)?.name[lang]}
+            {exerciseById(exerciseId)?.name[lang]} · {profile.name[lang]}
           </T>
           <T variant="display">{t("vision.summaryTitle")}</T>
         </View>
@@ -624,14 +887,10 @@ export function VisionSummary({
         <View style={{ flexDirection: "row", gap: spacing.sm }}>
           <Kpi value={String(reps)} label={t("vision.kpiReps")} />
           <Kpi
-            value={summary.avgBottom !== null ? `${summary.avgBottom}°` : "–"}
-            label={t(`vision.kpiBottom.${summary.kind}`)}
-          />
-          <Kpi
-            value={
-              summary.avgDownMs !== null ? `${fmtS(summary.avgDownMs)} s` : "–"
-            }
-            label={t("vision.kpiDown")}
+            value={avgTurn !== null ? `${avgTurn}°` : "–"}
+            label={t(
+              `vision.kpiBottom.${profile.family === "pushup" ? "pushup" : "squat"}`,
+            )}
           />
         </View>
         {onAdjust && (
@@ -644,7 +903,7 @@ export function VisionSummary({
           >
             <T variant="small" muted style={{ flex: 1 }}>
               {adjust
-                ? t("vision.corrected", { counted: summary.reps, n: reps })
+                ? t("vision.corrected", { counted, n: reps })
                 : t("vision.correctHint")}
             </T>
             {[-1, 1].map((d) => (
@@ -664,36 +923,27 @@ export function VisionSummary({
             ))}
           </View>
         )}
-        {summary.rated < summary.reps && (
+        {summary.dropouts > 0 && (
           <T variant="small" muted>
-            {t("vision.ratedOf", { rated: summary.rated, reps: summary.reps })}
+            {t("vision2.dropouts", { n: summary.dropouts })}
           </T>
         )}
 
         <Card style={{ paddingVertical: spacing.xs }}>
           {summary.checks.map((c, i) => {
+            const offTarget = c.measured > 0 && c.ok < c.measured;
             const fg =
-              c.status === "ok"
-                ? colors.recovery
-                : c.status === "hint"
+              c.measured === 0
+                ? colors.textMuted
+                : offTarget
                   ? colors.accentText
-                  : colors.textMuted;
+                  : colors.recovery;
             const bg =
-              c.status === "ok"
-                ? colors.recoverySoft
-                : c.status === "hint"
+              c.measured === 0
+                ? colors.surfaceAlt
+                : offTarget
                   ? colors.accentSoft
-                  : colors.surfaceAlt;
-            const label =
-              c.status === "notMeasured"
-                ? t(
-                    c.key === "kneeTrack"
-                      ? "vision.onlyFront"
-                      : "vision.notMeasured",
-                  )
-                : c.status === "hint" && c.fromRep
-                  ? t("vision.fromRep", { n: c.fromRep })
-                  : t("vision.inRange", { n: c.inRange, total: c.total });
+                  : colors.recoverySoft;
             return (
               <View
                 key={c.key}
@@ -702,13 +952,18 @@ export function VisionSummary({
                   i > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
                 ]}
               >
-                <T style={{ flex: 1 }}>{t(`vision.checks.${c.key}`)}</T>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T>{t(`vision2.checks.${c.key}`)}</T>
+                  <T variant="small" faint>
+                    {sub(c)}
+                  </T>
+                </View>
                 <View style={[styles.status, { backgroundColor: bg }]}>
                   <T
                     variant="small"
                     style={{ color: fg, fontFamily: "Inter_700Bold" }}
                   >
-                    {label}
+                    {label(c)}
                   </T>
                 </View>
               </View>
@@ -716,10 +971,17 @@ export function VisionSummary({
           })}
         </Card>
 
-        {summary.bottoms.length > 0 && (
+        <T variant="small" muted>
+          {t("vision2.tempo", {
+            down: fmtS(summary.avgDownMs),
+            up: fmtS(summary.avgUpMs),
+          })}
+        </T>
+
+        {summary.turns.length > 0 && (
           <Card style={{ gap: spacing.sm }}>
             <T variant="small" muted>
-              {t(`vision.bottomsTitle.${summary.kind}`)}
+              {t("vision2.turnsTitle")}
             </T>
             <View
               style={{
@@ -729,7 +991,7 @@ export function VisionSummary({
                 height: 80,
               }}
             >
-              {summary.bottoms.map((b, i) => (
+              {summary.turns.map((b, i) => (
                 <View
                   key={i}
                   style={{
@@ -742,19 +1004,12 @@ export function VisionSummary({
               ))}
             </View>
             <T variant="small" faint>
-              {t("vision.bottomsHint")}
+              {t("vision2.turnsHint")}
             </T>
           </Card>
         )}
-
-        <View style={[styles.tip, { borderColor: colors.accentText }]}>
-          <T variant="label" accent>
-            {t("vision.tipTitle")}
-          </T>
-          <T variant="h3">{t(`vision.tips.${summary.kind}.${summary.tip}`)}</T>
-        </View>
         <T variant="small" faint>
-          {t("vision.disclaimer")}
+          {t("vision2.disclaimer")}
         </T>
       </ScrollView>
       <View

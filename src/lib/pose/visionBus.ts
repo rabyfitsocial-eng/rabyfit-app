@@ -6,6 +6,8 @@ export type VisionHandoff = {
   exerciseId: string;
   setIndex: number;
   reps: number;
+  /** Herkunft: Kamera. Gewicht wird nie allein wegen der Kamera erhöht. */
+  source?: "camera";
 };
 
 let pending: VisionHandoff | null = null;
