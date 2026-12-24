@@ -82,6 +82,10 @@ export default function Nutrition() {
         ))}
       </View>
 
+      <Row title={t('nutrition.week.title')} hint={t('nutrition.week.hint')} onPress={() => router.push({ pathname: '/food/week', params: { date } })}>
+        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+      </Row>
+
       {back === 0 && (
         <Section title={t('nutrition.water')} action={<T muted>{t('nutrition.waterOf', { n: litres(waterMl), total: litres(WATER_ML) })}</T>}>
           <ProgressBar progress={waterMl / WATER_ML} />
@@ -110,10 +114,15 @@ export default function Nutrition() {
   );
 }
 
+/** Ab fünf Einträgen klappt eine Mahlzeit zu, damit die Seite kurz bleibt */
+const SHORT = 3;
+
 function MealBlock({ meal, entries, onAdd }: { meal: Meal; entries: DiaryEntry[]; onAdd: () => void }) {
   const { t, lang, colors } = useApp();
   const locale = lang === 'de' ? 'de-DE' : 'en-GB';
   const kcal = (n: number) => Math.round(n).toLocaleString(locale);
+  const [open, setOpen] = useState(false);
+  const long = entries.length > SHORT + 1;
   return (
     <View style={[styles.meal, { borderTopColor: colors.line }]}>
       <Pressable
@@ -128,7 +137,7 @@ function MealBlock({ meal, entries, onAdd }: { meal: Meal; entries: DiaryEntry[]
         {entries.length > 0 && <T variant="h3">{kcal(total(entries).kcal)}</T>}
         <Ionicons name="add" size={22} color={colors.accentText} />
       </Pressable>
-      {entries.map((e) => (
+      {(long && !open ? entries.slice(0, SHORT) : entries).map((e) => (
         <Pressable
           key={e.id}
           accessibilityRole="button"
@@ -147,6 +156,19 @@ function MealBlock({ meal, entries, onAdd }: { meal: Meal; entries: DiaryEntry[]
           <View style={{ width: 22 }} />
         </Pressable>
       ))}
+      {long && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+          style={({ pressed }) => [styles.line, { minHeight: 44, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <T variant="small" accent style={{ flex: 1 }}>
+            {open ? t('nutrition.showLess') : t('nutrition.showAll', { n: entries.length })}
+          </T>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accentText} />
+        </Pressable>
+      )}
     </View>
   );
 }

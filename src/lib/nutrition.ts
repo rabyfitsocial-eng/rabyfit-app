@@ -115,6 +115,51 @@ export function recentFoods(diary: DiaryEntry[], limit = 12): { food: Food; gram
   return out;
 }
 
+// ---------- Woche ----------
+export type WeekDay = { date: string; sum: Nutrients; meals: Record<Meal, number> };
+export type EatenFood = { id: string; name: string; count: number; kcal: number };
+
+/** Montag der Woche, in der dieser Tag liegt */
+export function weekStartOf(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return shiftDay(date, -((new Date(y, m - 1, d, 12).getDay() + 6) % 7));
+}
+
+/** Kalorien je Mahlzeit */
+export function kcalByMeal(entries: DiaryEntry[]): Record<Meal, number> {
+  const out: Record<Meal, number> = { breakfast: 0, lunch: 0, dinner: 0, snack: 0 };
+  for (const e of entries) out[e.meal] += portion(e.food.per100, e.grams).kcal;
+  return out;
+}
+
+/** Jedes Lebensmittel einmal, mit Anzahl der Einträge. Die meisten Kalorien zuerst. */
+export function eatenFoods(entries: DiaryEntry[]): EatenFood[] {
+  const map = new Map<string, EatenFood>();
+  for (const { food, grams } of entries) {
+    const f = map.get(food.id) ?? { id: food.id, name: food.name, count: 0, kcal: 0 };
+    f.count += 1;
+    f.kcal += portion(food.per100, grams).kcal;
+    map.set(food.id, f);
+  }
+  return [...map.values()].sort((a, b) => b.kcal - a.kcal);
+}
+
+/** Der Durchschnitt zählt nur Tage mit Einträgen, sonst drücken vergessene Tage den Wert. */
+export function weekSummary(diary: DiaryEntry[], start: string) {
+  const days: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
+    const date = shiftDay(start, i);
+    const own = entriesFor(diary, date);
+    return { date, sum: total(own), meals: kcalByMeal(own) };
+  });
+  const end = shiftDay(start, 6);
+  const entries = diary.filter((e) => e.date >= start && e.date <= end);
+  const loggedDays = new Set(entries.map((e) => e.date)).size;
+  const sum = total(entries);
+  const n = loggedDays || 1;
+  const average: Nutrients = { kcal: sum.kcal / n, protein: sum.protein / n, carbs: sum.carbs / n, fat: sum.fat / n };
+  return { days, entries, loggedDays, average };
+}
+
 // ---------- Tagesziel ----------
 export const BODY_LIMITS = { weightKg: [35, 300], heightCm: [120, 230], age: [16, 100] } as const;
 export const OWN_KCAL = { min: 1200, max: 6000 } as const;

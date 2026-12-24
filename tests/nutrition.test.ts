@@ -14,6 +14,9 @@ import {
   parseAmount,
   putEntry,
   recentFoods,
+  weekStartOf,
+  weekSummary,
+  eatenFoods,
   shiftDay,
   targetsFor,
   total,
@@ -226,4 +229,28 @@ test('Essensfoto: Absagen und Netzfehler', async () => {
   assert.equal(await via(http(429, { error: 'rate_limited' })), 'busy');
   assert.equal(await via(http(502)), 'busy');
   assert.equal(await via({ error: new Error('net') }), 'offline');
+});
+
+test('Woche: Montag als Anfang, Mahlzeiten, Durchschnitt nur aus Tagen mit Einträgen', () => {
+  for (const d of ['2026-12-28', '2026-12-31', '2027-01-03']) assert.equal(weekStartOf(d), '2026-12-28', d);
+  assert.equal(weekStartOf('2027-01-04'), '2027-01-04');
+  const food = (id: string, kcal: number) => ({ id, name: id, source: 'own' as const, per100: { kcal, protein: 10, carbs: 0, fat: 0 } });
+  const e = (id: string, date: string, meal: 'breakfast' | 'dinner', f: string, kcal: number, grams: number) => ({ id, date, meal, food: food(f, kcal), grams });
+  const diary = [
+    e('0', '2026-12-27', 'dinner', 'vorher', 999, 100),
+    e('1', '2026-12-28', 'breakfast', 'apfel', 50, 200),
+    e('2', '2026-12-28', 'dinner', 'nudeln', 150, 200),
+    e('3', '2027-01-03', 'dinner', 'apfel', 50, 100),
+    e('4', '2027-01-04', 'dinner', 'danach', 999, 100),
+  ];
+  const w = weekSummary(diary, '2026-12-28');
+  assert.deepEqual(w.days.map((d) => d.sum.kcal), [400, 0, 0, 0, 0, 0, 50]);
+  assert.deepEqual(w.days[0].meals, { breakfast: 100, lunch: 0, dinner: 300, snack: 0 });
+  assert.equal(w.loggedDays, 2);
+  assert.equal(w.average.kcal, 225);
+  assert.equal(w.average.protein, 25);
+  assert.deepEqual(eatenFoods(w.entries).map((f) => [f.id, f.count, f.kcal]), [['nudeln', 1, 300], ['apfel', 2, 150]]);
+  const none = weekSummary([], '2026-12-28');
+  assert.equal(none.loggedDays, 0);
+  assert.equal(none.average.kcal, 0);
 });
