@@ -48,7 +48,7 @@ export type AdviceReason = 'shortSleepAndForm' | 'shortSleepAndLoad';
  * Empfehlung für heute aus Tagesform, Schlaf und Trainingsbelastung zusammen.
  * Kurzer Schlaf allein ändert nichts. Nur wenn zusätzlich das eigene Befinden oder die Belastung
  * nicht gut ist, wird aus „wie geplant“ ein „etwas leichter“. Mehr als das bewirkt er nie.
- * VORLÄUFIG, wartet auf Ramys fachliche Freigabe.
+ * Regel von Ramy am 25.12.2026 freigegeben.
  */
 export function adviceToday(
   c: Pick<CheckIn, 'form' | 'sleep' | 'muscles' | 'load'>,

@@ -182,7 +182,7 @@ export function summarizeSleep(all: SleepEntry[], period: SleepPeriod, day: stri
 }
 
 // ---------- Tagesform ----------
-/** VORLÄUFIG, wartet auf Ramys fachliche Freigabe */
+/** Werte von Ramy am 25.12.2026 freigegeben */
 export const SLEEP_RULE = {
   /** Ab so vielen Minuten unter dem eigenen Üblichen gilt der Schlaf als deutlich kürzer */
   shorterBy: 90,
