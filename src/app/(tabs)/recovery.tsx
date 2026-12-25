@@ -1,17 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { BodyMap } from '@/components/BodyMap';
 import { ExerciseList } from '@/components/ExerciseList';
-import { ReadinessRing } from '@/components/ReadinessRing';
-import { Button, Card, Fold, Row, Screen, T } from '@/components/ui';
+import { Button, Fold, Lead, ProgressBar, Row, ScaleStep, Screen, Section, Slashes, T } from '@/components/ui';
 import { catalogById } from '@/lib/catalog';
 import { EXERCISES } from '@/lib/exercises';
 import { nextPlanDay } from '@/lib/planGenerator';
 import { adviceFor, checkInFor, localDay, readinessLevel, readinessScore, recentMuscleLoad, type CheckIn } from '@/lib/readiness';
 import { useApp } from '@/state/AppState';
-import { radius, spacing } from '@/theme/colors';
+import { spacing } from '@/theme/colors';
 
 type Key = 'form' | 'sleep' | 'muscles' | 'load';
 const KEYS: Key[] = ['form', 'sleep', 'muscles', 'load'];
@@ -37,20 +36,14 @@ export default function Recovery() {
   };
 
   return (
-    <Screen eyebrow={t('areas.recoveryEyebrow')} title={t('tabs.recovery')}>
+    <Screen area={t('tabs.recovery')}>
       {showForm ? (
-        <Card style={{ gap: spacing.lg }}>
-          <View style={{ gap: spacing.xs }}>
-            <T variant="h2">{t('recovery.checkTitle')}</T>
-            <T variant="small" muted>
-              {t('recovery.checkText')}
-            </T>
-          </View>
+        <Lead label={t('recovery.score')} title={t('recovery.checkTitle')} text={t('recovery.checkText')}>
           {KEYS.map((k) => (
             <Rating key={k} k={k} value={draft[k]} onChange={(v) => setDraft((d) => ({ ...d, [k]: v }))} />
           ))}
           <Button title={t('recovery.save')} onPress={save} disabled={!complete} />
-        </Card>
+        </Lead>
       ) : (
         <Result
           c={today!}
@@ -63,24 +56,23 @@ export default function Recovery() {
       )}
 
       {recent.length > 0 && (
-        <Card style={{ alignItems: 'center', gap: spacing.sm }}>
-          <View style={{ flexDirection: 'row', gap: spacing.lg }}>
+        <Section title={t('bodymap.recentTitle')}>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.xl }}>
             {(['front', 'back'] as const).map((v) => (
               <BodyMap key={v} view={v} height={300} highlight={loadMap} onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })} />
             ))}
           </View>
-          <T variant="small" muted>
-            {t('bodymap.recentTitle')}
-          </T>
-        </Card>
+        </Section>
       )}
 
-      <View>
+      <Section title={t('areas.recoveryEyebrow')}>
+        <View>
         <Row title={t('today.officeBreak')} hint={t('today.officeBreakText')} onPress={() => router.push('/office-break')} />
         <Fold title={t('areas.mobility')} value={t('today.exercises', { count: mobility.length })}>
           <ExerciseList ids={mobility} />
         </Fold>
-      </View>
+        </View>
+      </Section>
 
       <T variant="small" faint>
         {t('recovery.disclaimer')}
@@ -90,35 +82,14 @@ export default function Recovery() {
 }
 
 function Rating({ k, value, onChange }: { k: Key; value?: number; onChange: (v: number) => void }) {
-  const { t, colors } = useApp();
+  const { t } = useApp();
   return (
     <View style={{ gap: spacing.sm }}>
       <T variant="h3">{t(`recovery.${k}`)}</T>
-      <View style={{ flexDirection: 'row', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t(`recovery.${k}`)}>
-        {[1, 2, 3, 4, 5].map((v) => {
-          const sel = value === v;
-          return (
-            <Pressable
-              key={v}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: sel }}
-              accessibilityLabel={`${t(`recovery.${k}`)} ${v}`}
-              onPress={() => onChange(v)}
-              style={{
-                flex: 1,
-                height: 48,
-                borderRadius: radius.md,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: sel ? colors.recovery : colors.surfaceAlt,
-              }}
-            >
-              <T variant="h3" style={{ color: sel ? colors.bg : colors.text }}>
-                {v}
-              </T>
-            </Pressable>
-          );
-        })}
+      <View style={{ flexDirection: 'row' }} accessibilityRole="radiogroup" accessibilityLabel={t(`recovery.${k}`)}>
+        {[1, 2, 3, 4, 5].map((v) => (
+          <ScaleStep key={v} label={String(v)} accessibilityLabel={`${t(`recovery.${k}`)} ${v}`} selected={value === v} onPress={() => onChange(v)} />
+        ))}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <T variant="small" faint>
@@ -133,21 +104,23 @@ function Rating({ k, value, onChange }: { k: Key; value?: number; onChange: (v: 
 }
 
 function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; /** Fehlt, solange es keinen Plan gibt */ onTrain?: (light: boolean) => void }) {
-  const { t, colors, lang, logs } = useApp();
+  const { t, lang, logs } = useApp();
   const score = readinessScore(c);
   const advice = adviceFor(c);
   // Heute schon trainiert? Dann keine erneute Trainingsaufforderung
   const trainedToday = logs.some((l) => localDay(new Date(l.date)) === localDay());
   const avg = ((c.form + c.sleep + c.muscles + c.load) / 4).toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 });
   return (
-    <View style={{ gap: spacing.md }}>
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
-        <ReadinessRing score={score} label={t('recovery.score')} size={124} />
-        <View style={{ flex: 1, gap: spacing.sm }}>
-          <T variant="h2">{t(`recovery.levels.${readinessLevel(score)}`)}</T>
-          <T muted>{trainedToday ? t('recovery.advice.doneToday') : !onTrain ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`)}</T>
-        </View>
-      </Card>
+    <Lead
+      label={t('recovery.score')}
+      title={t(`recovery.levels.${readinessLevel(score)}`)}
+      text={trainedToday ? t('recovery.advice.doneToday') : !onTrain ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`)}
+    >
+      {/* Zehn Striche für 0 bis 100 */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }} accessible accessibilityLabel={`${t('recovery.score')} ${score}`}>
+        <T variant="number">{score}</T>
+        <Slashes done={Math.round(score / 10)} total={10} height={28} />
+      </View>
       {trainedToday || !onTrain || advice === 'recover' ? (
         <Button title={t('recovery.startMobility')} onPress={() => router.push('/office-break')} />
       ) : (
@@ -162,16 +135,14 @@ function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; /** Fe
               </T>
               <T variant="small">{c[k]}/5</T>
             </View>
-            <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.line }}>
-              <View style={{ width: `${c[k] * 20}%`, height: 4, borderRadius: 2, backgroundColor: colors.recovery }} />
-            </View>
+            <ProgressBar progress={c[k] / 5} />
           </View>
         ))}
         <T variant="small" muted>
           {t('recovery.whyText', { score, avg })}
         </T>
-        <Button title={t('recovery.edit')} variant="ghost" onPress={onEdit} />
+        <Button title={t('recovery.edit')} variant="secondary" onPress={onEdit} />
       </Fold>
-    </View>
+    </Lead>
   );
 }

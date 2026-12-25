@@ -1,10 +1,10 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Logo } from '@/components/Logo';
-import { Button, Card, Chip, Divider, Metric, Screen, Section, T } from '@/components/ui';
+import { Button, Card, Chip, Divider, Metric, Row, Screen, Section, T } from '@/components/ui';
 import { APP_NAME } from '@/config/brand';
 import { DEFAULT_WEIGHT_STEPS } from '@/lib/training';
 import { useApp } from '@/state/AppState';
@@ -52,12 +52,12 @@ export default function Profile() {
               ? ` · ${profile.sportDetail ? t(`sportDetails.${profile.sportDetail}`) : t(`sportCategories.${profile.sportCategory}`)}`
               : ''}
           </T>
-          <Button title={t('profile.editProfile')} variant="ghost" onPress={() => router.push('/onboarding')} />
+          <Button title={t('profile.editProfile')} variant="secondary" onPress={() => router.push('/onboarding')} />
         </Card>
       )}
 
       <Section title={t('profile.settings')}>
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <T variant="h3">{t('profile.language')}</T>
           <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
             <Chip label={t('profile.system')} selected={settings.language === 'system'} onPress={() => setSettings({ language: 'system' })} />
@@ -71,20 +71,13 @@ export default function Profile() {
             <Chip label={t('profile.dark')} selected={settings.theme === 'dark'} onPress={() => setSettings({ theme: 'dark' })} />
             <Chip label={t('profile.light')} selected={settings.theme === 'light'} onPress={() => setSettings({ theme: 'light' })} />
           </View>
-          <Divider />
-          <Pressable accessibilityRole="switch" accessibilityState={{ checked: settings.vision !== false }} onPress={() => setSettings({ vision: settings.vision === false })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T variant="h3">{t('vision.settingTitle')}</T>
-                <T variant="small" muted>
-                  {t('vision.settingText')}
-                </T>
-              </View>
-              <T variant="label" accent>
-                {settings.vision !== false ? t('vision.on') : t('vision.off')}
-              </T>
-            </View>
-          </Pressable>
+          <Row
+            title={t('vision.settingTitle')}
+            hint={t('vision.settingText')}
+            value={settings.vision !== false ? t('vision.on') : t('vision.off')}
+            checked={settings.vision !== false}
+            onPress={() => setSettings({ vision: settings.vision === false })}
+          />
           {visionSets.length > 0 && <Button title={t('vision.clearData', { n: visionSets.length })} variant="ghost" onPress={clearVisionSets} />}
           {STEP_EQUIPMENT.some((q) => profile?.equipment.includes(q)) && (
             <>
@@ -113,20 +106,20 @@ export default function Profile() {
               })}
             </>
           )}
-        </Card>
+        </View>
       </Section>
 
       {cloudAvailable && (
         <Section title={t('account.title')}>
-          <Card style={{ gap: spacing.md }}>
+          <View style={{ gap: spacing.md }}>
             <T muted>{account ? `${t('account.signedInAs')} ${account.email}` : t('account.profileNone')}</T>
             <Button title={account ? t('account.manage') : t('account.create')} variant="secondary" onPress={() => router.push('/account')} />
-          </Card>
+          </View>
         </Section>
       )}
 
       <Section title={t('health.profileTitle')}>
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <T muted>
             {profile?.health
               ? t('health.profileSaved', { date: new Date(profile.health.consentAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })
@@ -140,11 +133,11 @@ export default function Profile() {
               onPress={deleteHealth}
             />
           ) : null}
-        </Card>
+        </View>
       </Section>
 
       <Section title={t('profile.data')}>
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           {profile?.consentAt ? (
             <T muted>{t('profile.consentGiven', { date: new Date(profile.consentAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })}</T>
           ) : null}
@@ -152,26 +145,26 @@ export default function Profile() {
             <>
               <T>{t(account ? 'profile.revokeConfirmCloud' : 'profile.revokeConfirm')}</T>
               {failedText}
-              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
-                <Button title={t('profile.revokeConsent')} variant="danger" disabled={busy} onPress={wipe} style={{ flex: 1 }} />
+              <View>
+                <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} />
+                <Button title={t('profile.revokeConsent')} variant="danger" disabled={busy} onPress={wipe} />
               </View>
             </>
           ) : (
             <Button title={t('profile.revokeConsent')} variant="secondary" onPress={() => setConfirm('revoke')} />
           )}
-        </Card>
+        </View>
       </Section>
 
       {confirm === 'delete' ? (
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <T>{account ? t('profile.deleteConfirmCloud', { email: account.email }) : t('profile.deleteConfirm')}</T>
           {failedText}
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
-            <Button title={t('profile.deleteData')} variant="danger" disabled={busy} onPress={wipe} style={{ flex: 1 }} />
+          <View>
+            <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} />
+            <Button title={t('profile.deleteData')} variant="danger" disabled={busy} onPress={wipe} />
           </View>
-        </Card>
+        </View>
       ) : (
         <Button title={t('profile.deleteData')} variant="danger" onPress={() => setConfirm('delete')} />
       )}

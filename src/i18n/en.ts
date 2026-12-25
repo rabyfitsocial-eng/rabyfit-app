@@ -137,6 +137,7 @@ export const en: Dictionary = {
     },
   },
   vision: {
+    options: 'Settings',
     goalReached: 'Target reached',
     minus: 'One rep less',
     plus: 'One rep more',
@@ -629,6 +630,7 @@ export const en: Dictionary = {
   },
   sex: { male: 'Male', female: 'Female', unspecified: 'Prefer not to say' },
   today: {
+    yourDay: 'Your day',
     nextWorkout: 'Your next workout',
     weekGoal: '{{done}} of {{total}} this week',
     doneToday: 'Done for today. Strong!',
@@ -636,6 +638,8 @@ export const en: Dictionary = {
       moreReps: '{{name}}: one more rep today.',
       moreWeight: '{{name}}: a little more weight today.',
       moreTime: '{{name}}: 5 seconds longer today.',
+      confirm: '{{name}}: repeat last time’s weight today.',
+      rirNeeded: '{{name}}: rate your effort after the set so the weight can go up.',
     },
     newWeek: 'New week, fresh start. Your next workout is waiting.',
     deload: 'Easy week: 1 set less per exercise.',
@@ -705,12 +709,13 @@ export const en: Dictionary = {
     loadJump: 'Much more than usual. Better to increase step by step.',
   },
   training: {
+    exercises: 'Exercises',
+    more: 'Plan and exercises',
     days: '{{n}} sessions',
     perWeek: '{{n}} sessions per week',
     yourPlan: 'Your plan',
     week: 'Week {{n}}',
     day: 'Day {{n}}',
-    more: 'More',
     regenerate: 'Rebuild plan',
     regenerated: 'New plan created.',
     athletics: 'Athletics',
@@ -766,6 +771,8 @@ export const en: Dictionary = {
     saved: 'Saved.',
   },
   nutrition: {
+    mealsTitle: 'Meals',
+    overview: 'Week, goal, water',
     title: 'Nutrition',
     protein: 'Protein',
     carbs: 'Carbs',
@@ -919,6 +926,10 @@ export const en: Dictionary = {
     hide: 'Hide movement',
   },
   progress: {
+    gainLabel: 'Biggest gain in the last 8 weeks',
+    start: 'After your first workout you will see here what changes.',
+    nextWorkout: 'Start next workout',
+    detailsTitle: 'Details',
     more: 'Volume and readiness',
     title: 'Progress',
     gain: {

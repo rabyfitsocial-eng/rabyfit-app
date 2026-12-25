@@ -144,7 +144,7 @@ export default function PhotoFood() {
               {t('nutrition.badAmount')}
             </T>
           )}
-          {live && <Button title={t('nutrition.save')} icon="checkmark" disabled={!valid || busy} onPress={save} />}
+          {live && <Button title={t('nutrition.save')} disabled={!valid || busy} onPress={save} />}
           <T variant="small" muted>
             {t('nutrition.photoEstimate')}
           </T>
@@ -189,8 +189,8 @@ export default function PhotoFood() {
       )}
 
       <View style={{ gap: spacing.md }}>
-        <Button title={t(photo ? 'nutrition.photoAgain' : 'nutrition.photoTake')} icon="camera-outline" variant={photo ? 'ghost' : 'primary'} disabled={busy} onPress={() => void take('camera')} />
-        <Button title={t('nutrition.photoPick')} icon="image-outline" variant={photo ? 'ghost' : 'secondary'} disabled={busy} onPress={() => void take('library')} />
+        <Button title={t(photo ? 'nutrition.photoAgain' : 'nutrition.photoTake')} variant={photo ? 'ghost' : 'primary'} disabled={busy} onPress={() => void take('camera')} />
+        <Button title={t('nutrition.photoPick')} variant={photo ? 'ghost' : 'secondary'} disabled={busy} onPress={() => void take('library')} />
       </View>
     </Screen>
   );

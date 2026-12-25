@@ -84,7 +84,7 @@ export default function ScanFood() {
           {Platform.OS !== 'web' && <Button title={t('nutrition.scanSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />}
         </View>
       ) : (
-        <Button title={t('nutrition.scanAllow')} icon="camera-outline" onPress={() => void ask()} />
+        <Button title={t('nutrition.scanAllow')} onPress={() => void ask()} />
       )}
 
       {otherQr && !problem && !busy && <T>{t('nutrition.scanOtherQr')}</T>}

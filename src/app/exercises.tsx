@@ -10,7 +10,7 @@ import {
 } from "react-native";
 
 import { ExerciseRow } from "@/components/ExerciseRow";
-import { Chip, Screen, T } from "@/components/ui";
+import { Button, Chip, Screen, T } from "@/components/ui";
 import {
   filterExercises,
   sortExercises,
@@ -23,7 +23,7 @@ import type { Equipment } from "@/lib/exercises";
 import { useCatalog } from "@/lib/exerciseStore";
 import { MUSCLE_GROUPS } from "@/lib/muscles";
 import { useApp } from "@/state/AppState";
-import { font, radius, spacing } from "@/theme/colors";
+import { font, noOutline, spacing } from "@/theme/colors";
 
 const GOALS: CatalogGoal[] = [
   "strength",
@@ -94,7 +94,7 @@ export default function Exercises() {
         <View
           style={[
             styles.search,
-            { backgroundColor: colors.surface, borderColor: colors.line },
+            { borderBottomColor: colors.rule },
           ]}
         >
           <Ionicons name="search" size={18} color={colors.textMuted} />
@@ -104,7 +104,7 @@ export default function Exercises() {
             placeholder={t("library.search")}
             placeholderTextColor={colors.textFaint}
             accessibilityLabel={t("library.search")}
-            style={[font.body, { flex: 1, color: colors.text, padding: 0 }]}
+            style={[font.body, { flex: 1, color: colors.text, padding: 0, ...noOutline }]}
           />
         </View>
         <View
@@ -114,31 +114,11 @@ export default function Exercises() {
             gap: spacing.sm,
           }}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
+          <Chip
+            label={`${t("library.filter")}${active ? ` · ${active}` : ""}`}
+            selected={open || active > 0}
             onPress={() => setOpen(!open)}
-            style={[
-              styles.filterBtn,
-              {
-                backgroundColor: active ? colors.text : colors.surface,
-                borderColor: active ? colors.text : colors.line,
-              },
-            ]}
-          >
-            <Ionicons
-              name="options-outline"
-              size={16}
-              color={active ? colors.bg : colors.text}
-            />
-            <T
-              variant="small"
-              style={{ color: active ? colors.bg : colors.text }}
-            >
-              {t("library.filter")}
-              {active ? ` · ${active}` : ""}
-            </T>
-          </Pressable>
+          />
           {active > 0 && (
             <Pressable
               accessibilityRole="button"
@@ -262,15 +242,11 @@ export default function Exercises() {
             ))
         )}
         {results.length > shown && (
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            title={t("library.more", { n: results.length - shown })}
+            variant="secondary"
             onPress={() => setShown((n) => n + PAGE)}
-            style={[styles.more, { borderColor: colors.line }]}
-          >
-            <T variant="small">
-              {t("library.more", { n: results.length - shown })}
-            </T>
-          </Pressable>
+          />
         )}
       </View>
     </Screen>
@@ -306,23 +282,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     height: 52,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  more: {
-    alignItems: "center",
-    paddingVertical: spacing.md,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-  },
-  filterBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    height: 40,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.sm,
-    borderWidth: 1,
+    borderBottomWidth: 1,
   },
 });

@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -20,7 +19,7 @@ import {
   type TestResult,
 } from '@/lib/levelTest';
 import { useApp } from '@/state/AppState';
-import { font, radius, spacing } from '@/theme/colors';
+import { font, noOutline, spacing } from '@/theme/colors';
 
 type Phase = { kind: 'intro' } | { kind: 'test'; index: number } | { kind: 'result' };
 
@@ -170,7 +169,6 @@ export default function LevelTest() {
       {!saved ? (
         <Button
           title={t('levelTest.apply')}
-          icon="checkmark"
           disabled={!results.length}
           onPress={() => {
             saveLevelTest({ date: new Date().toISOString(), results, skipped: [...skipped, ...userSkipped], level });
@@ -199,7 +197,7 @@ function RatingBar({ rating }: { rating: Rating }) {
   return (
     <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
       {[1, 2, 3].map((i) => (
-        <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= rating ? colors.fitness : colors.surfaceAlt }} />
+        <View key={i} style={{ flex: 1, height: 4, backgroundColor: i <= rating ? colors.accent : colors.line }} />
       ))}
       <T variant="label" muted style={{ width: 70, textAlign: 'right' }}>
         {t(`levelTest.rating.${rating}`)}
@@ -225,7 +223,7 @@ function NumberField({ label, value, onChange }: { label: string; value?: number
         }}
         placeholder="0"
         placeholderTextColor={colors.textFaint}
-        style={[font.number, { color: colors.text, backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.lg, height: 64 }]}
+        style={[font.number, { color: colors.text, borderBottomWidth: 1, borderBottomColor: colors.rule, height: 64, ...noOutline }]}
       />
     </View>
   );
@@ -244,13 +242,13 @@ function Countdown({ seconds }: { seconds: number }) {
   const done = left <= 0;
   return (
     <Card style={{ alignItems: 'center', gap: spacing.md }}>
-      <T variant="hero" style={{ color: done ? colors.fitness : colors.text }}>
+      <T variant="hero" style={{ color: done ? colors.accentText : colors.text }}>
         {left}
       </T>
       <T variant="small" muted>
         {done ? t('levelTest.timeUp') : running ? t('levelTest.countRunning') : t('levelTest.countReady')}
       </T>
-      {!running && !done && <Button title={t('levelTest.startTimer')} icon="play" onPress={() => setRunning(true)} />}
+      {!running && !done && <Button title={t('levelTest.startTimer')} onPress={() => setRunning(true)} />}
       {done && (
         <Pressable onPress={() => { setLeft(seconds); setRunning(false); }}>
           <T variant="label" accent>
@@ -264,7 +262,7 @@ function Countdown({ seconds }: { seconds: number }) {
 
 /** Stoppuhr für Halteübungen */
 function Stopwatch({ max, onStop }: { max: number; onStop: (s: number) => void }) {
-  const { t, colors } = useApp();
+  const { t } = useApp();
   const [start, setStart] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [last, setLast] = useState(0);
@@ -289,7 +287,6 @@ function Stopwatch({ max, onStop }: { max: number; onStop: (s: number) => void }
       {start ? (
         <Button
           title={t('levelTest.stop')}
-          icon="stop"
           onPress={() => {
             stopped.current = true;
             onStop(elapsed);
@@ -300,7 +297,6 @@ function Stopwatch({ max, onStop }: { max: number; onStop: (s: number) => void }
       ) : (
         <Button
           title={t('levelTest.startTimer')}
-          icon="play"
           variant="secondary"
           onPress={() => {
             stopped.current = false;
@@ -310,7 +306,6 @@ function Stopwatch({ max, onStop }: { max: number; onStop: (s: number) => void }
         />
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Ionicons name="information-circle-outline" size={16} color={colors.textFaint} />
         <T variant="label" faint>
           {t('levelTest.stopHint')}
         </T>

@@ -1,11 +1,10 @@
 import { router } from "expo-router";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 
-import { FigureHero } from "@/components/FigureHero";
 import { NoPlanCard } from "@/components/NoPlanCard";
 import { NoticeCard } from "@/components/NoticeCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
-import { Button, Row, Screen, Slashes, T } from "@/components/ui";
+import { Button, Lead, Row, Screen, Section, Slashes, T } from "@/components/ui";
 import { FEATURES } from "@/config/features";
 import { exerciseById } from "@/lib/exercises";
 import { entriesFor, targetsFor, total } from "@/lib/nutrition";
@@ -32,9 +31,10 @@ export function greetingKey(hour: number) {
 }
 
 export default function Today() {
-  const { t, lang, plan, profile, logs, checkins, settings, notice, nutrition } = useApp();
+  const { t, lang, plan, profile, logs, checkins, settings, nutrition } = useApp();
   const draft = useWorkoutDraft();
-  const { height } = useWindowDimensions();
+  // Ein angefangenes Training hat Vorrang: Dann ist „Fortsetzen“ der Hauptknopf
+  const unfinished = !!draft && doneSets(draft) > 0;
   const checkIn = checkInFor(checkins);
   if (!profile) return null;
 
@@ -56,55 +56,52 @@ export default function Today() {
   });
   const deload = !!plan && isDeloadWeek(plan, profile, now);
   const freshWeek = week.length === 0 && logs.length > 0;
-  // Hinweise und offene Trainings brauchen Platz: dann rückt der Text höher ins Bild
-  const busy = !day || !!notice || (!!draft && doneSets(draft) > 0);
-  const figureSpace = busy ? 150 : Math.max(180, Math.min(340, height - 520));
-
   // Begründete Steigerung: die erste Übung, die heute schwerer wird als letztes Mal
   const step = day?.exercises
     .map((e) => ({ e, s: suggestNext(e, lastSetsFor(logs, e.exerciseId)) }))
     .find(({ s }) => s.reason !== "first" && s.reason !== "hold");
 
   return (
-    <Screen
-      hero={
-        <FigureHero figure="back" width={1.64} left={-0.3} top={-0.03} textAt={figureSpace + 20} />
-      }
-    >
-      <View style={{ height: figureSpace }} />
+    <Screen area={t("tabs.today")}>
       <NoticeCard />
       <OpenWorkoutCard />
       {!day ? (
         <NoPlanCard />
       ) : (
-        <View style={{ gap: spacing.lg }}>
-          <View style={{ gap: spacing.sm }}>
-            <T variant="label" muted>
-              {greeting} · {dateLabel}
-            </T>
-            <T variant="hero">{day.title[lang]}</T>
-            <T muted>
-              {doneToday ? `${t("today.doneToday")} ` : ""}
-              {`${t("today.exercises", { count: day.exercises.length })}, ${t("today.duration", { min: day.minutes })}`.replace(/\.?$/, ".")}
-              {step && !doneToday
-                ? ` ${t(`today.step.${step.s.reason}`, { name: exerciseById(step.e.exerciseId)?.name[lang] ?? "" })}`
-                : ""}
-            </T>
-            {freshWeek && !doneToday && <T muted>{t("today.newWeek")}</T>}
-            {day.note && (
-              <T variant="small" muted>
-                {day.note[lang]}
-              </T>
-            )}
-            {deload && (
-              <T variant="small" accent>
-                {t("today.deload")}
-              </T>
-            )}
-          </View>
+        <Lead
+          label={`${greeting} · ${dateLabel}`}
+          title={day.title[lang]}
+          text={`${doneToday ? `${t("today.doneToday")} ` : ""}${`${t("today.exercises", { count: day.exercises.length })}, ${t("today.duration", { min: day.minutes })}`.replace(/\.?$/, ".")}`}
+        >
+          {((!doneToday && (step || freshWeek)) || day.note || deload) && (
+            <View style={{ gap: spacing.xs }}>
+              {step && !doneToday && (
+                <T>
+                  {t(`today.step.${step.s.reason}`, {
+                    name: exerciseById(step.e.exerciseId)?.name[lang] ?? "",
+                  })}
+                </T>
+              )}
+              {freshWeek && !doneToday && (
+                <T variant="small" muted>
+                  {t("today.newWeek")}
+                </T>
+              )}
+              {day.note && (
+                <T variant="small" muted>
+                  {day.note[lang]}
+                </T>
+              )}
+              {deload && (
+                <T variant="small" muted>
+                  {t("today.deload")}
+                </T>
+              )}
+            </View>
+          )}
           <Button
             title={t("today.start")}
-            variant={doneToday ? "secondary" : "primary"}
+            variant={doneToday || unfinished ? "secondary" : "primary"}
             onPress={() =>
               router.push({
                 pathname: "/workout/[day]",
@@ -112,10 +109,10 @@ export default function Today() {
               })
             }
           />
-        </View>
+        </Lead>
       )}
 
-      <View>
+      <Section title={t("today.yourDay")}>
         <Row
           title={t("today.readinessTile")}
           value={
@@ -161,7 +158,7 @@ export default function Today() {
             onPress={() => router.push("/camera")}
           />
         )}
-      </View>
+      </Section>
     </Screen>
   );
 }

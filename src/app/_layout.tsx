@@ -23,7 +23,7 @@ function RootNavigator() {
       <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg }}>
         <T variant="h1">{t('notice.loadFailed.title')}</T>
         <T muted>{t('notice.loadFailed.text')}</T>
-        <Button title={t('notice.loadFailed.button')} icon="refresh" onPress={retryLoad} />
+        <Button title={t('notice.loadFailed.button')} onPress={retryLoad} />
       </View>
     );
   if (!ready || !fontsLoaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
@@ -37,7 +37,7 @@ function RootNavigator() {
       background: colors.bg,
       card: colors.surface,
       text: colors.text,
-      border: colors.border,
+      border: colors.line,
     },
   };
 

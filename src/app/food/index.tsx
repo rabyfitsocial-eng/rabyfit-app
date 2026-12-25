@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Row, Screen, Section, T } from '@/components/ui';
 import { FEATURES } from '@/config/features';
@@ -10,7 +10,7 @@ import { readDate, readMeal, type FoodParams } from '@/lib/foodNav';
 import { searchFoods, toFood } from '@/lib/foodSearch';
 import { mealForHour, portion, recentFoods, type Food } from '@/lib/nutrition';
 import { todayKey, useApp } from '@/state/AppState';
-import { font, spacing } from '@/theme/colors';
+import { font, noOutline, spacing } from '@/theme/colors';
 
 /** Lebensmittel finden: suchen, scannen, selbst eingeben oder etwas von neulich nehmen */
 export default function FoodSearch() {
@@ -28,15 +28,17 @@ export default function FoodSearch() {
   const pick = (food: Food, grams?: number) =>
     router.push({ pathname: '/food/portion', params: { date, meal, food: JSON.stringify(food), ...(grams ? { grams: String(grams) } : {}) } });
 
-  const ways = [
-    { path: '/food/scan', icon: 'barcode-outline', title: t('nutrition.quick.scan'), label: t('nutrition.scan') },
-    ...(FEATURES.mealPhoto ? [{ path: '/food/photo', icon: 'camera-outline', title: t('nutrition.quick.photo'), label: t('nutrition.photo') } as const] : []),
-    { path: '/food/own', icon: 'create-outline', title: t('nutrition.own'), label: t('nutrition.own') },
-  ] as const;
+  const wayList = (
+    <View>
+      <Row title={t('nutrition.scan')} onPress={() => router.push({ pathname: '/food/scan', params: { date, meal } })} />
+      {FEATURES.mealPhoto && <Row title={t('nutrition.photo')} onPress={() => router.push({ pathname: '/food/photo', params: { date, meal } })} />}
+      <Row title={t('nutrition.own')} onPress={() => router.push({ pathname: '/food/own', params: { date, meal } })} />
+    </View>
+  );
 
   return (
     <Screen eyebrow={t(`nutrition.meals.${meal}`)} title={t('nutrition.add')} showHeaderActions={false} onBack={() => router.back()}>
-      <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+      <View style={[styles.search, { borderBottomColor: colors.rule }]}>
         <Ionicons name="search" size={18} color={colors.textMuted} />
         <TextInput
           value={query}
@@ -46,26 +48,11 @@ export default function FoodSearch() {
           placeholder={t('nutrition.search')}
           placeholderTextColor={colors.textFaint}
           accessibilityLabel={t('nutrition.search')}
-          style={[font.body, { flex: 1, color: colors.text, padding: 0 }]}
+          style={[font.body, { flex: 1, color: colors.text, padding: 0, ...noOutline }]}
         />
       </View>
 
-      <View style={[styles.quick, { borderColor: colors.line }]}>
-        {ways.map((w, i) => (
-          <Pressable
-            key={w.path}
-            accessibilityRole="button"
-            accessibilityLabel={w.label}
-            onPress={() => router.push({ pathname: w.path, params: { date, meal } })}
-            style={({ pressed }) => [styles.way, i > 0 && { borderLeftWidth: 1, borderLeftColor: colors.line }, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Ionicons name={w.icon} size={24} color={colors.accentText} />
-            <T variant="label" style={{ textAlign: 'center' }}>
-              {w.title}
-            </T>
-          </Pressable>
-        ))}
-      </View>
+      {!typed && wayList}
 
       {typed ? (
         hits.length ? (
@@ -95,6 +82,8 @@ export default function FoodSearch() {
         <T muted>{t('nutrition.startHint')}</T>
       )}
 
+      {typed && wayList}
+
       <T variant="small" faint>
         {t('nutrition.credit')}
       </T>
@@ -103,7 +92,5 @@ export default function FoodSearch() {
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, paddingHorizontal: spacing.lg, borderWidth: 1 },
-  quick: { flexDirection: 'row', borderBottomWidth: 1 },
-  way: { flex: 1, alignItems: 'center', gap: spacing.xs, minHeight: 72, paddingBottom: spacing.lg, paddingHorizontal: spacing.xs },
+  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, borderBottomWidth: 1 },
 });

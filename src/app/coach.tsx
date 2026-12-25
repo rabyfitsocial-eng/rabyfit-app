@@ -9,7 +9,7 @@ import { Chip, IconButton, T } from '@/components/ui';
 import { askCoach, coachIsLive } from '@/lib/coach';
 import type { ChatMessage } from '@/lib/types';
 import { useApp } from '@/state/AppState';
-import { font, radius, spacing } from '@/theme/colors';
+import { font, spacing } from '@/theme/colors';
 
 const CHIP_KEYS = ['shorter', 'pregame', 'sore', 'explosive'] as const;
 
@@ -48,7 +48,7 @@ export default function Coach() {
     >
       <View style={[styles.header, { paddingTop: insets.top + spacing.md, borderBottomColor: colors.line }]}>
         <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
-          <Ionicons name="sparkles" size={18} color={colors.onAccent} />
+          <Ionicons name="sparkles" size={18} color={colors.bg} />
         </View>
         <View style={{ flex: 1 }}>
           <T variant="h1">{t('coach.title')}</T>
@@ -78,7 +78,7 @@ export default function Coach() {
               style={[
                 styles.bubble,
                 mine
-                  ? { alignSelf: 'flex-end', backgroundColor: colors.surfaceAlt, borderBottomRightRadius: 6 }
+                  ? { alignSelf: 'flex-end', backgroundColor: colors.surface,  }
                   : { alignSelf: 'flex-start', paddingHorizontal: 0, maxWidth: '92%' },
               ]}
             >
@@ -123,7 +123,7 @@ export default function Coach() {
           disabled={busy || !input.trim()}
           style={[styles.send, { backgroundColor: colors.accent, opacity: busy || !input.trim() ? 0.4 : 1 }]}
         >
-          <Ionicons name="arrow-up" size={22} color={colors.onAccent} />
+          <Ionicons name="arrow-up" size={22} color={colors.bg} />
         </Pressable>
       </View>
     </KeyboardAvoidingView>
@@ -132,10 +132,10 @@ export default function Coach() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   banner: { paddingVertical: spacing.sm, paddingHorizontal: spacing.xl },
-  bubble: { maxWidth: '82%', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.lg },
+  bubble: { maxWidth: '82%', paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
-  input: { flex: 1, maxHeight: 120, minHeight: 48, borderRadius: 24, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: 13 },
-  send: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, maxHeight: 120, minHeight: 48, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: 13 },
+  send: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

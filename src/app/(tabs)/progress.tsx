@@ -1,10 +1,13 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { AreaBars } from '@/components/AreaBars';
 import { FEATURES } from '@/config/features';
-import { AreaChart, Card, Chip, Divider, Fold, Metric, Row, Screen, Slashes, Section, T } from '@/components/ui';
+import { AreaChart, Button, Card, Chip, Divider, Fold, Lead, Metric, Row, Screen, Slashes, Section, T } from '@/components/ui';
 import { MUSCLE_GROUPS } from '@/lib/muscles';
+import { nextPlanDay } from '@/lib/planGenerator';
+import { localDay } from '@/lib/readiness';
 import { loadTrend, setsPerMuscleSplit, weekStart } from '@/lib/training';
 import { AREAS } from '@/lib/areas';
 import { exerciseById } from '@/lib/exercises';
@@ -49,13 +52,17 @@ export default function Progress() {
           })
         : now.getMonth();
   const totalSets = AREAS.reduce((a, k) => a + sum.sets[k], 0);
+  const next = plan && nextPlanDay(plan, logs);
   const delta = sum.workouts - sum.previousWorkouts;
 
   return (
-    <Screen title={gain ? undefined : t('progress.title')}>
+    <Screen area={t('tabs.progress')}>
       {/* Größte Steigerung der letzten 8 Wochen, nur wenn es eine gibt */}
-      {gain && (
+      {gain ? (
         <View style={{ gap: spacing.sm }}>
+          <T variant="label" muted>
+            {t('progress.gainLabel')}
+          </T>
           <Text
             maxFontSizeMultiplier={1}
             numberOfLines={1}
@@ -68,6 +75,11 @@ export default function Progress() {
             {t(`progress.gain.${gain.kind}`, { name: exerciseById(gain.exerciseId)?.name[lang] ?? '', date: fmtDate(gain.since) })}
           </T>
         </View>
+      ) : (
+        <Lead title={t('progress.title')} text={logs.length ? undefined : t('progress.start')} />
+      )}
+      {next && !logs.some((l) => localDay(new Date(l.date)) === localDay()) && (
+        <Button title={t('progress.nextWorkout')} onPress={() => router.push({ pathname: '/workout/[day]', params: { day: next.id } })} />
       )}
       {FEATURES.quickAdd && (
         <Card style={{ gap: spacing.md }}>
@@ -101,7 +113,8 @@ export default function Progress() {
         </Card>
       )}
 
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <Section title={t('progress.workouts')}>
+      <View style={{ flexDirection: 'row' }}>
         {(['week', 'month', 'year'] as Period[]).map((p) => (
           <Chip key={p} label={t(`progress.period.${p}`)} selected={period === p} onPress={() => setPeriod(p)} />
         ))}
@@ -125,9 +138,10 @@ export default function Progress() {
                 : t(`progress.compare.same.${period}`)}
         </T>
       </Card>
+      </Section>
 
       <Section title={t('progress.areasTitle')}>
-        <Card style={{ gap: spacing.lg }}>
+        <View style={{ gap: spacing.lg }}>
           <AreaBars buckets={sum.buckets} labels={labels} highlight={highlight >= 0 ? highlight : undefined} />
           <View style={{ flexDirection: 'row', gap: spacing.md }}>
             {AREAS.map((a) => (
@@ -145,10 +159,11 @@ export default function Progress() {
               </View>
             ))}
           </View>
-        </Card>
+        </View>
       </Section>
 
       {/* Einzelheiten nur auf Wunsch */}
+      <Section title={t('progress.detailsTitle')}>
       <View>
         <Fold title={t('steer.volumeTitle')}>
           <View style={{ gap: volume.length ? 0 : spacing.md }}>
@@ -246,6 +261,7 @@ export default function Progress() {
           </Card>
         </Fold>
       </View>
+      </Section>
     </Screen>
   );
 }

@@ -1,49 +1,54 @@
 import { router } from "expo-router";
 import { View } from "react-native";
 
-import { FigureHero } from "@/components/FigureHero";
+import { BodyMap } from "@/components/BodyMap";
 import { NoPlanCard } from "@/components/NoPlanCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
-import { Button, Fold, Row, Screen, Slashes, T } from "@/components/ui";
+import { Button, Fold, Lead, Row, Screen, Section, Slashes, T } from "@/components/ui";
 import { FEATURES } from "@/config/features";
-import { CATALOG } from "@/lib/catalog";
+import { CATALOG, catalogById } from "@/lib/catalog";
 import { exerciseById } from "@/lib/exercises";
 import { estimateMinutes, nextPlanDay } from "@/lib/planGenerator";
+import { doneSets } from "@/lib/workoutDraft";
 import { useApp } from "@/state/AppState";
+import { useWorkoutDraft } from "@/state/storage";
 import { spacing } from "@/theme/colors";
 
 export default function Training() {
   const { t, lang, plan, profile, logs, regeneratePlan, levelTests } =
     useApp();
+  const draft = useWorkoutDraft();
   if (!profile) return null;
   const today = plan && nextPlanDay(plan, logs);
   const open = (day: string) =>
     router.push({ pathname: "/workout/[day]", params: { day } });
 
+  // Hauptmuskel voll, Hilfsmuskel schwächer
+  const muscles: Record<string, number> = {};
+  for (const e of today?.exercises ?? []) {
+    const ex = catalogById(e.exerciseId);
+    for (const m of ex?.secondaryMuscles ?? []) muscles[m] = Math.max(muscles[m] ?? 0, 0.4);
+    for (const m of ex?.primaryMuscles ?? []) muscles[m] = 1;
+  }
+
   return (
-    <Screen
-      title={today ? undefined : t("training.yourPlan")}
-      hero={
-        today && (
-          <FigureHero figure="torso" width={1.55} left={-0.27} top={-0.5} textAt={220} />
-        )
-      }
-    >
-      {today && <View style={{ height: 200 }} />}
+    <Screen area={t("tabs.training")}>
       <OpenWorkoutCard />
       {!plan && <NoPlanCard />}
 
+      {today && (
+        <Lead
+          label={t("today.nextWorkout")}
+          title={today.title[lang]}
+          text={`${t("today.exercises", { count: today.exercises.length })}, ${t("today.duration", { min: estimateMinutes(today) })}`}
+        >
+          <Button title={t("today.start")} variant={draft && doneSets(draft) > 0 ? "secondary" : "primary"} onPress={() => open(today.id)} />
+        </Lead>
+      )}
+
       {/* Nächste Einheit: ein Strich je Satz */}
       {today && (
-        <View style={{ gap: spacing.lg }}>
-          <View style={{ gap: spacing.xs }}>
-            <T variant="label" muted>
-              {t("today.nextWorkout")}
-            </T>
-            <T variant="display">{today.title[lang]}</T>
-            <T muted>{t("today.duration", { min: estimateMinutes(today) })}</T>
-          </View>
-          <Button title={t("today.start")} onPress={() => open(today.id)} />
+        <Section title={t("training.exercises")}>
           <View>
             {today.exercises.map((e) => {
               const ex = exerciseById(e.exerciseId);
@@ -64,10 +69,28 @@ export default function Training() {
               );
             })}
           </View>
-        </View>
+        </Section>
       )}
 
-      <View>
+      {/* Zeigt, was die Einheit trainiert. Antippen führt zu den Übungen für den Muskel. */}
+      {today && (
+        <Section title={t("bodymap.musclesTitle")}>
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: spacing.xl }}>
+            {(["front", "back"] as const).map((v) => (
+              <BodyMap
+                key={v}
+                view={v}
+                height={260}
+                highlight={muscles}
+                onSelect={(m) => router.push({ pathname: "/exercises", params: { muscle: m } })}
+              />
+            ))}
+          </View>
+        </Section>
+      )}
+
+      <Section title={t("training.more")}>
+        <View>
         {plan && (
           <Fold title={t("training.yourPlan")} value={t("training.days", { n: plan.days.length })}>
             <View>
@@ -96,8 +119,7 @@ export default function Training() {
             ))}
             <Button
               title={t("training.regenerate")}
-              variant="ghost"
-              icon="refresh"
+              variant="secondary"
               onPress={regeneratePlan}
             />
           </Fold>
@@ -128,7 +150,8 @@ export default function Training() {
               onPress={() => router.push("/office-break")}
             />
           )}
-      </View>
+        </View>
+      </Section>
     </Screen>
   );
 }

@@ -135,6 +135,7 @@ export const de = {
     },
   },
   vision: {
+    options: 'Einstellungen',
     goalReached: 'Ziel erreicht',
     minus: 'Eine Wiederholung weniger',
     plus: 'Eine Wiederholung mehr',
@@ -627,6 +628,7 @@ export const de = {
   },
   sex: { male: 'Männlich', female: 'Weiblich', unspecified: 'Keine Angabe' },
   today: {
+    yourDay: 'Dein Tag',
     nextWorkout: 'Dein nächstes Training',
     weekGoal: '{{done}} von {{total}} diese Woche',
     doneToday: 'Heute erledigt. Stark!',
@@ -634,6 +636,8 @@ export const de = {
       moreReps: '{{name}}: heute eine Wiederholung mehr.',
       moreWeight: '{{name}}: heute etwas mehr Gewicht.',
       moreTime: '{{name}}: heute 5 Sekunden länger.',
+      confirm: '{{name}}: heute das Gewicht vom letzten Mal bestätigen.',
+      rirNeeded: '{{name}}: gib nach dem Satz die Anstrengung an, dann kann das Gewicht steigen.',
     },
     newWeek: 'Neue Woche, neuer Anlauf. Dein nächstes Training wartet.',
     deload: 'Leichte Woche: je 1 Satz weniger.',
@@ -703,12 +707,13 @@ export const de = {
     loadJump: 'Deutlich mehr als sonst. Steigere lieber schrittweise.',
   },
   training: {
+    exercises: 'Übungen',
+    more: 'Plan und Übungen',
     days: '{{n}} Einheiten',
     perWeek: '{{n}} Einheiten pro Woche',
     yourPlan: 'Dein Plan',
     week: 'Woche {{n}}',
     day: 'Tag {{n}}',
-    more: 'Außerdem',
     regenerate: 'Plan neu erstellen',
     regenerated: 'Neuer Plan erstellt.',
     athletics: 'Athletik',
@@ -764,6 +769,8 @@ export const de = {
     saved: 'Gespeichert.',
   },
   nutrition: {
+    mealsTitle: 'Mahlzeiten',
+    overview: 'Woche, Ziel, Wasser',
     title: 'Ernährung',
     protein: 'Eiweiß',
     carbs: 'Kohlenhydrate',
@@ -917,6 +924,10 @@ export const de = {
     hide: 'Ablauf ausblenden',
   },
   progress: {
+    gainLabel: 'Größte Steigerung der letzten 8 Wochen',
+    start: 'Nach deinem ersten Training siehst du hier, was sich verändert.',
+    nextWorkout: 'Nächstes Training starten',
+    detailsTitle: 'Einzelheiten',
     more: 'Volumen und Tagesform',
     title: 'Fortschritt',
     gain: {

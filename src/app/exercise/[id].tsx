@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { BodyMap } from "@/components/BodyMap";
 import { MoveDemo } from "@/components/MoveDemo";
 import { ExerciseRow } from "@/components/ExerciseRow";
-import { Button, Card, Row, Screen, Section, T, Tag } from "@/components/ui";
+import { Row, Screen, Section, T, Tag } from "@/components/ui";
 import { exerciseName } from "@/lib/catalog";
 import { getExercise } from "@/lib/exerciseStore";
 import { muscleById } from "@/lib/muscles";
@@ -52,43 +52,33 @@ export default function ExerciseDetail() {
       )}
 
       {plan && e.pattern === "squat" && (
-        <Button
+        <Row
           title={t("camera.cardTitle")}
-          icon="videocam-outline"
-          variant="secondary"
           onPress={() => router.push("/camera")}
         />
       )}
 
       {/* Steckbrief */}
-      <Card
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          rowGap: spacing.lg,
-          columnGap: 0,
-        }}
-      >
-        <Fact label={t("library.level")} value={t(`levels.${e.level}`)} />
-        <Fact
-          label={t("library.type")}
+      <View>
+        <Row title={t("library.level")} value={t(`levels.${e.level}`)} />
+        <Row
+          title={t("library.type")}
           value={`${e.timed ? t("library.timed") : t("library.reps")}${e.perSide ? `, ${t("library.perSide")}` : ""}`}
         />
-        <Fact label={t("library.equipment")} value={equip} />
-        <Fact
-          label={t("library.location")}
+        <Row title={t("library.equipment")} value={equip} />
+        <Row
+          title={t("library.location")}
           value={e.locations.map((l) => t(`library.locations.${l}`)).join(", ")}
         />
-        <Fact
-          label={t("library.goal")}
+        <Row
+          title={t("library.goal")}
           value={e.goals.map((g) => t(`library.goals.${g}`)).join(", ")}
-          wide
         />
-      </Card>
+      </View>
 
       {/* Muskeln */}
-      <Card style={{ alignItems: "center", gap: spacing.sm }}>
-        <View style={{ flexDirection: "row", gap: spacing.lg }}>
+      <Section title={t("bodymap.musclesTitle")}>
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: spacing.xl }}>
           {(["front", "back"] as const).map((v) => (
             <BodyMap
               key={v}
@@ -104,10 +94,6 @@ export default function ExerciseDetail() {
             />
           ))}
         </View>
-        <T variant="small" muted>
-          {t("bodymap.musclesTitle")}
-        </T>
-      </Card>
       <View>
         {[
           ...e.primaryMuscles.map((m) => ({ m, role: "library.primaryOne" })),
@@ -122,7 +108,8 @@ export default function ExerciseDetail() {
             }
           />
         ))}
-      </View>
+        </View>
+      </Section>
 
       {/* Ausführung und Fehler: nur geprüfte Inhalte */}
       {text?.cues.length ? (
@@ -132,12 +119,11 @@ export default function ExerciseDetail() {
         <BulletList title={t("library.mistakes")} items={text.mistakes} />
       ) : null}
       {!text?.cues.length && !text?.mistakes.length && (
-        <Card>
-          <T variant="h3">{t("library.cues")}</T>
-          <T variant="small" muted style={{ marginTop: spacing.xs }}>
+        <Section title={t("library.cues")}>
+          <T variant="small" muted>
             {t("library.pending")}
           </T>
-        </Card>
+        </Section>
       )}
 
       {e.alternatives.length > 0 && (
@@ -169,35 +155,19 @@ export default function ExerciseDetail() {
   );
 }
 
-function Fact({
-  label,
-  value,
-  wide,
-}: {
-  label: string;
-  value: string;
-  wide?: boolean;
-}) {
-  return (
-    <View
-      style={{ width: wide ? "100%" : "50%", gap: 2, paddingRight: spacing.sm }}
-    >
-      <T variant="label" muted>
-        {label}
-      </T>
-      <T variant="h3">{value}</T>
-    </View>
-  );
-}
-
 function BulletList({ title, items }: { title: string; items: string[] }) {
   return (
     <Section title={title}>
-      <Card style={{ gap: spacing.sm }}>
+      <View style={{ gap: spacing.sm }}>
         {items.map((it, i) => (
-          <T key={i}>• {it}</T>
+          <View key={i} style={{ flexDirection: "row", gap: spacing.md }}>
+            <T variant="h3" accent style={{ width: 20 }}>
+              {i + 1}
+            </T>
+            <T style={{ flex: 1 }}>{it}</T>
+          </View>
         ))}
-      </Card>
+      </View>
     </Section>
   );
 }

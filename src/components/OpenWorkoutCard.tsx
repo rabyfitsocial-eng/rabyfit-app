@@ -63,12 +63,11 @@ export function OpenWorkoutCard({
       {confirm ? (
         <>
           <T>{t("open.discardConfirm", { n: doneSets(draft) })}</T>
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          <View>
             <Button
               title={t("common.back")}
               variant="secondary"
               onPress={() => setConfirm(false)}
-              style={{ flex: 1 }}
             />
             <Button
               title={t("open.discard")}
@@ -78,7 +77,6 @@ export function OpenWorkoutCard({
                 draftStore.set(null).catch(() => undefined);
                 onClosed?.();
               }}
-              style={{ flex: 1 }}
             />
           </View>
         </>
@@ -91,7 +89,7 @@ export function OpenWorkoutCard({
               onPress={onContinue ?? resume}
             />
           )}
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          <View>
             <Button
               title={t("open.save")}
               variant="secondary"
@@ -100,13 +98,11 @@ export function OpenWorkoutCard({
                 await finishWorkout(draft);
                 onClosed?.();
               }}
-              style={{ flex: 1 }}
             />
             <Button
               title={t("open.discard")}
               variant="ghost"
               onPress={() => setConfirm(true)}
-              style={{ flex: 1 }}
             />
           </View>
         </>

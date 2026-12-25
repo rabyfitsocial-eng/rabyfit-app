@@ -1,8 +1,8 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
+import { Mark } from '@/components/ui';
 import { FEATURES } from '@/config/features';
 import { useApp } from '@/state/AppState';
 import { fonts } from '@/theme/colors';
@@ -47,9 +47,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
             >
               {label}
             </Text>
-            <Svg width={24} height={5}>
-              {focused && <Path d="M1.7 0H24L22.3 5H0Z" fill={colors.accent} />}
-            </Svg>
+            <Mark on={focused} />
           </Pressable>
         );
       })}

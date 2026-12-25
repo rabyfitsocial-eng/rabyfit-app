@@ -89,7 +89,7 @@ export default function GoalPage() {
       {mode === 'auto' && allowed && (
         <Option label={t('nutrition.consent')} hint={t('nutrition.consentHint')} role="checkbox" selected={consent} onPress={() => setConsent(!consent)} />
       )}
-      {(mode === 'own' || allowed) && <Button title={t('nutrition.saveGoal')} icon="checkmark" disabled={!targets || (mode === 'auto' && !consent)} onPress={save} />}
+      {(mode === 'own' || allowed) && <Button title={t('nutrition.saveGoal')} disabled={!targets || (mode === 'auto' && !consent)} onPress={save} />}
       {old && (
         <Button
           title={t('nutrition.deleteGoal')}

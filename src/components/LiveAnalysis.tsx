@@ -26,7 +26,6 @@ export type LiveValue = {
   mark?: "ok" | "hint";
 };
 
-const HINT = "#E2A33C";
 /** Sichtbarer Zeitraum der Kurve im laufenden Satz */
 const WINDOW_MS = 15000;
 
@@ -47,6 +46,7 @@ function MotionChart({
   selected,
   c,
   height = 92,
+  inset = spacing.lg,
 }: {
   track: LiveState;
   from: number;
@@ -54,8 +54,10 @@ function MotionChart({
   selected?: number;
   c: Palette;
   height?: number;
+  /** Seitenrand der Umgebung */
+  inset?: number;
 }) {
-  const W = Math.min(useWindowDimensions().width, 480) - spacing.lg * 2;
+  const W = Math.min(useWindowDimensions().width, 480) - inset * 2;
   const curve = height * 0.66;
   const base = height * 0.84;
   const pts = track.samples.filter((s) => s.t >= from && s.t <= to);
@@ -192,7 +194,7 @@ function RepStrip({
 }
 
 const markColor = (ok: boolean | null, c: Palette, hint: string) =>
-  ok === null ? c.line : ok ? c.success : hint;
+  ok === null ? c.line : ok ? c.text : hint;
 
 function Marks({ rep, c }: { rep: LiveRep; c: Palette }) {
   return (
@@ -203,7 +205,7 @@ function Marks({ rep, c }: { rep: LiveRep; c: Palette }) {
           style={{
             flex: 1,
             height: 4,
-            backgroundColor: markColor(m.ok, c, HINT),
+            backgroundColor: markColor(m.ok, c, c.hint),
           }}
         />
       ))}
@@ -317,7 +319,7 @@ export function LivePanel({
                   styles.num,
                   {
                     backgroundColor: v.mark
-                      ? markColor(v.mark === "ok", c, HINT)
+                      ? markColor(v.mark === "ok", c, c.hint)
                       : c.accent,
                   },
                 ]}
@@ -434,6 +436,7 @@ export function RepDetails({
         selected={picked}
         c={c}
         height={110}
+        inset={spacing.xl}
       />
       <RepNumbers kind={kind} rep={rep} c={c} />
       <View>
@@ -449,7 +452,7 @@ export function RepDetails({
               style={{
                 width: 14,
                 height: 4,
-                backgroundColor: markColor(m.ok, c, HINT),
+                backgroundColor: markColor(m.ok, c, c.hint),
               }}
             />
             <T variant="small" style={{ flex: 1 }}>
@@ -496,7 +499,6 @@ const styles = StyleSheet.create({
   num: {
     width: 20,
     height: 20,
-    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },

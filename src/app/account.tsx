@@ -4,7 +4,7 @@ import { TextInput, View } from 'react-native';
 
 import { Button, Card, Chip, Screen, T } from '@/components/ui';
 import { useApp } from '@/state/AppState';
-import { font, radius, spacing } from '@/theme/colors';
+import { font, noOutline, spacing } from '@/theme/colors';
 
 /** Anmelden, Registrieren, Abmelden und Konto löschen. Ohne Konto funktioniert die App weiter lokal. */
 export default function Account() {
@@ -16,7 +16,7 @@ export default function Account() {
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const input = [font.body, { color: colors.text, backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.lg, height: 56 }];
+  const input = [font.body, { color: colors.text, borderBottomWidth: 1, borderBottomColor: colors.rule, height: 56, ...noOutline }];
 
   if (!cloudAvailable) {
     return (
@@ -48,12 +48,11 @@ export default function Account() {
             {t('account.deleteText')}
           </T>
           {confirmDelete ? (
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirmDelete(false)} style={{ flex: 1 }} />
+            <View>
+              <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirmDelete(false)} />
               <Button
                 title={t('account.deleteConfirm')}
                 variant="danger"
-                style={{ flex: 1 }}
                 onPress={async () => {
                   setBusy(true);
                   const err = await deleteAccount();
