@@ -5,6 +5,7 @@ import { FigureHero } from "@/components/FigureHero";
 import { NoPlanCard } from "@/components/NoPlanCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
 import { Button, Fold, Row, Screen, Slashes, T } from "@/components/ui";
+import { FEATURES } from "@/config/features";
 import { CATALOG } from "@/lib/catalog";
 import { exerciseById } from "@/lib/exercises";
 import { estimateMinutes, nextPlanDay } from "@/lib/planGenerator";
@@ -106,6 +107,9 @@ export default function Training() {
             value={String(CATALOG.length)}
             onPress={() => router.push("/exercises")}
           />
+          {FEATURES.nutrition && (
+            <Row title={t("today.bodyTitle")} hint={t("today.bodyText")} onPress={() => router.push("/health")} />
+          )}
           <Row
             title={t("levelTest.cardTitle")}
             hint={

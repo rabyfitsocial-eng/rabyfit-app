@@ -5,8 +5,10 @@
 export const FEATURES = {
   /** KI-Coach (später) */
   coach: false,
-  /** Ernährung, Wasser, Gewicht eintragen (später) */
-  nutrition: false,
+  /** Ernährung: Kalorienzähler, Barcode, Wasser */
+  nutrition: true,
+  /** Essen fotografieren. Ohne Supabase zeigt die Seite nur ein gekennzeichnetes Beispiel. */
+  mealPhoto: true,
   /** Plus-Knopf in der Tab-Leiste: Gewicht/Wasser/Scanner (später) */
   quickAdd: false,
 } as const;

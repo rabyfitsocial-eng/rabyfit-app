@@ -13,10 +13,10 @@ export default function TabsLayout() {
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
       <Tabs.Screen name="training" options={{ title: t('tabs.training') }} />
+      <Tabs.Screen name="nutrition" options={{ title: t('tabs.nutrition'), href: FEATURES.nutrition ? undefined : null }} />
       <Tabs.Screen name="recovery" options={{ title: t('tabs.recovery') }} />
       <Tabs.Screen name="health" options={{ title: t('tabs.health') }} />
       <Tabs.Screen name="add" options={{ title: t('tabs.add'), href: FEATURES.quickAdd ? undefined : null }} />
-      <Tabs.Screen name="nutrition" options={{ title: t('tabs.nutrition'), href: FEATURES.nutrition ? undefined : null }} />
       <Tabs.Screen name="progress" options={{ title: t('tabs.progress') }} />
     </Tabs>
   );

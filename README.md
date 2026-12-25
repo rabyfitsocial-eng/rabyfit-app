@@ -10,7 +10,7 @@ Gebaut mit Expo (SDK 58), React Native, TypeScript und Expo Router.
 - **Heute**: Training des Tages, Wochenübersicht, Serie, Ernährungsziele, Coach-Tipp
 - **Training**: Plan, aktives Workout mit Satz-Logger (letzte Werte vorausgefüllt) und Pausentimer
 - **Neu (+)**: Gewicht und Wasser eintragen; Foto-Scan und Barcode als Platzhalter
-- **Ernährung**: Tagesziele (Kalorien, Makros, Wasser)
+- **Ernährung**: Kalorienzähler mit Mahlzeiten, Suche (7.137 Lebensmittel aus dem BLS 4.0), Barcode (Open Food Facts), Tagesziel, Wasser, Wochenübersicht nach Mahlzeiten mit Liste der gegessenen Lebensmittel. Tagebuch nur auf dem Handy
 - **Fortschritt**: Gewichtskurve, Anzahl Trainings, Volumen, Bestleistungen, Verlauf
 - **KI-Coach**: Chat mit Vorschlägen; läuft im Demo-Modus, bis Supabase verbunden ist
 - **Profil**: Sprache (DE/EN), Hell/Dunkel/System, Daten löschen
@@ -42,8 +42,10 @@ npx tsc --noEmit
    ```bash
    supabase secrets set ANTHROPIC_API_KEY=...
    supabase functions deploy coach
+   supabase functions deploy meal-photo
    ```
-   Das Modell lässt sich über das Secret `CLAUDE_MODEL` wechseln.
+   Das Modell lässt sich über die Secrets `CLAUDE_MODEL` (Coach) und `MEAL_PHOTO_MODEL` (Essensfotos) wechseln.
+   Kostenbremse für Fotos: `MEAL_PHOTO_DAILY_LIMIT` je Nutzer (10) und `MEAL_PHOTO_TOTAL_LIMIT` für alle zusammen (50) pro Tag, dazu Migration `0007_meal_photo_limit.sql`.
 
 ## Ordnerstruktur
 
@@ -61,7 +63,7 @@ supabase/           Datenbank-Schema und Edge Function für den KI-Coach
 ## Nächste Schritte
 
 - Supabase verbinden (Login mit Apple/Google/E-Mail, Daten synchronisieren)
-- Foto-Scan und Barcode (Open Food Facts) für die Ernährung
+- KI für Essensfotos einschalten (gebaut, zeigt ohne Supabase nur ein Beispiel)
 - Übungsvideos und Muskelkarte
 - Abo mit RevenueCat und 7 Tage gratis
 - App-Icon und Splashscreen im eigenen Markenlook

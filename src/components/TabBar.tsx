@@ -7,8 +7,11 @@ import { FEATURES } from '@/config/features';
 import { useApp } from '@/state/AppState';
 import { fonts } from '@/theme/colors';
 
-/** Tabs, die in Version 1 ausgeblendet sind (siehe src/config/features.ts) */
-const HIDDEN = new Set<string>([...(FEATURES.quickAdd ? [] : ['add']), ...(FEATURES.nutrition ? [] : ['nutrition'])]);
+/**
+ * Ausgeblendete Tabs (siehe src/config/features.ts). In die Leiste passen fünf Wörter:
+ * Mit Ernährung öffnet sich die Körperkarte (health) über die Training-Seite.
+ */
+const HIDDEN = new Set<string>([...(FEATURES.quickAdd ? [] : ['add']), FEATURES.nutrition ? 'health' : 'nutrition']);
 
 /** Schlichte Leiste nur mit Wörtern. Der aktive Tab trägt einen schrägen Strich wie im Logo. */
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {

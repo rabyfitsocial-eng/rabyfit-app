@@ -59,6 +59,13 @@ function RootNavigator() {
         <Stack.Screen name="level-test" />
         <Stack.Screen name="account" />
         <Stack.Screen name="exercise/[id]" />
+        <Stack.Screen name="food/index" />
+        <Stack.Screen name="food/portion" />
+        <Stack.Screen name="food/own" />
+        <Stack.Screen name="food/scan" />
+        <Stack.Screen name="food/photo" />
+        <Stack.Screen name="food/goal" />
+        <Stack.Screen name="food/week" />
       </Stack>
     </ThemeProvider>
   );

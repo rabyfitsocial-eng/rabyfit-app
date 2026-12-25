@@ -27,6 +27,8 @@ export type Palette = {
   fitnessSoft: string;
   recoverySoft: string;
   preventionSoft: string;
+  /** Mahlzeiten im Wochendiagramm: Frühstück, Mittag, Abend, Snacks. Auch bei Farbsehschwäche unterscheidbar (geprüft), nicht für Text. */
+  meals: readonly [string, string, string, string];
 };
 
 /**
@@ -58,6 +60,7 @@ export const palettes: Record<ColorScheme, Palette> = {
     fitnessSoft: 'rgba(201,116,60,0.18)',
     recoverySoft: 'rgba(163,174,142,0.16)',
     preventionSoft: 'rgba(214,191,152,0.16)',
+    meals: ['#806202', BRAND.copper, '#0F8D75', '#B87DC1'],
   },
   light: {
     bg: BRAND.cream,
@@ -80,6 +83,7 @@ export const palettes: Record<ColorScheme, Palette> = {
     fitnessSoft: 'rgba(152,72,27,0.14)',
     recoverySoft: 'rgba(90,104,69,0.16)',
     preventionSoft: 'rgba(125,98,56,0.16)',
+    meals: ['#9E8218', '#98481B', '#1C7D56', '#7A5592'],
   },
 };
 

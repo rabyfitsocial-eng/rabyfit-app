@@ -41,9 +41,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "RABYFIT nutzt die Kamera f\u00fcr den Technik-Check. Bild und Video bleiben auf deinem Handy und werden nicht gespeichert.",
+          "cameraPermission": "RABYFIT nutzt die Kamera für den Technik-Check, zum Scannen von Packungen und für Fotos von deinem Essen. Bild und Video vom Technik-Check bleiben auf deinem Handy. Ein Essensfoto wird nur gesendet, wenn du es schätzen lässt.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "RABYFIT nutzt die Kamera für den Technik-Check, zum Scannen von Packungen und für Fotos von deinem Essen. Bild und Video vom Technik-Check bleiben auf deinem Handy. Ein Essensfoto wird nur gesendet, wenn du es schätzen lässt.",
+          "photosPermission": "RABYFIT öffnet nur das Essensfoto, das du auswählst.",
+          "microphonePermission": false
         }
       ]
     ],

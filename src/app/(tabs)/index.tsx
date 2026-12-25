@@ -6,7 +6,9 @@ import { NoPlanCard } from "@/components/NoPlanCard";
 import { NoticeCard } from "@/components/NoticeCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
 import { Button, Row, Screen, Slashes, T } from "@/components/ui";
+import { FEATURES } from "@/config/features";
 import { exerciseById } from "@/lib/exercises";
+import { entriesFor, targetsFor, total } from "@/lib/nutrition";
 import { isDeloadWeek, nextPlanDay } from "@/lib/planGenerator";
 import {
   checkInFor,
@@ -30,11 +32,15 @@ export function greetingKey(hour: number) {
 }
 
 export default function Today() {
-  const { t, lang, plan, profile, logs, checkins, settings, notice } = useApp();
+  const { t, lang, plan, profile, logs, checkins, settings, notice, nutrition } = useApp();
   const draft = useWorkoutDraft();
   const { height } = useWindowDimensions();
   const checkIn = checkInFor(checkins);
   if (!profile) return null;
+
+  const eaten = Math.round(total(entriesFor(nutrition.diary, todayKey())).kcal);
+  const target = targetsFor(profile, nutrition.goal);
+  const locale = lang === "de" ? "de-DE" : "en-GB";
 
   const now = new Date();
   // Der Plan ist eine Reihenfolge: verpasste Tage verschieben ihn einfach.
@@ -119,6 +125,19 @@ export default function Today() {
           }
           onPress={() => router.push("/recovery")}
         />
+        {FEATURES.nutrition && (
+          <Row
+            title={t("nutrition.title")}
+            value={
+              target
+                ? t("nutrition.eatenOf", { n: eaten.toLocaleString(locale), total: target.kcal.toLocaleString(locale) })
+                : eaten
+                  ? `${eaten.toLocaleString(locale)} kcal`
+                  : t("nutrition.todo")
+            }
+            onPress={() => router.push("/nutrition")}
+          />
+        )}
         <Row
           title={t("today.thisWeek")}
           value={

@@ -544,22 +544,6 @@ export function estimateMinutes(day: PlanDay) {
   return day.minutes;
 }
 
-/** Tagesziele Ernährung (Mifflin-St Jeor). Erst mit der Ernährungs-Erweiterung aktiv; braucht Körperdaten. */
-export function nutritionTargets(p: Profile, body?: { weightKg: number; heightCm: number; age: number }) {
-  if (!body) return null;
-  const sexAdj = p.sex === 'male' ? 5 : p.sex === 'female' ? -161 : -78;
-  const bmr = 10 * body.weightKg + 6.25 * body.heightCm - 5 * body.age + sexAdj;
-  const activity = 1.2 + Math.min(6, p.daysPerWeek) * 0.075;
-  let kcal = bmr * activity;
-  if (p.goal === 'fatloss') kcal -= 400;
-  if (p.goal === 'muscle') kcal += 250;
-  const protein = Math.round(body.weightKg * (p.goal === 'fatloss' ? 2.0 : 1.8));
-  const fat = Math.round((kcal * 0.27) / 9);
-  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  const waterMl = Math.round((body.weightKg * 35) / 250) * 250;
-  return { kcal: Math.round(kcal / 10) * 10, protein, carbs, fat, waterMl };
-}
-
 /**
  * Trainingssteuerung: eine geplante Einheit an die heute verfügbare Zeit anpassen.
  * Gleiche Regel wie beim Planen: erst Sätze, dann Pausen, dann die letzten Übungen kürzen.

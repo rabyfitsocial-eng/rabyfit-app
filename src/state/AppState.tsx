@@ -17,6 +17,13 @@ import { loadCachedCatalog, refreshCatalog } from "@/lib/exerciseStore";
 import { planBlock } from "@/lib/health";
 import { nextPlan, planHints, safePlan } from "@/lib/planGenerator";
 import type { LevelTestRun } from "@/lib/levelTest";
+import {
+  emptyNutrition,
+  putEntry,
+  type DiaryEntry,
+  type NutritionGoal,
+  type NutritionState,
+} from "@/lib/nutrition";
 import type { VisionSetRecord } from "@/lib/pose/summary";
 import { localDay, type CheckIn } from "@/lib/readiness";
 import { supabase } from "@/lib/supabase";
@@ -71,6 +78,8 @@ type Persisted = {
   levelTests: LevelTestRun[];
   /** Kamera-Auswertungen (nur Zahlen, kein Bild), nur auf dem Handy, neueste zuerst */
   visionSets: VisionSetRecord[];
+  /** Ernährung: Tagebuch, Ziel, Körperdaten. Nur auf dem Handy, wird nicht online gesichert. */
+  nutrition: NutritionState;
   /** Zeitpunkt der letzten Änderung an synchronisierten Daten (entscheidet beim Abgleich über Profil und Plan) */
   changedAt?: string;
   /** Konto, zu dem die Daten auf dem Handy gehören (gesetzt beim ersten Abgleich) */
@@ -88,6 +97,7 @@ const initial: Persisted = {
   checkins: [],
   levelTests: [],
   visionSets: [],
+  nutrition: emptyNutrition,
 };
 
 const store = stateStoreFor<Persisted>();
@@ -118,6 +128,11 @@ type Ctx = Persisted & {
   finishWorkout: (d: WorkoutDraft) => Promise<void>;
   addWeight: (kg: number) => void;
   addWater: (ml: number) => void;
+  /** Neu eintragen oder (gleiche id) ändern */
+  saveFood: (e: DiaryEntry) => void;
+  removeFood: (id: string) => void;
+  setNutritionGoal: (g: NutritionGoal | null) => void;
+  setPhotoConsent: (on: boolean) => void;
   setChat: (c: ChatMessage[]) => void;
   saveCheckIn: (c: CheckIn) => void;
   /** Speichert den Test, übernimmt das Level ins Profil und passt den Plan an */
@@ -455,8 +470,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addWater: (ml) =>
       update((p) => {
         const base = p.water.date === todayKey() ? p.water.ml : 0;
-        return { ...p, water: { date: todayKey(), ml: base + ml } };
+        return { ...p, water: { date: todayKey(), ml: Math.max(0, base + ml) } };
       }),
+    saveFood: (e) =>
+      update((p) => ({
+        ...p,
+        nutrition: { ...p.nutrition, diary: putEntry(p.nutrition.diary, e, todayKey()) },
+      })),
+    removeFood: (id) =>
+      update((p) => ({
+        ...p,
+        nutrition: { ...p.nutrition, diary: p.nutrition.diary.filter((e) => e.id !== id) },
+      })),
+    setNutritionGoal: (goal) =>
+      update((p) => ({ ...p, nutrition: { ...p.nutrition, goal } })),
+    setPhotoConsent: (on) =>
+      update((p) => ({
+        ...p,
+        nutrition: { ...p.nutrition, photoConsentAt: on ? new Date().toISOString() : undefined },
+      })),
     setChat: (chat) => update((p) => ({ ...p, chat })),
     saveCheckIn: (c) =>
       update((p) => ({
