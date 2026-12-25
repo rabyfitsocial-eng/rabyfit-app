@@ -5,14 +5,17 @@ import { BodyMap } from '@/components/BodyMap';
 import { ExerciseList } from '@/components/ExerciseList';
 import { Icon } from '@/components/Icon';
 import { Ring } from '@/components/kit';
+import { SleepSection } from '@/components/SleepSection';
 import { Button, Fold, ProgressBar, Row, Screen, Section, Slashes, T } from '@/components/ui';
 import { WorkoutBand } from '@/components/WorkoutBand';
 import { catalogById } from '@/lib/catalog';
 import { EXERCISES } from '@/lib/exercises';
 import { muscleById } from '@/lib/muscles';
 import { nextPlanDay } from '@/lib/planGenerator';
-import { adviceFor, checkInFor, localDay, readinessLevel, readinessScore, recentMuscleLoad, type CheckIn } from '@/lib/readiness';
+import { adviceToday, checkInFor, localDay, readinessLevel, readinessScore, recentMuscleLoad, type CheckIn } from '@/lib/readiness';
 import { logsOn } from '@/lib/schedule';
+import { sleepVsUsual } from '@/lib/sleep';
+import { loadTrend } from '@/lib/training';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
@@ -40,6 +43,7 @@ export default function Recovery() {
         </WorkoutBand>
       )}
       {today && <Advice c={today} />}
+      <SleepSection />
 
       {recent.length > 0 && (
         <Section
@@ -133,13 +137,15 @@ function Form({ c }: { c: CheckIn }) {
 
 /** Die Empfehlung aus der Tagesform bekommt den Hauptknopf: trainieren, leichter trainieren oder lockern. */
 function Advice({ c }: { c: CheckIn }) {
-  const { t, lang, logs, plan } = useApp();
-  const advice = adviceFor(c);
+  const { t, lang, logs, plan, sleep } = useApp();
+  const { advice, reason } = adviceToday(c, { shortSleep: !!sleepVsUsual(sleep.entries, c.date)?.short, loadJump: loadTrend(logs).jump });
   // Heute schon trainiert? Dann keine erneute Trainingsaufforderung
   const trained = logsOn(logs, localDay()).length > 0;
-  const text = trained ? t('recovery.advice.doneToday') : !plan ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`);
-  const next = plan && !trained && advice !== 'recover' ? nextPlanDay(plan, logs) : null;
+  const text = trained ? t('recovery.advice.doneToday') : !plan ? t('recovery.advice.noPlan') : reason ? t(`recovery.combined.${reason}`) : t(`recovery.advice.${advice}`);
+  const upNext = plan && !trained ? nextPlanDay(plan, logs) : null;
+  const next = advice !== 'recover' ? upNext : null;
   const light = advice === 'trainLighter';
+  const go = (id: string, easy: boolean) => router.push({ pathname: '/workout/[day]', params: { day: id, ...(easy ? { light: '1' } : {}) } });
   return (
     <View style={{ gap: spacing.sm }}>
       {next ? (
@@ -147,7 +153,7 @@ function Advice({ c }: { c: CheckIn }) {
           <Button
             icon="play"
             title={t(light ? 'recovery.startLight' : 'recovery.startTraining')}
-            onPress={() => router.push({ pathname: '/workout/[day]', params: { day: next.id, ...(light ? { light: '1' } : {}) } })}
+            onPress={() => go(next.id, light)}
           />
         </WorkoutBand>
       ) : (
@@ -155,6 +161,8 @@ function Advice({ c }: { c: CheckIn }) {
           <Button icon="play" title={t('today.loosenStart')} onPress={loosen} />
         </WorkoutBand>
       )}
+      {/* Jede Empfehlung ist nur ein Vorschlag */}
+      {upNext && advice !== 'train' && <Row icon="training" title={t(light ? 'recovery.asPlanned' : 'recovery.stillLight')} hint={t('recovery.yourChoice')} onPress={() => go(upNext.id, !light)} />}
       {next && <Row icon="play" title={t('today.loosen')} hint={t('recovery.loosenHint')} onPress={loosen} />}
     </View>
   );

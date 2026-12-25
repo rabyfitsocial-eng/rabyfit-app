@@ -42,6 +42,25 @@ export function adviceFor(c: Pick<CheckIn, 'form' | 'sleep' | 'muscles' | 'load'
   return 'train';
 }
 
+export type AdviceReason = 'shortSleepAndForm' | 'shortSleepAndLoad';
+
+/**
+ * Empfehlung für heute aus Tagesform, Schlaf und Trainingsbelastung zusammen.
+ * Kurzer Schlaf allein ändert nichts. Nur wenn zusätzlich das eigene Befinden oder die Belastung
+ * nicht gut ist, wird aus „wie geplant“ ein „etwas leichter“. Mehr als das bewirkt er nie.
+ * VORLÄUFIG, wartet auf Ramys fachliche Freigabe.
+ */
+export function adviceToday(
+  c: Pick<CheckIn, 'form' | 'sleep' | 'muscles' | 'load'>,
+  ctx: { shortSleep: boolean; loadJump: boolean },
+): { advice: Advice; reason?: AdviceReason } {
+  const advice = adviceFor(c);
+  if (advice !== 'train' || !ctx.shortSleep) return { advice };
+  if (c.form <= 3 || c.muscles <= 3) return { advice: 'trainLighter', reason: 'shortSleepAndForm' };
+  if (c.load <= 3 || ctx.loadJump) return { advice: 'trainLighter', reason: 'shortSleepAndLoad' };
+  return { advice };
+}
+
 /** Lokales Datum als YYYY-MM-DD (nicht UTC, damit der Check um Mitternacht wechselt) */
 export function localDay(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, '0');

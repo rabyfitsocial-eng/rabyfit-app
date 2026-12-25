@@ -7,16 +7,18 @@ import { StepSlider } from '@/components/StepSlider';
 import { Button, T } from '@/components/ui';
 import { haptic } from '@/lib/haptic';
 import { checkInFor, localDay, readinessLevel, readinessScore, type CheckIn } from '@/lib/readiness';
+import { mainOn } from '@/lib/sleep';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
 const KEYS = ['form', 'sleep', 'muscles', 'load'] as const;
 const STEPS = [1, 2, 3, 4, 5];
 
-/** Tagesform eintragen oder ändern. Nichts ist vorausgewählt. */
+/** Tagesform eintragen oder ändern. Nichts ist vorausgewählt, nur die heute schon eingetragene Schlafqualität wird übernommen. */
 export default function FormSheet() {
-  const { t, checkins, saveCheckIn } = useApp();
-  const [d, setD] = useState<Partial<CheckIn>>(() => ({ ...checkInFor(checkins) }));
+  const { t, checkins, sleep, saveCheckIn } = useApp();
+  const rated = mainOn(sleep.entries, localDay())?.quality;
+  const [d, setD] = useState<Partial<CheckIn>>(() => ({ sleep: rated, ...checkInFor(checkins) }));
   const complete = KEYS.every((k) => d[k]);
   const score = complete ? readinessScore(d as CheckIn) : null;
   return (
@@ -34,8 +36,8 @@ export default function FormSheet() {
           <View key={k}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <T variant="h3">{t(`recovery.${k}`)}</T>
-              <T variant="h3" muted>
-                {d[k] ? `${d[k]}/5` : ''}
+              <T variant="small" muted>
+                {k === 'sleep' && rated && d.sleep === rated ? `${t('sleep.fromEntry')}, ${rated}/5` : d[k] ? `${d[k]}/5` : ''}
               </T>
             </View>
             <StepSlider label={t(`recovery.${k}`)} values={STEPS} value={d[k]} onChange={(v) => setD((p) => ({ ...p, [k]: v }))} />
