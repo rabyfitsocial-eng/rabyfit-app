@@ -6,8 +6,17 @@ import { Pressable, View } from 'react-native';
 import { Logo } from '@/components/Logo';
 import { Button, Card, Chip, Divider, Metric, Screen, Section, T } from '@/components/ui';
 import { APP_NAME } from '@/config/brand';
+import { DEFAULT_WEIGHT_STEPS } from '@/lib/training';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
+
+const STEP_EQUIPMENT = ['barbell', 'machines', 'dumbbells', 'kettlebell'] as const;
+const STEP_OPTIONS: Record<(typeof STEP_EQUIPMENT)[number], number[]> = {
+  barbell: [1, 2.5, 5],
+  machines: [1, 2.5, 5, 10],
+  dumbbells: [1, 2, 2.5],
+  kettlebell: [2, 4, 8],
+};
 
 export default function Profile() {
   const { t, lang, colors, profile, settings, setSettings, resetAll, deleteHealth, cloudAvailable, account, visionSets, clearVisionSets } = useApp();
@@ -77,6 +86,33 @@ export default function Profile() {
             </View>
           </Pressable>
           {visionSets.length > 0 && <Button title={t('vision.clearData', { n: visionSets.length })} variant="ghost" onPress={clearVisionSets} />}
+          {STEP_EQUIPMENT.some((q) => profile?.equipment.includes(q)) && (
+            <>
+              <Divider />
+              <T variant="h3">{t('steer.weightSteps')}</T>
+              <T variant="small" muted>
+                {t('steer.weightStepsHint')}
+              </T>
+              {STEP_EQUIPMENT.filter((q) => profile?.equipment.includes(q)).map((q) => {
+                const cur = settings.weightSteps?.[q] ?? DEFAULT_WEIGHT_STEPS[q];
+                return (
+                  <View key={q} style={{ gap: spacing.xs }}>
+                    <T variant="small">{t(`equipment.${q}`)}</T>
+                    <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+                      {STEP_OPTIONS[q].map((v) => (
+                        <Chip
+                          key={v}
+                          label={`${v.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB')} kg`}
+                          selected={cur === v}
+                          onPress={() => setSettings({ weightSteps: { ...(settings.weightSteps ?? {}), [q]: v } })}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                );
+              })}
+            </>
+          )}
         </Card>
       </Section>
 

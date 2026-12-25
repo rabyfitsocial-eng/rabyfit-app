@@ -21,10 +21,10 @@ import {
   fitDayToMinutes,
   isDeloadWeek,
 } from "@/lib/planGenerator";
-import { lastSetsFor } from "@/lib/stats";
+import { recentSetsFor } from "@/lib/stats";
 import { visionKindFor } from "@/lib/pose/rules";
 import { onVision, takeVision, type VisionHandoff } from "@/lib/pose/visionBus";
-import { alternativesFor, RIR_OPTIONS, suggestNext } from "@/lib/training";
+import { alternativesFor, RIR_OPTIONS, rpeFromRir, suggestNext } from "@/lib/training";
 import type {
   LoggedSet,
   PlanDay,
@@ -135,8 +135,9 @@ function Session({
     light: boolean,
     deload: boolean,
   ): LoggedSet[] => {
-    const next = suggestNext(e, lastSetsFor(logs, e.exerciseId), {
+    const next = suggestNext(e, recentSetsFor(logs, e.exerciseId), {
       lowReadiness: light,
+      steps: settings.weightSteps,
     });
     return Array.from({ length: countFor(e, deload) }, () => ({
       reps: next.reps,
@@ -243,7 +244,9 @@ function Session({
         sets: {
           ...p.sets,
           [h.exerciseId]: p.sets[h.exerciseId].map((x, j) =>
-            j === h.setIndex ? { ...x, reps: h.reps, done: true } : x,
+            j === h.setIndex
+              ? { ...x, reps: h.reps, done: true, source: "camera" as const }
+              : x,
           ),
         },
       }));
@@ -366,7 +369,7 @@ function Session({
               <Pressable
                 key={r}
                 accessibilityRole="button"
-                accessibilityLabel={t("steer.rirLabel", { n: r })}
+                accessibilityLabel={t("steer.rirLabel", { n: r === 4 ? "4+" : r, rpe: r === 4 ? "≤ 6" : rpeFromRir(r) })}
                 accessibilityState={{ selected: active }}
                 onPress={() =>
                   update(id, i, {
@@ -580,8 +583,9 @@ function Session({
                   {t("workout.rest")} {e.restSec} s
                 </T>
                 {(() => {
-                  const sug = suggestNext(e, lastSetsFor(logs, e.exerciseId), {
+                  const sug = suggestNext(e, recentSetsFor(logs, e.exerciseId), {
                     lowReadiness: light,
+                    steps: settings.weightSteps,
                   });
                   if (sug.reason === "first") return null;
                   const val = timed
@@ -830,7 +834,7 @@ function Session({
                     )}
                     <NumberInput
                       value={s.reps}
-                      onChange={(n) => update(e.exerciseId, i, { reps: n })}
+                      onChange={(n) => update(e.exerciseId, i, { reps: n, source: undefined })}
                       label={`${t("workout.reps")} ${i + 1}`}
                     />
                     <Pressable
