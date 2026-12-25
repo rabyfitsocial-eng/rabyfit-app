@@ -2,16 +2,24 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 
 import { T } from '@/components/ui';
-import type { SleepBucket } from '@/lib/sleep';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
-export type SleepBar = SleepBucket & { /** Unter dem Balken, leer lässt den Platz frei */ label: string; a11y: string };
+export type Bar = {
+  /** Erster Tag */
+  start: string;
+  main: number;
+  /** Zweiter Teil obenauf, z. B. Mittagsschlaf */
+  extra?: number;
+  /** Unter dem Balken, leer lässt den Platz frei */
+  label: string;
+  a11y: string;
+};
 
-/** Ein Balken je Tag oder Monat: unten Hauptschlaf, darüber Mittagsschlaf und weitere Phasen. Gestrichelt der Durchschnitt. */
-export function SleepBars({ bars, average, selected, onSelect, height = 150 }: { bars: SleepBar[]; average?: number | null; selected?: string | null; onSelect?: (start: string) => void; height?: number }) {
+/** Ein Balken je Tag oder Monat. Gestrichelt der Durchschnitt oder das Ziel. */
+export function PeriodBars({ bars, average, max, selected, onSelect, height = 150 }: { bars: Bar[]; average?: number | null; /** Feste Skala, sonst richtet sie sich nach dem höchsten Wert */ max?: number; selected?: string | null; onSelect?: (start: string) => void; height?: number }) {
   const { colors } = useApp();
-  const top = Math.max(60, average ?? 0, ...bars.map((b) => b.main + b.extra)) * 1.06;
+  const top = max ?? (Math.max(average ?? 0, ...bars.map((b) => b.main + (b.extra ?? 0))) * 1.06 || 1);
   const px = (min: number) => (min / top) * height;
   const labels = bars.some((b) => b.label);
   return (
@@ -21,8 +29,8 @@ export function SleepBars({ bars, average, selected, onSelect, height = 150 }: {
           const on = selected === b.start;
           const column = (
             <View style={[styles.column, { height, borderBottomColor: colors.textFaint }]}>
-              {b.extra > 0 && <View style={[styles.bar, { height: px(b.extra), backgroundColor: colors.textMuted }]} />}
-              {b.main > 0 && <View style={[styles.bar, { height: px(b.main), backgroundColor: colors.accent, borderTopWidth: b.extra > 0 ? 2 : 0, borderTopColor: colors.bg }]} />}
+              {!!b.extra && <View style={[styles.bar, { height: px(b.extra), backgroundColor: colors.textMuted }]} />}
+              {b.main > 0 && <View style={[styles.bar, { height: px(b.main), backgroundColor: colors.accent, borderTopWidth: b.extra ? 2 : 0, borderTopColor: colors.bg }]} />}
             </View>
           );
           // Ohne Auswahl nur ein Bild, die umgebende Zeile ist dann der Knopf

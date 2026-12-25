@@ -7,6 +7,7 @@ import { FEATURES } from '@/config/features';
 import { TrendLine, WorkoutBars } from '@/components/Charts';
 import { ExerciseThumb, Ring, Segmented } from '@/components/kit';
 import { AreaChart, Band, Button, Card, Divider, Fold, Metric, Row, Screen, Section, Slashes, T } from '@/components/ui';
+import { ValueRow } from '@/components/ValueRow';
 import { WorkoutBand } from '@/components/WorkoutBand';
 import { MUSCLE_GROUPS } from '@/lib/muscles';
 import { nextPlanDay } from '@/lib/planGenerator';
@@ -16,6 +17,7 @@ import { AREAS } from '@/lib/areas';
 import { exerciseById } from '@/lib/exercises';
 import { bestGain, gainSeries, summarize, workoutsPerWeek, type Period } from '@/lib/progress';
 import { personalRecords } from '@/lib/stats';
+import { METRICS } from '@/lib/trends';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
@@ -175,6 +177,14 @@ export default function Progress() {
           )}
         </Card>
       )}
+
+      <Section title={t('trend.title')}>
+        <View>
+          {METRICS.filter((m) => FEATURES.nutrition || (m !== 'kcal' && m !== 'water')).map((m) => (
+            <ValueRow key={m} metric={m} period={period} />
+          ))}
+        </View>
+      </Section>
 
       {logs.length > 0 && (
         <Section

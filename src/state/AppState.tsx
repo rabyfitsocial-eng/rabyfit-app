@@ -35,6 +35,12 @@ import {
   type SleepEntry,
   type SleepState,
 } from "@/lib/sleep";
+import {
+  addWaterTo,
+  TREND_DAYS,
+  type WaterDays,
+  type WaterToday,
+} from "@/lib/trends";
 import type { Calibration } from "@/lib/vision/engine";
 import type { UserTargets } from "@/lib/vision/evaluate";
 import { supabase } from "@/lib/supabase";
@@ -89,9 +95,11 @@ type Persisted = {
   plan: Plan | null;
   logs: WorkoutLog[];
   weights: WeightEntry[];
-  water: { date: string; ml: number };
+  water: WaterToday;
+  /** Getrunken an früheren Tagen, für den Verlauf. Nur auf dem Handy. */
+  waterDays: WaterDays;
   chat: ChatMessage[];
-  /** Recovery-Tages-Checks, neueste zuerst, höchstens 90 */
+  /** Recovery-Tages-Checks, neueste zuerst, höchstens TREND_DAYS */
   checkins: CheckIn[];
   /** Level-Tests, neueste zuerst */
   levelTests: LevelTestRun[];
@@ -114,6 +122,7 @@ const initial: Persisted = {
   logs: [],
   weights: [],
   water: { date: "", ml: 0 },
+  waterDays: {},
   chat: [],
   checkins: [],
   levelTests: [],
@@ -518,8 +527,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })),
     addWater: (ml) =>
       update((p) => {
-        const base = p.water.date === todayKey() ? p.water.ml : 0;
-        return { ...p, water: { date: todayKey(), ml: Math.max(0, base + ml) } };
+        const { water, days } = addWaterTo(p.water, p.waterDays, ml, todayKey());
+        return { ...p, water, waterDays: days };
       }),
     saveFood: (e) =>
       update((p) => ({
@@ -544,7 +553,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...p,
         checkins: [c, ...p.checkins.filter((x) => x.date !== c.date)].slice(
           0,
-          90,
+          TREND_DAYS,
         ),
         sleep: { ...p.sleep, entries: checkInToQuality(p.sleep.entries, c) },
       })),

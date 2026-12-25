@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { SleepBars } from '@/components/SleepBars';
+import { PeriodBars } from '@/components/PeriodBars';
 import { Row, Section, T } from '@/components/ui';
 import { shiftDay } from '@/lib/nutrition';
 import { formatSleep, mainOn, summarizeSleep, totalOn } from '@/lib/sleep';
@@ -46,7 +46,7 @@ export function SleepSection() {
               </T>
             </View>
             <View style={{ width: 104 }}>
-              <SleepBars height={48} bars={days.map((d) => ({ start: d, ...totalOn(all, d), days: 0, label: '', a11y: '' }))} />
+              <PeriodBars height={48} bars={days.map((d) => ({ start: d, ...totalOn(all, d), label: '', a11y: '' }))} />
             </View>
             <Icon name="forward" size={18} color={colors.textMuted} />
           </Pressable>

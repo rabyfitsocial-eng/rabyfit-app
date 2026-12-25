@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { Segmented } from '@/components/kit';
-import { SleepBars } from '@/components/SleepBars';
-import { Button, IconButton, Metric, Row, Screen, Section, T } from '@/components/ui';
-import { shiftDay } from '@/lib/nutrition';
+import { PeriodBars } from '@/components/PeriodBars';
+import { PeriodNav, useBarLabel, useDayFormat } from '@/components/PeriodNav';
+import { Button, Metric, Row, Screen, Section, T } from '@/components/ui';
 import { entriesOn, formatSleep, mainOn, periodOf, summarizeSleep, totalOn, type SleepEntry, type SleepPeriod } from '@/lib/sleep';
 import { todayKey, useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
@@ -16,7 +16,7 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace('/recov
 
 /** Schlafverlauf: Tageswerte, Durchschnitt für Woche, Monat und Jahr, alle Einträge */
 export default function SleepHistory() {
-  const { t, lang, colors, sleep, clearSleep } = useApp();
+  const { t, colors, sleep, clearSleep } = useApp();
   const today = todayKey();
   const [period, setPeriod] = useState<SleepPeriod>('week');
   /** Irgendein Tag im gezeigten Zeitraum */
@@ -26,8 +26,8 @@ export default function SleepHistory() {
   const all = sleep.entries;
   const sum = useMemo(() => summarizeSleep(all, period, anchor), [all, period, anchor]);
 
-  const locale = lang === 'de' ? 'de-DE' : 'en-GB';
-  const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, o);
+  const fmt = useDayFormat();
+  const label = useBarLabel(period);
   const show = (p: SleepPeriod, d: string) => {
     setPeriod(p);
     setAnchor(d);
@@ -35,23 +35,12 @@ export default function SleepHistory() {
   };
   const oldest = all[all.length - 1]?.day ?? today;
   const current = periodOf(period, today).start === sum.start;
-  const name =
-    period === 'week'
-      ? current
-        ? t('sleep.thisWeek')
-        : `${fmt(sum.start, { day: 'numeric', month: 'short' })} – ${fmt(sum.end, { day: 'numeric', month: 'short' })}`
-      : period === 'month'
-        ? fmt(sum.start, { month: 'long', year: 'numeric' })
-        : sum.start.slice(0, 4);
 
-  const bars = sum.buckets.map((b) => {
-    const n = Number(b.start.slice(8));
-    return {
-      ...b,
-      label: period === 'week' ? fmt(b.start, { weekday: 'short' }).replace('.', '').slice(0, 2) : period === 'year' ? fmt(b.start, { month: 'narrow' }) : n % 7 === 1 ? String(n) : '',
-      a11y: `${fmt(b.start, period === 'year' ? { month: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' })}: ${b.main + b.extra ? formatSleep(b.main + b.extra) : t('sleep.none')}`,
-    };
-  });
+  const bars = sum.buckets.map((b) => ({
+    ...b,
+    label: label(b.start),
+    a11y: `${fmt(b.start, period === 'year' ? { month: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' })}: ${b.main + b.extra ? formatSleep(b.main + b.extra) : t('sleep.none')}`,
+  }));
   const listed = day ? entriesOn(all, day) : sum.buckets.flatMap((b) => entriesOn(all, b.start)).sort((a, b) => b.day.localeCompare(a.day));
   const hasExtra = sum.buckets.some((b) => b.extra > 0);
   const target = day ?? today;
@@ -63,11 +52,7 @@ export default function SleepHistory() {
       onBack={leave}
       bar={<Segmented items={PERIODS.map((p) => ({ key: p, label: t(`progress.period.${p}`) }))} value={period} onChange={(p) => show(p, day ?? (current ? today : anchor))} />}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
-        {sum.start > oldest ? <IconButton icon="chevron-back" label={t('sleep.prev')} onPress={() => show(period, shiftDay(sum.start, -1))} /> : <View style={{ width: 22 }} />}
-        <T variant="h3">{name}</T>
-        {current ? <View style={{ width: 22 }} /> : <IconButton icon="chevron-forward" label={t('sleep.next')} onPress={() => show(period, shiftDay(sum.end, 1))} />}
-      </View>
+      <PeriodNav period={period} start={sum.start} end={sum.end} oldest={oldest} onMove={(d) => show(period, d)} />
 
       <View style={{ gap: spacing.lg }}>
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
@@ -88,7 +73,7 @@ export default function SleepHistory() {
             </View>
           )}
         </View>
-        <SleepBars bars={bars} average={sum.average} selected={day} onSelect={(d) => (period === 'year' ? show('month', d) : setDay(d === day ? null : d))} />
+        <PeriodBars bars={bars} average={sum.average} selected={day} onSelect={(d) => (period === 'year' ? show('month', d) : setDay(d === day ? null : d))} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
           {(hasExtra ? (['main', 'extra'] as const) : []).map((k) => (
             <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
