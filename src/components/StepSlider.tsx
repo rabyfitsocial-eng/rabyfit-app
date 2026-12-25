@@ -37,12 +37,16 @@ export function StepSlider({ values, value, onChange, label }: { values: readonl
       scheduleOnRN(pick, e.x);
     })
     // Die Stelle beim Loslassen zählt, auch wenn die letzte Bewegung nicht gemeldet wurde
-    .onEnd((e) => {
-      scheduleOnRN(pick, e.x);
+    .onEnd((e, success) => {
+      if (success) scheduleOnRN(pick, e.x);
     });
-  const tap = Gesture.Tap().onEnd((e) => {
-    scheduleOnRN(pick, e.x);
-  });
+  // Nur echtes Antippen zählt. Wer senkrecht wischt, will rollen oder die Seite schließen und ändert keinen Wert.
+  const tap = Gesture.Tap()
+    .maxDistance(8)
+    .maxDuration(400)
+    .onEnd((e, success) => {
+      if (success) scheduleOnRN(pick, e.x);
+    });
   const step = (d: number) => {
     const i = at < 0 ? Math.floor(values.length / 2) : Math.max(0, Math.min(values.length - 1, at + d));
     if (values[i] !== value) onChange(values[i]);
