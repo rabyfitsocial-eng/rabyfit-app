@@ -13,10 +13,19 @@ import { spacing } from '@/theme/colors';
 const KEYS = ['form', 'sleep', 'muscles', 'load'] as const;
 const STEPS = [1, 2, 3, 4, 5];
 
+/** Angefangene Angaben, falls die Seite versehentlich zugewischt wird. Nur bis die App schließt, nur für heute und dieselbe Einwilligung. */
+let unsaved: { key: string; d: Partial<CheckIn> } | null = null;
+
 /** Tagesform eintragen oder ändern. Nichts ist vorausgewählt. */
 export default function FormSheet() {
-  const { t, checkins, saveCheckIn } = useApp();
-  const [d, setD] = useState<Partial<CheckIn>>(() => ({ ...checkInFor(checkins) }));
+  const { t, checkins, profile, saveCheckIn } = useApp();
+  const key = `${localDay()} ${profile?.consentAt}`;
+  const [d, setD] = useState<Partial<CheckIn>>(() => (unsaved?.key === key ? unsaved.d : { ...checkInFor(checkins) }));
+  const set = (k: (typeof KEYS)[number], v: number) => {
+    const next = { ...d, [k]: v };
+    unsaved = { key, d: next };
+    setD(next);
+  };
   const complete = KEYS.every((k) => d[k]);
   const score = complete ? readinessScore(d as CheckIn) : null;
   return (
@@ -38,7 +47,7 @@ export default function FormSheet() {
                 {d[k] ? `${d[k]}/5` : ''}
               </T>
             </View>
-            <StepSlider label={t(`recovery.${k}`)} values={STEPS} value={d[k]} onChange={(v) => setD((p) => ({ ...p, [k]: v }))} />
+            <StepSlider label={t(`recovery.${k}`)} values={STEPS} value={d[k]} onChange={(v) => set(k, v)} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -6, marginBottom: spacing.sm }}>
               <T variant="label" muted>
                 {t(`recovery.${k}Low`)}
@@ -58,6 +67,7 @@ export default function FormSheet() {
         disabled={!complete}
         onPress={() => {
           saveCheckIn({ date: localDay(), form: d.form!, sleep: d.sleep!, muscles: d.muscles!, load: d.load! });
+          unsaved = null;
           haptic.done();
           closeSheet();
         }}

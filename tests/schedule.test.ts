@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createOnboardingStore, HEALTH, parseOnboarding } from '../src/lib/onboardingDraft';
 import { generatePlan } from '../src/lib/planGenerator';
 import { gainSeries, workoutsPerWeek } from '../src/lib/progress';
+import { alternativesFor } from '../src/lib/training';
 import { isPlannedDay, mondayOf, sessionOn, swapExercise, upcoming, weekdayOf } from '../src/lib/schedule';
 import type { Profile, WorkoutLog } from '../src/lib/types';
 
@@ -107,4 +108,10 @@ test('Einrichtung: nach dem Löschen bleibt nichts zurück', async () => {
   await store.set(null);
   assert.equal(data.size, 0);
   assert.equal(store.get(), null);
+});
+
+test('Tauschen: ohne Geräte gibt es für die Kniebeuge eine ruhige Kraftübung, keine Sprünge', () => {
+  const ids = alternativesFor('bw_squat', { ...profile, equipment: ['bodyweight'] }).map((e) => e.id);
+  assert.deepEqual(ids, ['split_squat', 'walking_lunge']);
+  assert.deepEqual(alternativesFor('calf_raise', { ...profile, equipment: ['bodyweight'] }), []);
 });

@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { BodyExplorer } from '@/components/BodyExplorer';
 import { BodyMap } from '@/components/BodyMap';
@@ -173,9 +173,13 @@ function PlanRow({ e, day }: { e: PlannedExercise; day: PlanDay }) {
   const weight = Math.max(0, ...(lastSetsFor(logs, e.exerciseId) ?? []).filter((s) => s.done).map((s) => s.weight));
   // Loslassen nach dem Wischen darf nicht als Antippen zählen
   const swiped = useRef(0);
+  // Beim Verlassen der Seite wieder zuklappen
+  const swipe = useRef<SwipeableMethods>(null);
+  useFocusEffect(useCallback(() => () => swipe.current?.close(), []));
   const open = (swap: boolean) => router.push({ pathname: '/sheet/exercise', params: { id: e.exerciseId, day: day.id, ...(swap ? { swap: '1' } : {}) } });
   return (
     <Swipeable
+      ref={swipe}
       friction={1.6}
       rightThreshold={36}
       overshootRight={false}
