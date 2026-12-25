@@ -688,11 +688,7 @@ export default function CameraCheck() {
           <View>
         {personal && (
           <Fold title={t("vision2.variant")} value={profile.name[lang]}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: spacing.sm }}
-            >
+            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
               {activeProfiles(family).map((p) => (
                 <Chip
                   key={p.id}
@@ -708,7 +704,7 @@ export default function CameraCheck() {
                   }
                 />
               ))}
-            </ScrollView>
+            </View>
           </Fold>
         )}
         {personal && (
@@ -746,11 +742,7 @@ export default function CameraCheck() {
               <T variant="small" faint>
                 {t(`vision2.targetHint.${x.metric}`)}
               </T>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: spacing.sm }}
-              >
+              <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
                 {x.options.map((o) => (
                   <Chip
                     key={o}
@@ -768,7 +760,7 @@ export default function CameraCheck() {
                     onPress={() => setUserTarget(x.key, "cal")}
                   />
                 )}
-              </ScrollView>
+              </View>
             </View>
           );
         })}
@@ -881,7 +873,13 @@ export default function CameraCheck() {
                 })
               : demo
                 ? t("vision.demoBadge")
-                : `${profile && personal ? `${profile.name[lang]} · ` : ""}${t("vision.privacyShort")}`}
+                : [
+                    t("vision.privacyShort"),
+                    // Variante nur nennen, wenn sie nicht schon darüber steht
+                    personal && profile.name[lang] !== exerciseById(exerciseId)?.name[lang] && profile.name[lang],
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
           </T>
         </View>
         <View

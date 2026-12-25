@@ -924,6 +924,7 @@ export const de = {
     hide: 'Ablauf ausblenden',
   },
   progress: {
+    noGain: 'Dein Stand',
     gainLabel: 'Größte Steigerung der letzten 8 Wochen',
     start: 'Nach deinem ersten Training siehst du hier, was sich verändert.',
     nextWorkout: 'Nächstes Training starten',

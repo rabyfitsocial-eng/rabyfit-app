@@ -313,7 +313,9 @@ export function Button({
 }) {
   const { colors } = useApp();
   const primary = variant === 'primary';
-  const fg = primary ? colors.bg : variant === 'danger' ? colors.danger : variant === 'ghost' ? colors.textMuted : colors.text;
+  // Gesperrt mit fester Farbe statt Deckkraft, sonst scheint die Naht zur schrägen Kante durch
+  const fill = disabled ? colors.line : colors.text;
+  const fg = primary ? (disabled ? colors.textMuted : colors.bg) : variant === 'danger' ? colors.danger : variant === 'ghost' ? colors.textMuted : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -321,12 +323,12 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { opacity: disabled ? 0.35 : pressed ? 0.7 : 1 },
+        { opacity: disabled && !primary ? 0.35 : pressed ? 0.7 : 1 },
         !primary && { borderTopWidth: 1, borderTopColor: colors.line },
         style,
       ]}
     >
-      <View style={[styles.buttonBody, primary && { backgroundColor: colors.text, paddingLeft: 18, paddingRight: 6 }]}>
+      <View style={[styles.buttonBody, primary && { backgroundColor: fill, paddingLeft: 18, paddingRight: 6 }]}>
         <Text style={[primary ? font.button : font.h3, { color: fg, flexShrink: 1 }]}>{title}</Text>
         {variant === 'secondary' && <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />}
       </View>
@@ -335,7 +337,7 @@ export function Button({
         <View style={styles.buttonEdge}>
           {/* absolut, sonst wächst das Svg auf dem Handy mit und bläht den Knopf auf */}
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 19 56" preserveAspectRatio="none">
-            <Path d="M0 0H19L0.6 56H0Z" fill={colors.text} />
+            <Path d="M0 0H19L0.6 56H0Z" fill={fill} />
           </Svg>
         </View>
       )}

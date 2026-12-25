@@ -76,7 +76,7 @@ export default function Progress() {
           </T>
         </View>
       ) : (
-        <Lead title={t('progress.title')} text={logs.length ? undefined : t('progress.start')} />
+        <Lead title={t('progress.noGain')} text={logs.length ? undefined : t('progress.start')} />
       )}
       {next && !logs.some((l) => localDay(new Date(l.date)) === localDay()) && (
         <Button title={t('progress.nextWorkout')} onPress={() => router.push({ pathname: '/workout/[day]', params: { day: next.id } })} />

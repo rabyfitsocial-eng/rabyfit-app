@@ -926,6 +926,7 @@ export const en: Dictionary = {
     hide: 'Hide movement',
   },
   progress: {
+    noGain: 'Where you are',
     gainLabel: 'Biggest gain in the last 8 weeks',
     start: 'After your first workout you will see here what changes.',
     nextWorkout: 'Start next workout',

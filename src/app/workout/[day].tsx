@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -114,6 +115,9 @@ function Session({
 }) {
   const { t, lang, colors, plan, logs, finishWorkout, settings } = useApp();
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  // Figur nur so hoch, dass Wiederholungen und Satz-Striche über dem Knopf sichtbar bleiben
+  const demoHeight = Math.max(110, Math.min(210, window.height - insets.top - insets.bottom - 680));
   const [swapOpen, setSwapOpen] = useState<string | null>(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -574,7 +578,7 @@ function Session({
                   {showDemo && (
                     <MoveDemo
                       exerciseId={e.exerciseId}
-                      height={210}
+                      height={demoHeight}
                       caption={false}
                     />
                   )}
