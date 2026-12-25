@@ -38,7 +38,7 @@ export function WorkoutBand({
     <Band style={[{ gap: 0 }, style]}>
       <View style={{ minHeight: height }}>
         <View style={{ position: 'absolute', right: -spacing.lg, top: -spacing.xl }}>
-          <HeroFigure ids={figure} width={190} height={height + spacing.xl} />
+          <HeroFigure ids={figure} width={190} height={height + spacing.xl * (children ? 1 : 2)} />
         </View>
         <View style={{ maxWidth: '64%', gap: 5, alignItems: 'flex-start' }}>
           <T variant="label" accent style={{ fontFamily: 'Archivo_600SemiBold' }}>

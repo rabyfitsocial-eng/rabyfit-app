@@ -117,7 +117,7 @@ function Session({
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   // Figur nur so hoch, dass Wiederholungen und Satz-Striche über dem Knopf sichtbar bleiben
-  const demoHeight = Math.max(110, Math.min(210, window.height - insets.top - insets.bottom - 680));
+  const demoHeight = Math.max(68, Math.min(210, window.height - insets.top - insets.bottom - (window.height < 740 ? 572 : 634)));
   const [swapOpen, setSwapOpen] = useState<string | null>(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [leaving, setLeaving] = useState(false);
