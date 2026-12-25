@@ -5,8 +5,8 @@ import { muscleById } from '@/lib/muscles';
 import { useApp } from '@/state/AppState';
 
 /**
- * Anatomische Körperkarte. Die Bilder kommen aus tools/anatomie (BodyParts3D, CC BY 4.0) und liegen genau übereinander:
- * Ohne Auswahl ist die Figur farbig. Mit Auswahl wird sie ruhig, und nur die gemeinten Muskeln bleiben farbig.
+ * Körperkarte. Die Bilder kommen aus tools/mensch und liegen genau übereinander:
+ * Ohne Auswahl steht der Mensch in Hautfarbe da. Mit Auswahl wird er grau, und nur die gemeinten Muskeln leuchten rot.
  */
 const FIGURE: Record<BodyView, { color: ImageSourcePropType; calm: ImageSourcePropType; muscles: Record<string, ImageSourcePropType> }> = {
   front: {

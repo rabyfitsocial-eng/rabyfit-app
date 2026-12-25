@@ -428,7 +428,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
   const h = Math.min(height * 1.02, width * 2.1);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, overflow: 'hidden' }}>
-      <Image source={require('../../assets/figure/held/willkommen.webp')} accessible={false} style={{ position: 'absolute', height: h, width: (h * 684) / 1254, left: (width - (h * 684) / 1254) / 2, top: insets.top + 6 }} />
+      <Image source={require('../../assets/figure/held/willkommen.webp')} accessible={false} style={{ position: 'absolute', height: h, width: (h * 711) / 1254, left: (width - (h * 711) / 1254) / 2, top: insets.top + 6 }} />
       <View style={[styles.head, { paddingTop: insets.top, minHeight: insets.top + 48, justifyContent: 'space-between' }]}>
         <Logo width={34} />
         <View style={{ width: 112 }} accessibilityLabel={t('onboarding.language')}>

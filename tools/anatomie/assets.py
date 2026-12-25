@@ -1,5 +1,5 @@
 """Macht aus den Renderbildern die App-Bilder und die Tipp-Karte (src/lib/bodyMapHits.ts).
-Aufruf: python3 assets.py <ordner mit H_*.png und M_*.png>"""
+Aufruf: python3 assets.py <ordner mit M_*.png aus tools/mensch>"""
 import json, sys
 from pathlib import Path
 
@@ -11,9 +11,6 @@ ROOT = Path(__file__).resolve().parents[2]
 FIG = ROOT / "assets/figure"
 MAP = FIG / "karte"
 MAP.mkdir(parents=True, exist_ok=True)
-
-for n, out in (("back", "ruecken"), ("torso", "oberkoerper"), ("legs", "beine")):
-    Image.open(SRC / f"H_{n}.png").convert("RGBA").save(FIG / f"anatomie-{out}.webp", quality=82, method=6)
 
 W, H = 480, 1056  # Körperkarte
 GW, GH = 40, 88  # Tipp-Raster
@@ -36,11 +33,11 @@ for view in ("front", "back"):
     counts = np.stack([(cells == g).sum(2) for g in range(len(names))], 2)
     grid = np.where(counts.max(2) * 4 > cells.shape[2], counts.argmax(2), -1)
     used[view] = [g for g in range(len(names)) if (grid == g).sum() >= MIN_CELLS and (view != "front" or names[g] not in ("calves", "hamstrings", "triceps", "gluteals")) and (view != "back" or names[g] not in ("abdominals", "biceps", "quadriceps", "hip_flexors"))]
-    bright = np.clip(rgb * np.array([1.38, 1.22, 1.15], np.float32) + 8, 0, 255)
+    hot = np.asarray(Image.open(SRC / f"M_{view}_farbig.png").convert("RGBA").resize((W, H), Image.LANCZOS)).astype(np.float32)[..., :3]
     for g in used[view]:
-        m = Image.fromarray(((ids == g) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(7)).filter(ImageFilter.GaussianBlur(2)).resize((W, H), Image.LANCZOS)
+        m = Image.fromarray(((ids == g) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(7)).filter(ImageFilter.GaussianBlur(5)).resize((W, H), Image.LANCZOS)
         ma = np.asarray(m).astype(np.float32)[..., None] / 255 * al
-        px = np.where(ma > 0, bright, 0)
+        px = np.where(ma > 0, hot, 0)
         Image.fromarray(np.concatenate([px, ma], 2).astype(np.uint8)).save(MAP / f"{view}-{names[g]}.webp", quality=80, method=6)
     rows = ["".join(chr(97 + g) if g in used[view] else "." for g in r) for r in grid]
     ts.append((view, [names[g] for g in used[view]], {chr(97 + g): names[g] for g in used[view]}, rows))
