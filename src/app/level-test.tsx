@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { MoveDemo } from '@/components/MoveDemo';
-import { Button, Card, Option, Screen, T } from '@/components/ui';
+import { Band, Button, Card, Option, Screen, T } from '@/components/ui';
 import {
   bandFor,
   levelFrom,
@@ -24,7 +24,7 @@ import { font, noOutline, spacing } from '@/theme/colors';
 type Phase = { kind: 'intro' } | { kind: 'test'; index: number } | { kind: 'result' };
 
 export default function LevelTest() {
-  const { t, colors, profile, saveLevelTest } = useApp();
+  const { t, profile, saveLevelTest } = useApp();
   const skipped = useMemo(() => testsToSkip(profile?.health), [profile]);
   const todo = TESTS.filter((x) => !skipped.includes(x));
   const [phase, setPhase] = useState<Phase>({ kind: 'intro' });
@@ -68,10 +68,10 @@ export default function LevelTest() {
             {allBlocked ? t('levelTest.blockedRedFlag') : t('levelTest.skippedHealth')}
           </T>
         )}
-        <Card style={{ gap: spacing.sm, borderTopWidth: 2, borderTopColor: colors.accent }}>
+        <Band>
           <T variant="h3">{t('levelTest.safetyTitle')}</T>
           <T variant="small">{t('levelTest.safety')}</T>
-        </Card>
+        </Band>
         {!allBlocked && <Button title={t('levelTest.start')} onPress={() => go(0)} />}
       </Screen>
     );
@@ -140,7 +140,8 @@ export default function LevelTest() {
 
   // Ergebnis
   return (
-    <Screen showHeaderActions={false} onBack={() => router.back()} eyebrow={t('levelTest.resultEyebrow')} title={t(`levels.${level}`)}>
+    <Screen showHeaderActions={false} onBack={() => router.back()} title={t('levelTest.resultEyebrow')}>
+      <T variant="hero">{t(`levels.${level}`)}</T>
       <T muted>{results.length ? t(`levelTest.levelText.${level}`) : t('levelTest.noResults')}</T>
       <Card style={{ gap: spacing.md }}>
         {results.map((r) => (
@@ -177,9 +178,9 @@ export default function LevelTest() {
         />
       ) : (
         <>
-          <Card style={{ borderTopWidth: 2, borderTopColor: colors.accent }}>
+          <Band>
             <T>{t('levelTest.applied')}</T>
-          </Card>
+          </Band>
           <Button title={t('levelTest.toPlan')} onPress={() => router.replace('/training')} />
         </>
       )}

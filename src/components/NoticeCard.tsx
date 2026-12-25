@@ -1,13 +1,12 @@
-import { Button, Card, T } from "@/components/ui";
+import { Band, Button, T } from "@/components/ui";
 import { useApp } from "@/state/AppState";
-import { spacing } from "@/theme/colors";
 
 /** Sagt ehrlich, wenn mit den gespeicherten Daten etwas nicht gestimmt hat. */
 export function NoticeCard() {
-  const { t, colors, notice, dismissNotice } = useApp();
+  const { t, notice, dismissNotice } = useApp();
   if (!notice) return null;
   return (
-    <Card style={{ gap: spacing.md, borderTopWidth: 2, borderTopColor: colors.accent }}>
+    <Band>
       <T variant="h3">{t(`notice.${notice}.title`)}</T>
       <T variant="small">{t(`notice.${notice}.text`)}</T>
       <Button
@@ -15,6 +14,6 @@ export function NoticeCard() {
         variant="secondary"
         onPress={dismissNotice}
       />
-    </Card>
+    </Band>
   );
 }

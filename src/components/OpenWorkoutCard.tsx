@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { Button, Card, T } from "@/components/ui";
+import { Band, Button, ProgressBar, T } from "@/components/ui";
 import { planBlock } from "@/lib/health";
 import { doneSets, totalSets } from "@/lib/workoutDraft";
 import { useApp } from "@/state/AppState";
@@ -18,7 +18,7 @@ export function OpenWorkoutCard({
   onContinue?: () => void;
   onClosed?: () => void;
 }) {
-  const { t, lang, colors, logs, profile, finishWorkout } = useApp();
+  const { t, lang, logs, profile, finishWorkout } = useApp();
   const draft = useWorkoutDraft();
   const [confirm, setConfirm] = useState(false);
   if (!draft || !doneSets(draft) || logs.some((l) => l.id === draft.id))
@@ -40,13 +40,7 @@ export function OpenWorkoutCard({
       params: { day: draft.day.id, resume: "1" },
     });
   return (
-    <Card
-      style={{
-        gap: spacing.md,
-        borderTopWidth: 2,
-        borderTopColor: colors.accent,
-      }}
-    >
+    <Band>
       <View style={{ gap: spacing.xs }}>
         <T variant="label" accent>
           {t("open.title")}
@@ -60,6 +54,7 @@ export function OpenWorkoutCard({
           })}
         </T>
       </View>
+      <ProgressBar progress={doneSets(draft) / Math.max(1, totalSets(draft))} height={5} />
       {confirm ? (
         <>
           <T>{t("open.discardConfirm", { n: doneSets(draft) })}</T>
@@ -85,6 +80,7 @@ export function OpenWorkoutCard({
           {/* Nach neuen Warnzeichen nur noch speichern oder verwerfen */}
           {!planBlock(profile?.health) && (
             <Button
+              icon="play"
               title={t("open.continue")}
               onPress={onContinue ?? resume}
             />
@@ -107,6 +103,6 @@ export function OpenWorkoutCard({
           </View>
         </>
       )}
-    </Card>
+    </Band>
   );
 }

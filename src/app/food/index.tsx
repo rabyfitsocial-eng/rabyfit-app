@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { Row, Screen, Section, T } from '@/components/ui';
 import { FEATURES } from '@/config/features';
 import { foodIndex } from '@/lib/foodData';
@@ -30,16 +30,16 @@ export default function FoodSearch() {
 
   const wayList = (
     <View>
-      <Row title={t('nutrition.scan')} onPress={() => router.push({ pathname: '/food/scan', params: { date, meal } })} />
-      {FEATURES.mealPhoto && <Row title={t('nutrition.photo')} onPress={() => router.push({ pathname: '/food/photo', params: { date, meal } })} />}
-      <Row title={t('nutrition.own')} onPress={() => router.push({ pathname: '/food/own', params: { date, meal } })} />
+      <Row icon="barcode" title={t('nutrition.scan')} onPress={() => router.push({ pathname: '/food/scan', params: { date, meal } })} />
+      {FEATURES.mealPhoto && <Row icon="camera" title={t('nutrition.photo')} onPress={() => router.push({ pathname: '/food/photo', params: { date, meal } })} />}
+      <Row icon="plus" title={t('nutrition.own')} onPress={() => router.push({ pathname: '/food/own', params: { date, meal } })} />
     </View>
   );
 
   return (
     <Screen eyebrow={t(`nutrition.meals.${meal}`)} title={t('nutrition.add')} showHeaderActions={false} onBack={() => router.back()}>
-      <View style={[styles.search, { borderBottomColor: colors.rule }]}>
-        <Ionicons name="search" size={18} color={colors.textMuted} />
+      <View style={[styles.search, { backgroundColor: colors.surface }]}>
+        <Icon name="search" size={20} color={colors.textMuted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -92,5 +92,5 @@ export default function FoodSearch() {
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, borderBottomWidth: 1 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 46, paddingHorizontal: spacing.lg },
 });

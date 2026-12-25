@@ -7,6 +7,7 @@ import { Platform } from "react-native";
 import { STORAGE_KEY } from "@/config/brand";
 import { createStateStore, type KV } from "@/lib/persistence";
 import type { Plan, Profile } from "@/lib/types";
+import { createOnboardingStore } from "@/lib/onboardingDraft";
 import { createDraftStore } from "@/lib/workoutDraft";
 
 const options: SecureStore.SecureStoreOptions = {
@@ -30,6 +31,11 @@ export const stateStoreFor = <
 export const draftStore = createDraftStore(
   AsyncStorage,
   `${STORAGE_KEY}.workout`,
+);
+
+export const onboardingStore = createOnboardingStore(
+  AsyncStorage,
+  `${STORAGE_KEY}.onboarding`,
 );
 
 export const useWorkoutDraft = () =>

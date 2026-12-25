@@ -29,3 +29,11 @@ BEWEGUNG='{"moves":"moves.json","dir":"ablauf","px":448,"frames":[0,0.0667,...,1
   $R --bewegung bewegung.py --out x --cam=-3.6,-2.3,1.15 --aim=0,0,.88 --ortho 2.2 --light map --samples 8
 python3 sheets.py ablauf   # 16 Bilder je Übung, 4 je Zeile
 ```
+
+## Trainingsbilder und Vorschaubilder
+
+```sh
+BEWEGUNG='{"moves":"moves.json","dir":"held","px":1100,"frames":[0.7],"only":["goblet_squat"]}' \
+  $R --bewegung bewegung.py --out x --cam=-2.0,-3.6,1.0 --aim=0,0,.95 --ortho 2.2 --light hero --samples 16
+python3 helden.py held goblet_squat_2000.png   # braucht die Sammelbilder in assets/figure/ablauf
+```

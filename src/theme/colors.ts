@@ -4,8 +4,12 @@ export type ColorScheme = 'light' | 'dark';
 
 export type Palette = {
   bg: string;
-  /** Nur für Bildflächen und Diagramme, nicht als Kachel hinter Text */
+  /** Trainingsband, Auswahlfelder und Eingaben */
   surface: string;
+  /** Eine Stufe heller: Vorschaubilder, Regler und Schalter auf einer Fläche */
+  raised: string;
+  /** Seiten, die von unten hereinkommen */
+  sheet: string;
   /** Feine Linie zwischen Zeilen */
   line: string;
   /** Kräftige Linie über jedem Abschnitt */
@@ -38,7 +42,9 @@ export const BRAND = { copper: '#B18362', brown: '#1C1511', cream: '#EEE6D6', st
 export const palettes: Record<ColorScheme, Palette> = {
   dark: {
     bg: BRAND.brown,
-    surface: '#2A211B',
+    surface: '#2A201A',
+    raised: '#3A2D24',
+    sheet: '#241B16',
     line: '#3A2F28',
     rule: '#7D7167',
     text: BRAND.cream,
@@ -56,6 +62,8 @@ export const palettes: Record<ColorScheme, Palette> = {
   light: {
     bg: BRAND.cream,
     surface: '#E2D8C6',
+    raised: '#D0C4AF',
+    sheet: '#F4EEE2',
     line: '#CBBFAD',
     rule: '#8C7F72',
     text: BRAND.brown,
@@ -72,7 +80,7 @@ export const palettes: Record<ColorScheme, Palette> = {
   },
 };
 
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 26, xxxl: 48 } as const;
 
 /** Schräge des R-Logos (18,5°) als Breite je Höhe. Knöpfe, Balken und Satz-Striche nutzen sie. */
 export const SLANT = 0.3346;
@@ -87,19 +95,19 @@ export const fonts = {
 };
 
 export const font = {
-  giant: { fontFamily: fonts.display, fontSize: 112, lineHeight: 116, letterSpacing: -5 },
-  hero: { fontFamily: fonts.display, fontSize: 42, lineHeight: 43, letterSpacing: -1.2 },
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 33, letterSpacing: -0.8 },
-  h1: { fontFamily: fonts.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.6 },
-  h2: { fontFamily: fonts.bodyBold, fontSize: 20, lineHeight: 26, letterSpacing: -0.2 },
-  h3: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23 },
-  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
-  small: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21 },
-  chip: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 21 },
-  label: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 19 },
-  number: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, letterSpacing: -1 },
-  numberSm: { fontFamily: fonts.bodyBold, fontSize: 21, lineHeight: 26 },
-  button: { fontFamily: fonts.bodyBold, fontSize: 17, lineHeight: 22 },
+  giant: { fontFamily: fonts.display, fontSize: 92, lineHeight: 96, letterSpacing: -4 },
+  hero: { fontFamily: fonts.display, fontSize: 27, lineHeight: 32, letterSpacing: -0.5 },
+  display: { fontFamily: fonts.display, fontSize: 24, lineHeight: 29, letterSpacing: -0.4 },
+  h1: { fontFamily: fonts.display, fontSize: 22, lineHeight: 27, letterSpacing: -0.3 },
+  h2: { fontFamily: fonts.bodySemi, fontSize: 18, lineHeight: 23 },
+  h3: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 21 },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
+  small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19 },
+  chip: { fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 20 },
+  label: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
+  number: { fontFamily: fonts.display, fontSize: 27, lineHeight: 32, letterSpacing: -0.6 },
+  numberSm: { fontFamily: fonts.display, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  button: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 21 },
 };
 
 /** Eingabefelder haben eine eigene Linie. Der Browser soll keinen zweiten Rahmen darum zeichnen. */

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { ExerciseThumb } from '@/components/kit';
 import { Row } from '@/components/ui';
 import { exerciseById } from '@/lib/exercises';
 import { useApp } from '@/state/AppState';
@@ -14,6 +15,7 @@ export function ExerciseList({ ids }: { ids: string[] }) {
       {items.map((ex) => (
         <Row
           key={ex.id}
+          lead={<ExerciseThumb id={ex.id} />}
           title={ex.name[lang]}
           hint={[
             ex.timed ? t('areas.timed') : t('areas.reps'),

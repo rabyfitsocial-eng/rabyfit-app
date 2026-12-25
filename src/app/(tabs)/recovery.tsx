@@ -1,148 +1,161 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { BodyMap } from '@/components/BodyMap';
 import { ExerciseList } from '@/components/ExerciseList';
-import { Button, Fold, Lead, ProgressBar, Row, ScaleStep, Screen, Section, Slashes, T } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { Ring } from '@/components/kit';
+import { Button, Fold, ProgressBar, Row, Screen, Section, Slashes, T } from '@/components/ui';
+import { WorkoutBand } from '@/components/WorkoutBand';
 import { catalogById } from '@/lib/catalog';
 import { EXERCISES } from '@/lib/exercises';
+import { muscleById } from '@/lib/muscles';
 import { nextPlanDay } from '@/lib/planGenerator';
 import { adviceFor, checkInFor, localDay, readinessLevel, readinessScore, recentMuscleLoad, type CheckIn } from '@/lib/readiness';
+import { logsOn } from '@/lib/schedule';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
-type Key = 'form' | 'sleep' | 'muscles' | 'load';
-const KEYS: Key[] = ['form', 'sleep', 'muscles', 'load'];
+const KEYS = ['form', 'sleep', 'muscles', 'load'] as const;
+const editForm = () => router.push('/sheet/form');
+const loosen = () => router.push('/office-break');
 
-/** Recovery-Assistent: Tages-Check, Empfehlung, zuletzt belastete Muskeln, Beweglichkeit. */
+/** Recovery: Tagesform, Empfehlung für heute, zuletzt belastete Muskeln, Beweglichkeit. */
 export default function Recovery() {
-  const { t, checkins, saveCheckIn, logs, plan } = useApp();
+  const { t, lang, checkins, logs } = useApp();
   const today = checkInFor(checkins);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<Partial<Record<Key, number>>>({});
   const mobility = EXERCISES.filter((e) => e.pattern === 'mobility').map((e) => e.id);
   const recent = recentMuscleLoad(logs, catalogById).slice(0, 8);
   const maxLoad = Math.max(1, ...recent.map((r) => r.sets));
   const loadMap = Object.fromEntries(recent.map((r) => [r.muscle, 0.3 + (0.7 * r.sets) / maxLoad]));
-
-  const showForm = !today || editing;
-  const complete = KEYS.every((k) => draft[k]);
-
-  const save = () => {
-    if (!complete) return;
-    saveCheckIn({ date: localDay(), form: draft.form!, sleep: draft.sleep!, muscles: draft.muscles!, load: draft.load! });
-    setEditing(false);
-  };
+  const sets = (n: number) => (n === 1 ? t('recovery.set') : t('recovery.sets', { n: n.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB') }));
 
   return (
     <Screen area={t('tabs.recovery')}>
-      {showForm ? (
-        <Lead label={t('recovery.score')} title={t('recovery.checkTitle')} text={t('recovery.checkText')}>
-          {KEYS.map((k) => (
-            <Rating key={k} k={k} value={draft[k]} onChange={(v) => setDraft((d) => ({ ...d, [k]: v }))} />
-          ))}
-          <Button title={t('recovery.save')} onPress={save} disabled={!complete} />
-        </Lead>
+      {today ? (
+        <Form c={today} />
       ) : (
-        <Result
-          c={today!}
-          onEdit={() => {
-            setDraft({ form: today!.form, sleep: today!.sleep, muscles: today!.muscles, load: today!.load });
-            setEditing(true);
-          }}
-          onTrain={plan ? (light) => router.push({ pathname: '/workout/[day]', params: { day: nextPlanDay(plan, logs).id, ...(light ? { light: '1' } : {}) } }) : undefined}
-        />
+        <WorkoutBand label={t('recovery.score')} title={t('recovery.checkTitle')} meta={[{ icon: 'clock', text: t('recovery.seconds') }]} note={t('recovery.checkNote')} figure={['mob_hip_flexor']}>
+          <Button icon="pulse" title={t('recovery.enter')} onPress={editForm} />
+        </WorkoutBand>
       )}
+      {today && <Advice c={today} />}
 
       {recent.length > 0 && (
-        <Section title={t('bodymap.recentTitle')}>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.xl }}>
+        <Section
+          title={t('recovery.recentTitle')}
+          action={
+            <T variant="small" muted>
+              {t('recovery.days3')}
+            </T>
+          }
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             {(['front', 'back'] as const).map((v) => (
-              <BodyMap key={v} view={v} height={300} highlight={loadMap} onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })} />
+              <BodyMap key={v} view={v} height={212} highlight={loadMap} onSelect={(m) => router.push({ pathname: '/exercises', params: { muscle: m } })} />
             ))}
+            <View style={{ flex: 1, gap: spacing.md }}>
+              {recent.slice(0, 4).map((r) => (
+                <View key={r.muscle} style={{ gap: 5 }}>
+                  <T variant="label" numberOfLines={1}>
+                    {muscleById(r.muscle)?.name[lang] ?? r.muscle}
+                  </T>
+                  <ProgressBar progress={r.sets / maxLoad} height={5} />
+                  <T variant="label" muted>
+                    {sets(r.sets)}
+                  </T>
+                </View>
+              ))}
+            </View>
           </View>
         </Section>
       )}
 
-      <Section title={t('areas.recoveryEyebrow')}>
-        <View>
-        <Row title={t('today.officeBreak')} hint={t('today.officeBreakText')} onPress={() => router.push('/office-break')} />
+      <View>
+        {!today && <Row icon="play" title={t('today.loosen')} hint={t('recovery.loosenHint')} onPress={loosen} />}
         <Fold title={t('areas.mobility')} value={t('today.exercises', { count: mobility.length })}>
           <ExerciseList ids={mobility} />
         </Fold>
-        </View>
-      </Section>
+      </View>
 
-      <T variant="small" faint>
+      <T variant="label" faint>
         {t('recovery.disclaimer')}
       </T>
     </Screen>
   );
 }
 
-function Rating({ k, value, onChange }: { k: Key; value?: number; onChange: (v: number) => void }) {
-  const { t } = useApp();
+function Form({ c }: { c: CheckIn }) {
+  const { t, lang, colors } = useApp();
+  const score = readinessScore(c);
+  const avg = ((c.form + c.sleep + c.muscles + c.load) / 4).toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 });
   return (
-    <View style={{ gap: spacing.sm }}>
-      <T variant="h3">{t(`recovery.${k}`)}</T>
-      <View style={{ flexDirection: 'row' }} accessibilityRole="radiogroup" accessibilityLabel={t(`recovery.${k}`)}>
-        {[1, 2, 3, 4, 5].map((v) => (
-          <ScaleStep key={v} label={String(v)} accessibilityLabel={`${t(`recovery.${k}`)} ${v}`} selected={value === v} onPress={() => onChange(v)} />
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <T variant="small" faint>
-          1 = {t(`recovery.${k}Low`)}
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('recovery.score')} ${score}, ${t(`recovery.levels.${readinessLevel(score)}`)}. ${t('recovery.edit')}`}
+        onPress={editForm}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.xl, paddingVertical: spacing.sm, opacity: pressed ? 0.7 : 1 })}
+      >
+        <Ring progress={score / 100} size={128} width={11}>
+          <T variant="number" style={{ fontSize: 32, lineHeight: 37 }}>
+            {score}
+          </T>
+          <T variant="label" muted>
+            {t('recovery.score')}
+          </T>
+        </Ring>
+        <View style={{ flex: 1, gap: 9 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <T variant="h2" style={{ flex: 1 }}>
+              {t(`recovery.levels.${readinessLevel(score)}`)}
+            </T>
+            <Icon name="forward" size={18} color={colors.textMuted} />
+          </View>
+          {KEYS.map((k) => (
+            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <T variant="label" muted style={{ width: 78 }} numberOfLines={1}>
+                {t(`recovery.${k}Short`)}
+              </T>
+              <Slashes done={c[k]} total={5} height={13} />
+            </View>
+          ))}
+        </View>
+      </Pressable>
+      <Fold title={t('recovery.why')}>
+        <T variant="small" muted>
+          {t('recovery.whyText', { score, avg })}
         </T>
-        <T variant="small" faint>
-          5 = {t(`recovery.${k}High`)}
-        </T>
-      </View>
+      </Fold>
     </View>
   );
 }
 
-function Result({ c, onEdit, onTrain }: { c: CheckIn; onEdit: () => void; /** Fehlt, solange es keinen Plan gibt */ onTrain?: (light: boolean) => void }) {
-  const { t, lang, logs } = useApp();
-  const score = readinessScore(c);
+/** Die Empfehlung aus der Tagesform bekommt den Hauptknopf: trainieren, leichter trainieren oder lockern. */
+function Advice({ c }: { c: CheckIn }) {
+  const { t, lang, logs, plan } = useApp();
   const advice = adviceFor(c);
   // Heute schon trainiert? Dann keine erneute Trainingsaufforderung
-  const trainedToday = logs.some((l) => localDay(new Date(l.date)) === localDay());
-  const avg = ((c.form + c.sleep + c.muscles + c.load) / 4).toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 });
+  const trained = logsOn(logs, localDay()).length > 0;
+  const text = trained ? t('recovery.advice.doneToday') : !plan ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`);
+  const next = plan && !trained && advice !== 'recover' ? nextPlanDay(plan, logs) : null;
+  const light = advice === 'trainLighter';
   return (
-    <Lead
-      label={t('recovery.score')}
-      title={t(`recovery.levels.${readinessLevel(score)}`)}
-      text={trainedToday ? t('recovery.advice.doneToday') : !onTrain ? t('recovery.advice.noPlan') : t(`recovery.advice.${advice}`)}
-    >
-      {/* Zehn Striche für 0 bis 100 */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }} accessible accessibilityLabel={`${t('recovery.score')} ${score}`}>
-        <T variant="number">{score}</T>
-        <Slashes done={Math.round(score / 10)} total={10} height={28} />
-      </View>
-      {trainedToday || !onTrain || advice === 'recover' ? (
-        <Button title={t('recovery.startMobility')} onPress={() => router.push('/office-break')} />
+    <View style={{ gap: spacing.sm }}>
+      {next ? (
+        <WorkoutBand label={t('recovery.forToday')} title={next.title[lang]} meta={[{ icon: 'clock', text: t('today.minutes', { n: next.minutes }) }]} note={text} figure={next.exercises.map((e) => e.exerciseId)}>
+          <Button
+            icon="play"
+            title={t(light ? 'recovery.startLight' : 'recovery.startTraining')}
+            onPress={() => router.push({ pathname: '/workout/[day]', params: { day: next.id, ...(light ? { light: '1' } : {}) } })}
+          />
+        </WorkoutBand>
       ) : (
-        <Button title={advice === 'trainLighter' ? t('recovery.startLight') : t('recovery.startTraining')} onPress={() => onTrain(advice === 'trainLighter')} />
+        <WorkoutBand label={t('recovery.forToday')} title={t('today.loosen')} meta={[{ icon: 'clock', text: t('today.minutes', { n: 5 }) }]} note={text} figure={['mob_hip_flexor']}>
+          <Button icon="play" title={t('today.loosenStart')} onPress={loosen} />
+        </WorkoutBand>
       )}
-      <Fold title={t('recovery.details')}>
-        {KEYS.map((k) => (
-          <View key={k} style={{ gap: 4 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <T variant="small" muted>
-                {t(`recovery.${k}`)}
-              </T>
-              <T variant="small">{c[k]}/5</T>
-            </View>
-            <ProgressBar progress={c[k] / 5} />
-          </View>
-        ))}
-        <T variant="small" muted>
-          {t('recovery.whyText', { score, avg })}
-        </T>
-        <Button title={t('recovery.edit')} variant="secondary" onPress={onEdit} />
-      </Fold>
-    </Lead>
+      {next && <Row icon="play" title={t('today.loosen')} hint={t('recovery.loosenHint')} onPress={loosen} />}
+    </View>
   );
 }

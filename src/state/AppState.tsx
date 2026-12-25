@@ -16,6 +16,7 @@ import { en } from "@/i18n/en";
 import { loadCachedCatalog, refreshCatalog } from "@/lib/exerciseStore";
 import { planBlock } from "@/lib/health";
 import { nextPlan, planHints, safePlan } from "@/lib/planGenerator";
+import { swapExercise } from "@/lib/schedule";
 import type { LevelTestRun } from "@/lib/levelTest";
 import {
   emptyNutrition,
@@ -50,7 +51,7 @@ import type {
 import { draftToLog, type WorkoutDraft } from "@/lib/workoutDraft";
 import { palettes, type ColorScheme, type Palette } from "@/theme/colors";
 import { APP_NAME } from "@/config/brand";
-import { draftStore, stateStoreFor } from "@/state/storage";
+import { draftStore, onboardingStore, stateStoreFor } from "@/state/storage";
 
 /** design: Version des Looks. Bei einem neuen Look wird einmalig auf das dunkle Markendesign umgestellt. */
 type Settings = {
@@ -132,6 +133,8 @@ type Ctx = Persisted & {
   setSettings: (s: Partial<Settings>) => void;
   completeOnboarding: (p: Profile) => void;
   regeneratePlan: () => void;
+  /** Tauscht eine Übung dauerhaft in einer Einheit des Plans */
+  swapInPlan: (dayId: string, from: string, to: string) => void;
   /** Gesundheitsangaben löschen. War deswegen kein Plan erlaubt, bleibt es ohne Plan, bis der Check neu ausgefüllt ist. */
   deleteHealth: () => void;
   /** Speichert das Training und löscht erst danach die Sicherung des laufenden Trainings */
@@ -216,7 +219,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async () => {
     setPhase("loading");
     try {
-      const [res] = await Promise.all([store.load(), draftStore.load()]);
+      const [res] = await Promise.all([
+        store.load(),
+        draftStore.load(),
+        // Ein unlesbarer Zwischenstand der Einrichtung darf den Start nicht aufhalten
+        onboardingStore.load().catch(() => undefined),
+      ]);
       if (res.status === "broken") setNotice("broken");
       if (res.status === "ok") {
         const saved = res.data;
@@ -377,6 +385,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /** Löscht alles auf dem Handy: Daten, Kopien, verschlüsselte Angaben, laufendes Training */
   const wipeLocal = async () => {
     await draftStore.set(null);
+    await onboardingStore.set(null);
     await store.wipe();
     setNotice(null);
     update((p) => ({ ...initial, settings: p.settings }));
@@ -457,6 +466,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     regeneratePlan: () =>
       change((p) =>
         p.profile ? { ...p, plan: nextPlan(p, p.profile) } : p,
+      ),
+    swapInPlan: (dayId, from, to) =>
+      change((p) =>
+        p.plan
+          ? {
+              ...p,
+              plan: {
+                ...p.plan,
+                days: p.plan.days.map((day) =>
+                  day.id === dayId ? swapExercise(day, from, to) : day,
+                ),
+              },
+            }
+          : p,
       ),
     finishWorkout: async (d) => {
       const log = draftToLog(d);

@@ -1,12 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { Icon, type Glyph } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { FEATURES } from '@/config/features';
+import { haptic } from '@/lib/haptic';
 import { useApp } from '@/state/AppState';
 import { font, SLANT, spacing } from '@/theme/colors';
 
@@ -38,7 +40,7 @@ export function T({
   );
 }
 
-/** Bildschirm. Hauptbereiche nennen ihren Namen neben dem Logo und beginnen mit `Lead`, Unterseiten haben einen Titel. */
+/** Bildschirm. Hauptbereiche nennen ihren Namen neben dem Logo und beginnen mit `Lead`, Unterseiten ihren Titel neben „Zurück“. */
 export function Screen({
   area,
   title,
@@ -46,6 +48,8 @@ export function Screen({
   children,
   showHeaderActions = true,
   onBack,
+  footer,
+  bar,
 }: {
   /** Name des Hauptbereichs */
   area?: string;
@@ -54,6 +58,10 @@ export function Screen({
   children: ReactNode;
   showHeaderActions?: boolean;
   onBack?: () => void;
+  /** Bleibt über der Leiste stehen, für die Haupthandlung */
+  footer?: ReactNode;
+  /** Bleibt beim Rollen unter der Kopfzeile stehen, z. B. ein Umschalter */
+  bar?: ReactNode;
 }) {
   const { colors, t } = useApp();
   const insets = useSafeAreaInsets();
@@ -62,52 +70,74 @@ export function Screen({
       {/* Kopfzeile bleibt fest unter der Statusleiste, der Inhalt scrollt darunter. */}
       <View
         style={{
-          paddingTop: insets.top + spacing.sm,
-          paddingBottom: spacing.sm,
+          paddingTop: insets.top,
           paddingHorizontal: spacing.xl,
           backgroundColor: colors.bg,
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.md,
-          minHeight: insets.top + 44 + spacing.md,
+          minHeight: insets.top + 48,
           zIndex: 1,
         }}
       >
-        {onBack ? <IconButton icon="arrow-back" label={t('common.back')} onPress={onBack} /> : <Logo width={44} />}
-        <View style={{ flex: 1 }}>{area ? <T variant="h3">{area}</T> : null}</View>
+        {onBack ? <IconButton icon="arrow-back" label={t('common.back')} onPress={onBack} /> : <Logo width={34} />}
+        <View style={{ flex: 1 }} accessibilityRole="header">
+          {onBack && title ? (
+            <>
+              {eyebrow ? (
+                <T variant="label" muted numberOfLines={1} style={{ fontSize: 12, lineHeight: 15 }}>
+                  {eyebrow}
+                </T>
+              ) : null}
+              <T variant="h2" numberOfLines={2}>
+                {title}
+              </T>
+            </>
+          ) : area ? (
+            <T variant="h3">{area}</T>
+          ) : null}
+        </View>
         {showHeaderActions && (
           <>
             {FEATURES.coach && <IconButton icon="sparkles" label={t('coach.title')} onPress={() => router.push('/coach')} accent />}
-            <IconButton icon="person-outline" label={t('profile.title')} onPress={() => router.push('/profile')} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('profile.title')}
+              hitSlop={8}
+              onPress={() => router.push('/profile')}
+              style={({ pressed }) => [styles.avatar, { backgroundColor: colors.surface, opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Icon name="person" size={19} />
+            </Pressable>
           </>
         )}
       </View>
+      {bar ? <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.xs, paddingBottom: spacing.sm }}>{bar}</View> : null}
       <ScrollView
-        contentContainerStyle={{ paddingTop: spacing.lg, paddingHorizontal: spacing.xl, paddingBottom: 120, gap: spacing.xxl }}
+        contentContainerStyle={{ paddingTop: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: footer ? 190 : 110, gap: spacing.xxl }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
-        {title ? <Lead label={eyebrow} title={title} small /> : null}
+        {title && !onBack ? <Lead label={eyebrow} title={title} small /> : null}
         {children}
       </ScrollView>
+      {footer}
     </View>
   );
 }
 
 /** Beginn jeder Seite: wo bin ich, was ist die Aussage, was tue ich als Nächstes. Höchstens ein Hauptknopf. */
 export function Lead({ label, title, text, small, children }: { label?: string; title: string; text?: string; small?: boolean; children?: ReactNode }) {
-  // Auf schmalen Handys kleiner, damit „Ganzkörper B“ in eine Zeile passt
-  const narrow = useWindowDimensions().width < 380;
   return (
-    <View style={{ gap: spacing.xl }}>
-      <View style={{ gap: spacing.sm }}>
+    <View style={{ gap: spacing.lg }}>
+      <View style={{ gap: spacing.xs }}>
         {label ? (
           <T variant="label" muted>
             {label}
           </T>
         ) : null}
-        <T variant={small ? 'display' : 'hero'} style={narrow && !small ? { fontSize: 37, lineHeight: 39 } : undefined}>
+        <T variant={small ? 'display' : 'hero'}>
           {title}
         </T>
         {text ? <T muted>{text}</T> : null}
@@ -155,17 +185,21 @@ export function IconButton({
   );
 }
 
-/** Abschnitt mit feiner Linie oben. Bewusst keine Kachel: kein Hintergrund, keine Rundung. */
+/** Zusammengehöriger Block ohne Rahmen und Hintergrund */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors } = useApp();
-  return <View style={[styles.card, { borderTopColor: colors.line }, style]}>{children}</View>;
+  return <View style={[styles.card, style]}>{children}</View>;
 }
 
-/** Abschnitt mit kräftiger Linie und Überschrift */
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+/** Fläche von Rand zu Rand. Höchstens eine je Seite, für das Wichtigste. */
+export function Band({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { colors } = useApp();
+  return <View style={[styles.band, { backgroundColor: colors.surface }, style]}>{children}</View>;
+}
+
+/** Abschnitt mit Überschrift */
+export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <View style={{ gap: spacing.md, borderTopWidth: 1, borderTopColor: colors.rule, paddingTop: spacing.md }}>
+    <View style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <T variant="h2">{title}</T>
         {action}
@@ -175,7 +209,7 @@ export function Section({ title, action, children }: { title: string; action?: R
   );
 }
 
-/** Listenzeile mit feiner Linie: links Titel, rechts Wert. Ersetzt die früheren Kacheln. */
+/** Listenzeile: links Zeichen und Titel, rechts Wert oder Schalter */
 export function Row({
   title,
   hint,
@@ -183,9 +217,14 @@ export function Row({
   accent,
   onPress,
   checked,
+  icon,
+  lead,
   children,
 }: {
   title: string;
+  icon?: Glyph;
+  /** Steht ganz links, z. B. ein Vorschaubild */
+  lead?: ReactNode;
   hint?: string;
   /** Macht die Zeile zum Schalter. Der Wert rechts sagt dann An oder Aus. */
   checked?: boolean;
@@ -198,6 +237,8 @@ export function Row({
   const { colors } = useApp();
   const content = (
     <>
+        {lead}
+        {icon ? <Icon name={icon} color={colors.accentText} /> : null}
         <View style={{ flex: 1, gap: 2 }}>
           <T variant="h3" accent={accent}>
             {title}
@@ -209,25 +250,39 @@ export function Row({
           ) : null}
         </View>
         {children}
-        {value ? (
-          <T variant="small" muted={!checked} style={{ textAlign: 'right', minWidth: 44, maxWidth: '45%' }}>
+        {value && checked === undefined ? (
+          <T variant="small" muted style={{ textAlign: 'right', minWidth: 44, maxWidth: '45%' }}>
             {value}
           </T>
         ) : null}
-        {onPress && checked === undefined ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} /> : null}
+        {onPress && checked === undefined ? <Icon name="forward" size={18} color={colors.textMuted} /> : null}
+        {checked !== undefined ? <Toggle on={checked} /> : null}
     </>
   );
   // Ohne eigene Aktion keine Pressable: Ein gesperrter Rahmen würde auch die Knöpfe darin sperren
-  if (!onPress) return <View style={[styles.row, { borderTopColor: colors.line }]}>{content}</View>;
+  if (!onPress) return <View style={styles.row}>{content}</View>;
   return (
     <Pressable
       accessibilityRole={checked !== undefined ? 'switch' : 'button'}
       accessibilityState={checked !== undefined ? { checked } : undefined}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, { borderTopColor: colors.line, opacity: pressed ? 0.6 : 1 }]}
+      onPress={() => {
+        if (checked !== undefined) haptic.tick();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
     >
       {content}
     </Pressable>
+  );
+}
+
+/** Schalter wie im System, in Markenfarben */
+export function Toggle({ on }: { on: boolean }) {
+  const { colors } = useApp();
+  return (
+    <View style={[styles.toggle, { backgroundColor: on ? colors.accent : colors.raised, alignItems: on ? 'flex-end' : 'flex-start' }]}>
+      <View style={[styles.knob, { backgroundColor: on ? colors.bg : colors.textMuted }]} />
+    </View>
   );
 }
 
@@ -240,8 +295,11 @@ export function Fold({ title, value, children }: { title: string; value?: string
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.row, { borderTopColor: colors.line, opacity: pressed ? 0.6 : 1 }]}
+        onPress={() => {
+          haptic.tick();
+          setOpen(!open);
+        }}
+        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
       >
         <T variant="h3" style={{ flex: 1 }}>
           {title}
@@ -251,7 +309,7 @@ export function Fold({ title, value, children }: { title: string; value?: string
             {value}
           </T>
         ) : null}
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+        <Icon name={open ? 'up' : 'down'} size={18} color={colors.textMuted} />
       </Pressable>
       {open && <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>{children}</View>}
     </View>
@@ -297,14 +355,16 @@ export function Divider({ vertical }: { vertical?: boolean }) {
   );
 }
 
-/** `primary` ist die eine Haupthandlung der Seite. Alles andere ist eine Zeile mit Linie. */
+/** `primary` ist die eine Haupthandlung der Seite. Alles andere ist eine schlichte Zeile. */
 export function Button({
   title,
   onPress,
   variant = 'primary',
   disabled,
+  icon,
   style,
 }: {
+  icon?: Glyph;
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -314,23 +374,27 @@ export function Button({
   const { colors } = useApp();
   const primary = variant === 'primary';
   // Gesperrt mit fester Farbe statt Deckkraft, sonst scheint die Naht zur schrägen Kante durch
-  const fill = disabled ? colors.line : colors.text;
+  const fill = disabled ? colors.raised : colors.text;
   const fg = primary ? (disabled ? colors.textMuted : colors.bg) : variant === 'danger' ? colors.danger : variant === 'ghost' ? colors.textMuted : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        if (primary) haptic.tap();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.button,
-        { opacity: disabled && !primary ? 0.35 : pressed ? 0.7 : 1 },
-        !primary && { borderTopWidth: 1, borderTopColor: colors.line },
+        { opacity: disabled && !primary ? 0.35 : pressed ? 0.8 : 1, transform: [{ scale: pressed && primary ? 0.985 : 1 }] },
         style,
       ]}
     >
       <View style={[styles.buttonBody, primary && { backgroundColor: fill, paddingLeft: 18, paddingRight: 6 }]}>
-        <Text style={[primary ? font.button : font.h3, { color: fg, flexShrink: 1 }]}>{title}</Text>
-        {variant === 'secondary' && <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />}
+        {icon ? <Icon name={icon} size={20} color={fg} /> : null}
+        <Text style={[primary ? font.button : font.h3, { color: fg, flex: 1 }]}>{title}</Text>
+        {variant === 'secondary' && <Icon name="forward" size={18} color={colors.textMuted} />}
       </View>
       {/* Schräge Kante wie im R-Logo */}
       {primary && (
@@ -345,54 +409,67 @@ export function Button({
   );
 }
 
-/** Auswahlzeile für Onboarding und Einstellungen */
+/** Auswahlfeld für Einrichtung und Einstellungen. Gewähltes ist hell ausgefüllt. */
 export function Option({
   label,
   hint,
   selected,
   onPress,
+  icon,
   role = 'radio',
 }: {
   label: string;
   hint?: string;
   selected: boolean;
   onPress: () => void;
+  icon?: Glyph;
   role?: 'radio' | 'checkbox';
 }) {
   const { colors } = useApp();
+  const fg = selected ? colors.bg : colors.text;
   return (
     <Pressable
       accessibilityRole={role}
       accessibilityState={role === 'checkbox' ? { checked: selected } : { selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.option,
-        {
-          borderColor: selected ? colors.accent : colors.line,
-          opacity: pressed ? 0.85 : 1,
-        },
-      ]}
+      onPress={() => {
+        haptic.tick();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.option, { backgroundColor: selected ? colors.text : colors.surface, opacity: pressed ? 0.85 : 1 }]}
     >
+      {icon ? <Icon name={icon} color={selected ? colors.bg : colors.accentText} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
-        <T variant="h3">{label}</T>
+        <T variant="h3" style={{ color: fg }}>
+          {label}
+        </T>
         {hint ? (
-          <T variant="small" muted>
+          <T variant="small" style={{ color: selected ? colors.bg : colors.textMuted }}>
             {hint}
           </T>
         ) : null}
       </View>
-      <Slashes done={selected ? 1 : 0} total={1} />
+      {selected ? <Icon name="check" size={20} color={fg} /> : <View style={{ width: 20 }} />}
     </Pressable>
   );
 }
 
-/** Auswahl als Wort. Gewähltes trägt den Strich, wie in der Leiste unten. */
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+/** Kleines Auswahlfeld */
+export function Chip({ label, selected, onPress, icon }: { label: string; selected?: boolean; onPress: () => void; icon?: Glyph }) {
   const { colors } = useApp();
+  const fg = selected ? colors.bg : colors.text;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.chip, { opacity: pressed ? 0.6 : 1 }]}>
-      <Text style={[font.chip, { color: selected ? colors.text : colors.textMuted }]}>{label}</Text>
-      <Mark on={!!selected} />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={() => {
+        haptic.tick();
+        onPress();
+      }}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={({ pressed }) => [styles.chip, { backgroundColor: selected ? colors.text : colors.surface, opacity: pressed ? 0.7 : 1 }]}
+    >
+      {icon ? <Icon name={icon} size={19} color={selected ? colors.bg : colors.accentText} /> : null}
+      <Text style={[font.chip, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -405,7 +482,10 @@ export function ScaleStep({ label, accessibilityLabel, selected, onPress }: { la
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
+      onPress={() => {
+        haptic.tick();
+        onPress();
+      }}
       style={({ pressed }) => [styles.scaleStep, { borderBottomColor: selected ? colors.accent : colors.line, opacity: pressed ? 0.6 : 1 }]}
     >
       <Text style={[font.numberSm, { color: selected ? colors.text : colors.textMuted }]}>{label}</Text>
@@ -427,7 +507,7 @@ export function ProgressBar({ progress, height = 4 }: { progress: number; height
   const { colors } = useApp();
   const p = Math.max(0, Math.min(1, progress));
   return (
-    <View style={{ height, backgroundColor: colors.line, overflow: 'hidden' }}>
+    <View style={{ height, backgroundColor: colors.raised, overflow: 'hidden' }}>
       <View style={{ width: `${p * 100}%`, height: '100%', backgroundColor: colors.accent }} />
     </View>
   );
@@ -470,22 +550,27 @@ export function AreaChart({ values, height = 140 }: { values: number[]; height?:
 
 const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, marginHorizontal: -11, alignItems: 'center', justifyContent: 'center' },
-  card: { borderTopWidth: 1, paddingTop: spacing.lg, gap: spacing.lg },
+  avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  card: { gap: spacing.lg },
+  band: { marginHorizontal: -spacing.xl, padding: spacing.xl, gap: spacing.md, overflow: 'hidden' },
+  toggle: { width: 50, height: 30, borderRadius: 15, padding: 3 },
+  knob: { width: 24, height: 24, borderRadius: 12 },
   button: {
-    minHeight: 56,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'stretch',
   },
-  buttonBody: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingVertical: 10 },
+  buttonBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   buttonEdge: { width: 19, marginLeft: -0.5 },
   scaleStep: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3 },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: 1,
+    minHeight: 58,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.md, borderTopWidth: 1 },
-  chip: { minHeight: 44, minWidth: 44, justifyContent: 'center', gap: 4, paddingTop: 8, marginRight: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 54, paddingVertical: spacing.sm },
+  chip: { minHeight: 40, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 13 },
 });

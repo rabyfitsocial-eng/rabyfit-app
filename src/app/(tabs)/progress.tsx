@@ -1,20 +1,23 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AreaBars } from '@/components/AreaBars';
 import { FEATURES } from '@/config/features';
-import { AreaChart, Button, Card, Chip, Divider, Fold, Lead, Metric, Row, Screen, Slashes, Section, T } from '@/components/ui';
+import { TrendLine, WorkoutBars } from '@/components/Charts';
+import { ExerciseThumb, Ring, Segmented } from '@/components/kit';
+import { AreaChart, Band, Button, Card, Divider, Fold, Metric, Row, Screen, Section, Slashes, T } from '@/components/ui';
+import { WorkoutBand } from '@/components/WorkoutBand';
 import { MUSCLE_GROUPS } from '@/lib/muscles';
 import { nextPlanDay } from '@/lib/planGenerator';
 import { localDay } from '@/lib/readiness';
 import { loadTrend, setsPerMuscleSplit, weekStart } from '@/lib/training';
 import { AREAS } from '@/lib/areas';
 import { exerciseById } from '@/lib/exercises';
-import { bestGain, summarize, type Period } from '@/lib/progress';
+import { bestGain, gainSeries, summarize, workoutsPerWeek, type Period } from '@/lib/progress';
 import { personalRecords } from '@/lib/stats';
 import { useApp } from '@/state/AppState';
-import { font, spacing } from '@/theme/colors';
+import { spacing } from '@/theme/colors';
 
 export default function Progress() {
   const { t, lang, weights, logs, plan, checkins, colors } = useApp();
@@ -55,32 +58,92 @@ export default function Progress() {
   const next = plan && nextPlanDay(plan, logs);
   const delta = sum.workouts - sum.previousWorkouts;
 
+  const record = (pr: (typeof prs)[number]) =>
+    pr.weight > 0 ? `${fmt(pr.weight, pr.weight % 1 ? 1 : 0)} kg × ${pr.reps}` : exerciseById(pr.exerciseId)?.timed ? `${pr.reps} s` : `${pr.reps} ${t('workout.reps')}`;
+  const goal = plan?.days.length ?? 0;
+  const trained = logs.some((l) => localDay(new Date(l.date)) === localDay());
+  const start = () => next && router.push({ pathname: '/workout/[day]', params: { day: next.id } });
+  const series = gain ? gainSeries(logs, gain) : [];
+  const unit = gain?.kind === 'weight' ? ' kg' : gain?.kind === 'seconds' ? ' s' : ` ${t('workout.reps')}`;
+  const val = (n: number) => `${fmt(n, n % 1 ? 1 : 0)}${unit}`;
+  const weeks = workoutsPerWeek(logs);
+
   return (
-    <Screen area={t('tabs.progress')}>
+    <Screen
+      area={t('tabs.progress')}
+      bar={<Segmented items={(['week', 'month', 'year'] as Period[]).map((p) => ({ key: p, label: t(`progress.period.${p}`) }))} value={period} onChange={setPeriod} />}
+    >
       {/* Größte Steigerung der letzten 8 Wochen, nur wenn es eine gibt */}
       {gain ? (
-        <View style={{ gap: spacing.sm }}>
-          <T variant="label" muted>
-            {t('progress.gainLabel')}
-          </T>
-          <Text
-            maxFontSizeMultiplier={1}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={[font.giant, { color: colors.text, marginLeft: -4 }]}
-          >
-            +{fmt(gain.delta, gain.delta % 1 ? 1 : 0)}
-          </Text>
-          <T variant="h2" style={{ maxWidth: 320 }}>
-            {t(`progress.gain.${gain.kind}`, { name: exerciseById(gain.exerciseId)?.name[lang] ?? '', date: fmtDate(gain.since) })}
-          </T>
-        </View>
+        <Band>
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <T variant="label" accent>
+                {t('progress.gainShort')}
+              </T>
+              <T variant="number" style={{ fontSize: 36, lineHeight: 42 }}>
+                +{val(gain.delta)}
+              </T>
+              <T variant="small" muted>
+                {t('progress.gainOf', { name: exerciseById(gain.exerciseId)?.name[lang] ?? '', date: fmtDate(gain.since) })}
+              </T>
+            </View>
+            <ExerciseThumb id={gain.exerciseId} raised width={92} height={92} />
+          </View>
+          {series.length > 1 && (
+            <View>
+              <TrendLine values={series} label={t('progress.fromTo', { from: val(series[0]), to: val(series[series.length - 1]) })} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <T variant="label" muted>
+                  {val(series[0])}
+                </T>
+                <T variant="label" muted>
+                  {t('progress.last', { n: val(series[series.length - 1]) })}
+                </T>
+              </View>
+            </View>
+          )}
+        </Band>
       ) : (
-        <Lead title={t('progress.noGain')} text={logs.length ? undefined : t('progress.start')} />
+        <WorkoutBand
+          label={t('progress.noGain')}
+          title={t(logs.length ? 'progress.keepGoing' : 'progress.startTitle')}
+          meta={[]}
+          note={t(logs.length ? 'progress.keepGoingText' : 'progress.start')}
+          figure={next ? next.exercises.map((e) => e.exerciseId) : ['goblet_squat']}
+          height={150}
+        >
+          {next && !trained && <Button icon="play" title={t('progress.nextWorkout')} onPress={start} />}
+        </WorkoutBand>
       )}
-      {next && !logs.some((l) => localDay(new Date(l.date)) === localDay()) && (
-        <Button title={t('progress.nextWorkout')} onPress={() => router.push({ pathname: '/workout/[day]', params: { day: next.id } })} />
-      )}
+
+      <View style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
+          {period === 'week' && goal > 0 ? (
+            <Ring progress={sum.workouts / goal} size={76} width={7} label={`${t('progress.workouts')}: ${sum.workouts} / ${goal}`}>
+              <T variant="numberSm">
+                {sum.workouts}/{goal}
+              </T>
+            </Ring>
+          ) : (
+            <Metric label={t('progress.workouts')} value={String(sum.workouts)} />
+          )}
+          <Metric label={t('progress.minutes')} value={String(sum.minutes)} />
+          <Metric label={t('progress.setsLabel')} value={String(totalSets)} />
+          <Metric label={t('progress.activeDays')} value={String(sum.activeDays)} />
+        </View>
+        <T variant="small" muted>
+          {sum.workouts === 0 && sum.previousWorkouts === 0
+            ? t(`progress.compare.none.${period}`)
+            : delta > 0
+              ? t(`progress.compare.more.${period}`, { n: delta })
+              : delta < 0
+                ? t(`progress.compare.less.${period}`, { n: -delta })
+                : t(`progress.compare.same.${period}`)}
+        </T>
+        {gain && next && !trained && <Row icon="play" title={t('progress.nextWorkout')} hint={next.title[lang]} onPress={start} />}
+      </View>
+
       {FEATURES.quickAdd && (
         <Card style={{ gap: spacing.md }}>
           <T variant="label" muted>
@@ -113,34 +176,50 @@ export default function Progress() {
         </Card>
       )}
 
-      <Section title={t('progress.workouts')}>
-      <View style={{ flexDirection: 'row' }}>
-        {(['week', 'month', 'year'] as Period[]).map((p) => (
-          <Chip key={p} label={t(`progress.period.${p}`)} selected={period === p} onPress={() => setPeriod(p)} />
-        ))}
-      </View>
+      {logs.length > 0 && (
+        <Section
+          title={t('progress.perWeek')}
+          action={
+            goal > 0 ? (
+              <T variant="small" muted>
+                {t('progress.weekGoal', { n: goal })}
+              </T>
+            ) : undefined
+          }
+        >
+          <WorkoutBars
+            goal={goal}
+            items={weeks.map((w, i) => ({
+              n: w.n,
+              label: i === weeks.length - 1 ? t('progress.now') : `${w.start.getDate()}.${w.start.getMonth() + 1}.`,
+              a11y: `${w.start.toLocaleDateString(locale, { day: 'numeric', month: 'long' })}: ${w.n}`,
+            }))}
+          />
+        </Section>
+      )}
 
-      <Card style={{ gap: spacing.lg }}>
-        <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
-          <Metric label={t('progress.workouts')} value={String(sum.workouts)} />
-          <Divider vertical />
-          <Metric label={t('progress.minutes')} value={String(sum.minutes)} />
-          <Divider vertical />
-          <Metric label={t('progress.activeDays')} value={String(sum.activeDays)} />
-        </View>
-        <T variant="small" muted>
-          {sum.workouts === 0 && sum.previousWorkouts === 0
-            ? t(`progress.compare.none.${period}`)
-            : delta > 0
-              ? t(`progress.compare.more.${period}`, { n: delta })
-              : delta < 0
-                ? t(`progress.compare.less.${period}`, { n: -delta })
-                : t(`progress.compare.same.${period}`)}
-        </T>
-      </Card>
-      </Section>
+      {prs.length > 0 && (
+        <Section title={t('progress.prs')}>
+          <View>
+            {prs.slice(0, 3).map((pr) => (
+              <Record key={pr.exerciseId} id={pr.exerciseId} value={record(pr)} />
+            ))}
+            {prs.length > 3 && (
+              <Fold title={t('progress.allPrs')} value={String(prs.length)}>
+                <View>
+                  {prs.slice(3).map((pr) => (
+                    <Record key={pr.exerciseId} id={pr.exerciseId} value={record(pr)} />
+                  ))}
+                </View>
+              </Fold>
+            )}
+          </View>
+        </Section>
+      )}
 
-      <Section title={t('progress.areasTitle')}>
+      {/* Einzelheiten nur auf Wunsch */}
+      <View>
+        <Fold title={t('progress.areasTitle')}>
         <View style={{ gap: spacing.lg }}>
           <AreaBars buckets={sum.buckets} labels={labels} highlight={highlight >= 0 ? highlight : undefined} />
           <View style={{ flexDirection: 'row', gap: spacing.md }}>
@@ -160,11 +239,7 @@ export default function Progress() {
             ))}
           </View>
         </View>
-      </Section>
-
-      {/* Einzelheiten nur auf Wunsch */}
-      <Section title={t('progress.detailsTitle')}>
-      <View>
+        </Fold>
         <Fold title={t('steer.volumeTitle')}>
           <View style={{ gap: volume.length ? 0 : spacing.md }}>
             {volume.length === 0 ? (
@@ -201,48 +276,18 @@ export default function Progress() {
           </View>
         </Fold>
 
-        <Fold title={t('progress.prs')} value={prs.length ? String(prs.length) : undefined}>
-          {prs.length === 0 ? (
-            <T muted>{t('progress.noPrs')}</T>
-          ) : (
-            <Card style={{ gap: 0, paddingTop: 0 }}>
-              {prs.map((pr, i) => (
-                <View key={pr.exerciseId}>
-                  {i > 0 && <Divider />}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md }}>
-                    <T variant="h3" style={{ flex: 1 }}>
-                      {exerciseById(pr.exerciseId)?.name[lang]}
-                    </T>
-                    <T variant="numberSm" accent>
-                      {pr.weight > 0 ? `${pr.weight} kg × ${pr.reps}` : exerciseById(pr.exerciseId)?.timed ? `${pr.reps} s` : `${pr.reps} ${t('workout.reps')}`}
-                    </T>
-                  </View>
-                </View>
-              ))}
-            </Card>
-          )}
-        </Fold>
-
         {logs.length > 0 && (
           <Fold title={t('progress.history')}>
-            <Card style={{ gap: 0, paddingTop: 0 }}>
-              {logs.slice(0, 10).map((l, i) => (
-                <View key={l.id}>
-                  {i > 0 && <Divider />}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.md }}>
-                    <T variant="label" muted style={{ width: 56 }}>
-                      {fmtDate(l.date)}
-                    </T>
-                    <T variant="h3" style={{ flex: 1 }}>
-                      {plan?.days.find((d) => d.id === l.dayId)?.title[lang] ?? '—'}
-                    </T>
-                    <T variant="small" muted>
-                      {l.durationMin} {t('common.min')}
-                    </T>
-                  </View>
-                </View>
+            <View>
+              {logs.slice(0, 10).map((l) => (
+                <Row
+                  key={l.id}
+                  title={plan?.days.find((d) => d.id === l.dayId)?.title[lang] ?? t('tabs.training')}
+                  hint={`${fmtDate(l.date)}, ${l.durationMin} ${t('common.min')}`}
+                  onPress={() => router.push({ pathname: '/sheet/log', params: { id: l.id } })}
+                />
               ))}
-            </Card>
+            </View>
           </Fold>
         )}
         <Fold title={t('progress.more')}>
@@ -261,7 +306,17 @@ export default function Progress() {
           </Card>
         </Fold>
       </View>
-      </Section>
     </Screen>
+  );
+}
+
+function Record({ id, value }: { id: string; value: string }) {
+  const { lang } = useApp();
+  return (
+    <Row lead={<ExerciseThumb id={id} />} title={exerciseById(id)?.name[lang] ?? id} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id } })}>
+      <T variant="numberSm" style={{ fontSize: 15 }}>
+        {value}
+      </T>
+    </Row>
   );
 }

@@ -1,0 +1,67 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Ring } from '@/components/kit';
+import { closeSheet, Sheet } from '@/components/Sheet';
+import { StepSlider } from '@/components/StepSlider';
+import { Button, T } from '@/components/ui';
+import { haptic } from '@/lib/haptic';
+import { checkInFor, localDay, readinessLevel, readinessScore, type CheckIn } from '@/lib/readiness';
+import { useApp } from '@/state/AppState';
+import { spacing } from '@/theme/colors';
+
+const KEYS = ['form', 'sleep', 'muscles', 'load'] as const;
+const STEPS = [1, 2, 3, 4, 5];
+
+/** Tagesform eintragen oder ändern. Nichts ist vorausgewählt. */
+export default function FormSheet() {
+  const { t, checkins, saveCheckIn } = useApp();
+  const [d, setD] = useState<Partial<CheckIn>>(() => ({ ...checkInFor(checkins) }));
+  const complete = KEYS.every((k) => d[k]);
+  const score = complete ? readinessScore(d as CheckIn) : null;
+  return (
+    <Sheet
+      title={t('recovery.checkTitle')}
+      text={score === null ? t('recovery.checkShort') : t(`recovery.levels.${readinessLevel(score)}`)}
+      aside={
+        <Ring progress={(score ?? 0) / 100} size={70} width={7}>
+          <T variant="numberSm">{score ?? '–'}</T>
+        </Ring>
+      }
+    >
+      <View style={{ gap: spacing.xs }}>
+        {KEYS.map((k) => (
+          <View key={k}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T variant="h3">{t(`recovery.${k}`)}</T>
+              <T variant="h3" muted>
+                {d[k] ? `${d[k]}/5` : ''}
+              </T>
+            </View>
+            <StepSlider label={t(`recovery.${k}`)} values={STEPS} value={d[k]} onChange={(v) => setD((p) => ({ ...p, [k]: v }))} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -6, marginBottom: spacing.sm }}>
+              <T variant="label" muted>
+                {t(`recovery.${k}Low`)}
+              </T>
+              <T variant="label" muted>
+                {t(`recovery.${k}High`)}
+              </T>
+            </View>
+          </View>
+        ))}
+      </View>
+      <T variant="label" muted>
+        {t('recovery.notMeasured')}
+      </T>
+      <Button
+        title={t('recovery.save')}
+        disabled={!complete}
+        onPress={() => {
+          saveCheckIn({ date: localDay(), form: d.form!, sleep: d.sleep!, muscles: d.muscles!, load: d.load! });
+          haptic.done();
+          closeSheet();
+        }}
+      />
+    </Sheet>
+  );
+}

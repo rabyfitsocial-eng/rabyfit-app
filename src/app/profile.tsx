@@ -3,8 +3,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Segmented } from '@/components/kit';
 import { Logo } from '@/components/Logo';
-import { Button, Card, Chip, Divider, Metric, Row, Screen, Section, T } from '@/components/ui';
+import { Button, Card, Chip, Metric, Row, Screen, Section, T } from '@/components/ui';
 import { APP_NAME } from '@/config/brand';
 import { DEFAULT_WEIGHT_STEPS } from '@/lib/training';
 import { useApp } from '@/state/AppState';
@@ -43,7 +44,6 @@ export default function Profile() {
         <Card>
           <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
             <Metric small label={t('profile.perWeek')} value={`${profile.daysPerWeek}×`} />
-            <Divider vertical />
             <Metric small label={t('profile.perSession')} value={String(profile.sessionMinutes)} unit={t('common.min')} />
           </View>
           <T muted>
@@ -52,25 +52,24 @@ export default function Profile() {
               ? ` · ${profile.sportDetail ? t(`sportDetails.${profile.sportDetail}`) : t(`sportCategories.${profile.sportCategory}`)}`
               : ''}
           </T>
-          <Button title={t('profile.editProfile')} variant="secondary" onPress={() => router.push('/onboarding')} />
+          <Button title={t('profile.editProfile')} variant="secondary" icon="person" onPress={() => router.push('/onboarding')} />
         </Card>
       )}
 
       <Section title={t('profile.settings')}>
         <View style={{ gap: spacing.md }}>
           <T variant="h3">{t('profile.language')}</T>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-            <Chip label={t('profile.system')} selected={settings.language === 'system'} onPress={() => setSettings({ language: 'system' })} />
-            <Chip label="Deutsch" selected={settings.language === 'de'} onPress={() => setSettings({ language: 'de' })} />
-            <Chip label="English" selected={settings.language === 'en'} onPress={() => setSettings({ language: 'en' })} />
-          </View>
-          <Divider />
+          <Segmented
+            items={[{ key: 'system', label: t('profile.system') }, { key: 'de', label: 'Deutsch' }, { key: 'en', label: 'English' }]}
+            value={settings.language}
+            onChange={(language) => setSettings({ language })}
+          />
           <T variant="h3">{t('profile.theme')}</T>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-            <Chip label={t('profile.system')} selected={settings.theme === 'system'} onPress={() => setSettings({ theme: 'system' })} />
-            <Chip label={t('profile.dark')} selected={settings.theme === 'dark'} onPress={() => setSettings({ theme: 'dark' })} />
-            <Chip label={t('profile.light')} selected={settings.theme === 'light'} onPress={() => setSettings({ theme: 'light' })} />
-          </View>
+          <Segmented
+            items={[{ key: 'system', label: t('profile.system') }, { key: 'dark', label: t('profile.dark') }, { key: 'light', label: t('profile.light') }]}
+            value={settings.theme}
+            onChange={(theme) => setSettings({ theme })}
+          />
           <Row
             title={t('vision.settingTitle')}
             hint={t('vision.settingText')}
@@ -81,7 +80,6 @@ export default function Profile() {
           {visionSets.length > 0 && <Button title={t('vision.clearData', { n: visionSets.length })} variant="ghost" onPress={clearVisionSets} />}
           {STEP_EQUIPMENT.some((q) => profile?.equipment.includes(q)) && (
             <>
-              <Divider />
               <T variant="h3">{t('steer.weightSteps')}</T>
               <T variant="small" muted>
                 {t('steer.weightStepsHint')}
@@ -125,7 +123,7 @@ export default function Profile() {
               ? t('health.profileSaved', { date: new Date(profile.health.consentAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })
               : t('health.profileNone')}
           </T>
-          <Button title={t('health.edit')} variant="secondary" onPress={() => router.push({ pathname: '/onboarding', params: { step: 'health' } })} />
+          <Button title={t('health.edit')} variant="secondary" icon="heart" onPress={() => router.push({ pathname: '/onboarding', params: { step: 'health' } })} />
           {profile?.health ? (
             <Button
               title={t('health.delete')}
