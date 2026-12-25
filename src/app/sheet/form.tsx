@@ -14,11 +14,24 @@ import { spacing } from '@/theme/colors';
 const KEYS = ['form', 'sleep', 'muscles', 'load'] as const;
 const STEPS = [1, 2, 3, 4, 5];
 
+/** Angefangene Angaben, falls die Seite versehentlich zugewischt wird. Nur bis die App schließt, nur für heute und dieselbe Einwilligung. */
+let unsaved: { key: string; d: Partial<CheckIn>; rated?: number } | null = null;
+
 /** Tagesform eintragen oder ändern. Nichts ist vorausgewählt, nur die heute schon eingetragene Schlafqualität wird übernommen. */
 export default function FormSheet() {
-  const { t, checkins, sleep, saveCheckIn } = useApp();
+  const { t, checkins, profile, sleep, saveCheckIn } = useApp();
+  const key = `${localDay()} ${profile?.consentAt}`;
   const rated = mainOn(sleep.entries, localDay())?.quality;
-  const [d, setD] = useState<Partial<CheckIn>>(() => ({ sleep: rated, ...checkInFor(checkins) }));
+  const [d, setD] = useState<Partial<CheckIn>>(() => {
+    if (unsaved?.key !== key) return { sleep: rated, ...checkInFor(checkins) };
+    // Seit dem Zuwischen den Schlaf neu bewertet: Die neuere Angabe gilt
+    return rated && rated !== unsaved.rated ? { ...unsaved.d, sleep: rated } : unsaved.d;
+  });
+  const set = (k: (typeof KEYS)[number], v: number) => {
+    const next = { ...d, [k]: v };
+    unsaved = { key, d: next, rated };
+    setD(next);
+  };
   const complete = KEYS.every((k) => d[k]);
   const score = complete ? readinessScore(d as CheckIn) : null;
   return (
@@ -40,7 +53,7 @@ export default function FormSheet() {
                 {k === 'sleep' && rated && d.sleep === rated ? `${t('sleep.fromEntry')}, ${rated}/5` : d[k] ? `${d[k]}/5` : ''}
               </T>
             </View>
-            <StepSlider label={t(`recovery.${k}`)} values={STEPS} value={d[k]} onChange={(v) => setD((p) => ({ ...p, [k]: v }))} />
+            <StepSlider label={t(`recovery.${k}`)} values={STEPS} value={d[k]} onChange={(v) => set(k, v)} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -6, marginBottom: spacing.sm }}>
               <T variant="label" muted>
                 {t(`recovery.${k}Low`)}
@@ -60,6 +73,7 @@ export default function FormSheet() {
         disabled={!complete}
         onPress={() => {
           saveCheckIn({ date: localDay(), form: d.form!, sleep: d.sleep!, muscles: d.muscles!, load: d.load! });
+          unsaved = null;
           haptic.done();
           closeSheet();
         }}

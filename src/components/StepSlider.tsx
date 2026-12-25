@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -19,9 +19,13 @@ export function StepSlider({ values, value, onChange, label }: { values: readonl
   const share = at < 0 ? 0.5 : at / (values.length - 1);
   const x = share * usable;
 
+  // Beim schnellen Ziehen kommen Bewegungen an, bevor neu gezeichnet ist
+  const latest = useRef(value);
+  latest.current = value;
   const pick = (px: number) => {
     const i = Math.max(0, Math.min(values.length - 1, Math.round(((px - THUMB.w / 2) / usable) * (values.length - 1))));
-    if (values[i] === value) return;
+    if (values[i] === latest.current) return;
+    latest.current = values[i];
     haptic.tick();
     onChange(values[i]);
   };
@@ -30,6 +34,10 @@ export function StepSlider({ values, value, onChange, label }: { values: readonl
     .activeOffsetX([-6, 6])
     .failOffsetY([-12, 12])
     .onUpdate((e) => {
+      scheduleOnRN(pick, e.x);
+    })
+    // Die Stelle beim Loslassen zählt, auch wenn die letzte Bewegung nicht gemeldet wurde
+    .onEnd((e) => {
       scheduleOnRN(pick, e.x);
     });
   const tap = Gesture.Tap().onEnd((e) => {

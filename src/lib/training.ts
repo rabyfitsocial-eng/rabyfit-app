@@ -205,22 +205,26 @@ export function alternativesFor(
   if (!ex) return [];
   const eq = plannableEquipment(profile);
   const mainMuscles = catalogById(ex.id)?.primaryMuscles ?? [];
-  return EXERCISES.filter(
+  const possible = EXERCISES.filter(
     (o) =>
       o.id !== ex.id &&
       !exclude.includes(o.id) &&
-      o.pattern === ex.pattern &&
       !o.sport &&
       (o.needs.length === 0 || o.needs.some((n) => eq.includes(n))) &&
       !(profile.lifestyle === "heavy" && o.heavyLoad) &&
       allowedForHealth(o, profile.health),
+  ).map((o) => ({
+    o,
+    same: (catalogById(o.id)?.primaryMuscles ?? []).some((m) =>
+      mainMuscles.includes(m),
+    ),
+  }));
+  const pattern = possible.filter((x) => x.o.pattern === ex.pattern);
+  // Gibt es keine gleiche Bewegung, dann eine Kraftübung für denselben Hauptmuskel, nie Sprünge oder Sprints
+  const strength: Exercise["pattern"][] = ["squat", "hinge", "lunge", "push_h", "push_v", "pull_h", "pull_v", "arms", "core", "calf"];
+  return (
+    pattern.length ? pattern : possible.filter((x) => x.same && strength.includes(x.o.pattern) && strength.includes(ex.pattern))
   )
-    .map((o) => ({
-      o,
-      same: (catalogById(o.id)?.primaryMuscles ?? []).some((m) =>
-        mainMuscles.includes(m),
-      ),
-    }))
     .sort((a, b) => Number(b.same) - Number(a.same))
     .map((x) => x.o)
     .slice(0, 4);
