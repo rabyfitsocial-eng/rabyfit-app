@@ -1,7 +1,7 @@
 # Körperkarte: ruhige Haltung von vorn oder hinten, einmal normal und einmal mit allen Muskeln farbig, dazu die Muskelgruppe je Bildpunkt
 KG=['neck','deltoids','pectorals','biceps','triceps','abdominals','trapezius_rhomboids','latissimus','erector_spinae','hip_flexors','gluteals','quadriceps','hamstrings','calves']
 def karte(out,w,h):
-    back=C.y>0; body.data.vertices.foreach_set('co',PARTS[0][1].astype(np.float32).ravel()); body.data.update()
+    back=C.y>0; body.data.vertices.foreach_set('co',PH.astype(np.float32).ravel()); body.data.update()
     own2=own.copy(); P=PH; ax=np.abs(P[:,0]); z=P[:,2]; o=np.array([names[i] if i>=0 else '' for i in own2],object)
     o[o=='infra']='trapezius_rhomboids'; o[o=='obliques']='abdominals'
     spine=(NB[:,1]>0)&(z<1.24)&(z>.98)&(ax<.035+.045*np.clip((1.24-z)/.2,0,1)); o[(o=='erector_spinae')&~spine]='latissimus'; o[spine]='erector_spinae'
@@ -22,5 +22,5 @@ def karte(out,w,h):
             q=QB[r[2]]; n=np.argmin(((P[q]-np.array(r[0]))**2).sum(1)); i=g[q[n]]; im[yy,xx]=i if i>=0 else 254
     np.save(out+'.npy',im); json.dump(KG,open(out+'.json','w'))
     for hot_,fn in((0,out),(1,out[:-4]+'_farbig.png')):
-        a_=(np.clip(1-S[:,0]*1.0,0,1) if hot_ else np.zeros(len(P)))*np.maximum(keep,S[:,1]); me.attributes['aktiv'].data.foreach_set('value',a_.astype(np.float32)); hm.attributes['aktiv'].data.foreach_set('value',(np.ones(len(u))*hot_*.8).astype(np.float32)); body.data.update(); hm.update()
+        a_=(np.clip(1-S[:,0]*1.0,0,1) if hot_ else np.zeros(len(P)))*np.maximum(keep,S[:,1]); me.attributes['aktiv'].data.foreach_set('value',a_.astype(np.float32)); [(h_.attributes['aktiv'].data.foreach_set('value',(np.ones(len(u_))*hot_*.8).astype(np.float32)),h_.update()) for h_,u_ in KLEIDER]; body.data.update()
         sc.render.resolution_x=w; sc.render.resolution_y=h; sc.render.filepath=fn; bpy.ops.render.render(write_still=True)

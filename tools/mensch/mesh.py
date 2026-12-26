@@ -1,10 +1,7 @@
 from pk import pack, A as AS
 from mathutils.kdtree import KDTree
-TG={'macrodetails/caucasian-male-young':.62,'macrodetails/african-male-young':.38,'macrodetails/universal-male-young-maxmuscle-averageweight':1,
- 'torso/torso-muscle-pectoral-incr':.7,'torso/torso-muscle-dorsi-incr':.8,'torso/torso-vshape-incr':.4,'head/head-square':.35,'chin/chin-width-incr':.25,'chin/chin-prominent-incr':.25,'chin/chin-bones-incr':.3,'neck/neck-scale-horiz-incr':.45,'neck/neck-scale-depth-incr':.35}
-for s in 'lr':
-    for k,w in(('upperarm-muscle',.8),('upperarm-shoulder-muscle',.8),('lowerarm-muscle',.7),('upperleg-muscle',.7),('lowerleg-muscle',.7)): TG[f'armslegs/{s}-{k}-incr']=w
-    TG[f'cheek/{s}-cheek-bones-incr']=.3; TG[f'cheek/{s}-cheek-volume-decr']=.3
+from figuren import FIGUREN
+FG=FIGUREN[json.loads(os.environ.get('MENSCH','{}')).get('figur','mo')]; TG=FG['ziele']
 bm,ba=pack('base.pack'); BV=ba['positions'].reshape(-1,3).astype(float).copy(); tm,ta=pack('targets.pack')
 def dec(k,o,n): return np.cumsum(ta[k+'lo'][o:o+n].astype(int)|(ta[k+'hi'][o:o+n].astype(int)<<8)).astype(np.uint16).astype(np.int16)
 for k,w in TG.items():
@@ -35,12 +32,12 @@ jm=lambda n,s: JM[f'{n}.{s}____head']
 ROLL={}; PALM={}
 def rotv(ax,d):
     K=np.array([[0,-ax[2],ax[1]],[ax[2],0,-ax[0]],[-ax[1],ax[0],0]]); a=math.radians(d); return np.eye(3)+math.sin(a)*K+(1-math.cos(a))*K@K
-MAPS={}; DX=.034
+MAPS={}; DX=FG['schulter']
 zs=[JM['spine05____head'][2]-.12,(jm('upperleg01','L')[2]),(jm('upperarm01','L')[2]),JM['head____head'][2],JM['head____tail'][2]]
 topA=skin[0][:,2].max(); topM=conv(BV)[:13380][:,2].max(); 
 for s,sg in(('L',1),('R',-1)):
     j=JN[sg]; S_,E_,W_=jm('upperarm01',s),jm('lowerarm01',s),jm('wrist',s); H_,K_,A_n=jm('upperleg01',s),jm('lowerleg01',s),jm('foot',s)
-    dx=np.array([sg*DX,0,0]); MAPS['ua'+s]=seg_map(S_,E_,j['S']+dx,j['E']+dx,1.0); MAPS['fa'+s]=seg_map(E_,W_,j['E']+dx,j['W']+dx,1.0)
+    dx=np.array([sg*DX,0,0]); MAPS['ua'+s]=seg_map(S_,E_,j['S']+dx,j['E']+dx,FG['arm']); MAPS['fa'+s]=seg_map(E_,W_,j['E']+dx,j['W']+dx,FG['arm'])
     f=j['W']-j['E']; f/=np.linalg.norm(f); fm=W_-E_; fm/=np.linalg.norm(fm); hm=seg_map(W_,W_+fm*.1,j['W']+dx,j['W']+f*.1+dx,1.0)
     g_=lambda rx:[q for q in parts if re.search(rx,q[0],re.I) and side(q[2])==sg]
     mcs={n:g_(rf'{n}.*metacarpal') for n in('second','fifth')}
@@ -62,8 +59,8 @@ wx=(JN[1]['S'][0]+DX)/jm('upperarm01','L')[0]; hx_=JN[1]['H'][0]/jm('upperleg01'
 print('MASSE',dict(wx=wx,hx=hx_,HM=HM,SM=SM,HA=HA,SA=SA,top=(topA,topM)))
 def torso(P,x=1):
     t=(P[:,2]-HM[2])/(SM[2]-HM[2]); q=P.copy(); q[:,2]=HA[2]+t*(SA[2]-HA[2]); tt=np.clip(t,0,1); q[:,1]=P[:,1]-(HM[1]+tt*(SM[1]-HM[1]))+HA[1]+tt*(SA[1]-HA[1])
-    q[:,0]=P[:,0]*(1+(wx-1)*np.clip(tt,0,1)*x); return q
-hsc=1.05; hbase=torso(headm[None],0)[0]+np.array([0,0,-.016])
+    q[:,0]=P[:,0]*(1+(wx-1)*np.clip(tt,0,1)*x)*(1-FG['taille']*np.exp(-((q[:,2]-1.10)/.075)**2)+FG['becken']*np.exp(-((q[:,2]-.88)/.10)**2)); return q
+hsc=FG['kopf']; hbase=torso(headm[None],0)[0]+np.array([0,0,-.016])
 def rest(P,w):
     o=np.zeros_like(P)
     for k,n in enumerate(SEG):
@@ -107,8 +104,8 @@ def build_mesh(name,f,lev):
     me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); ob=bpy.data.objects.new(name,me); sc.collection.objects.link(ob)
     P=np.zeros(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',P); return ob,P.reshape(-1,3).astype(float),w.astype(float)
 EX=None
-_m,_a=pack('proxies/body_male_muscle_13290.pack'); _P,_R,_W=fit(_m,_a); EX=(WB[_R]*_W[...,None]).sum(1)[:,[bones.index(n) for n in FB]]
-body,PB,wB=build_mesh('mensch','proxies/body_male_muscle_13290.pack',LEV); EXd=EXOUT
+_m,_a=pack('proxies/'+FG['koerper']+'.pack'); _P,_R,_W=fit(_m,_a); EX=(WB[_R]*_W[...,None]).sum(1)[:,[bones.index(n) for n in FB]]
+body,PB,wB=build_mesh('mensch','proxies/'+FG['koerper']+'.pack',LEV); EXd=EXOUT
 me=body.data; nl=len(me.loops); LV=np.zeros(nl,np.int32); me.loops.foreach_get('vertex_index',LV); QB=LV.reshape(-1,4); ED=np.zeros(len(me.edges)*2,np.int32); me.edges.foreach_get('vertices',ED); ED=ED.reshape(-1,2)
 deg=np.bincount(ED.ravel(),minlength=len(PB)).astype(float)
 def smooth(x,n):
@@ -150,7 +147,7 @@ print('MUSKELPUNKTE',{n:int((own==i).sum()) for i,n in enumerate(names)})
 BULK=dict(pectorals=.0135,deltoids=.0125,biceps=.016,triceps=.015,forearms=.008,trapezius_rhomboids=.015,infra=.009,latissimus=.016,erector_spinae=.006,obliques=.003,neck=.007,gluteals=.006,quadriceps=.013,adductors=.003,hip_flexors=.003,hamstrings=.011,calves=.010,shin=.003,abdominals=.004)
 add_=np.zeros(len(PB))
 for i,n in enumerate(names):
-    core=smooth((own==i).astype(float),45); q=np.clip((core-.35)/.6,0,1); add_+=BULK[n]*(q*q*(3-2*q))
+    core=smooth((own==i).astype(float),45); q=np.clip((core-.35)/.6,0,1); add_+=BULK[n]*FG['masse']*(FG['brust'] if n=='pectorals' else 1)*(q*q*(3-2*q))
 # Relief der echten Muskeln: Abstand zur Anatomie ohne die groben Unterschiede
 VF=np.concatenate(VV); 
 rel=np.zeros(len(PB)); ok=np.zeros(len(PB))
@@ -168,7 +165,9 @@ for a_z,b_z in zip(lines[:-1],lines[1:]):
         u=np.clip(1-np.abs((s*x-.036)/.034)**4,0,1)*np.clip(1-np.abs((z-(a_z+b_z)/2)/((b_z-a_z)/2))**4,0,1); ab+=u*(NB[:,1]<-.2)*(y<0)*(own==len(GR))
 ab=smooth(ab,6)
 hands=wB[:,[SEG.index(k+s) for s in 'LR' for k in('hand','f1','f2','ft','toe')]].sum(1); keep=np.clip(1-hands*1.5-wB[:,1]*1.5,0,1)
-D_=(add_+relief*1.5+ab*.009-.002*(own==len(GR)))*keep
+relief*=1-(1-FG['brust'])*np.clip(smooth(own==GI['pectorals'],8),0,1)
+relief*=1-.45*(z<.48)
+D_=(add_+relief*FG['relief']+ab*FG['bauch']-.002*(own==len(GR)))*keep
 PH=PB+NB*D_[:,None]; NH=vnorm(PH); NH*=np.sign((NH*NB).sum(1)).mean() and 1
 if NH[PH[:,2].argmax()][2]<0: NH=-NH
 # Faserkoordinaten vom nächsten Muskelpunkt

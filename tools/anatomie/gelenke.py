@@ -131,7 +131,7 @@ class Rig:
                 c2 = W + [0, 0, -0.124]
                 v = turn(v, c2, 0, -s["curl"], k["f2"])
                 v = turn(v, c1, 0, -s["curl"], k["f1"])
-                v = turn(v, W, 2, sg * s["pron"], k["tw"])
+                v = turn(v, W, 2, -sg * s["pron"], k["tw"])
                 v = turn(v, W, 0, s["wrist"], k["wr"])
                 v = turn(v, E, 0, s["elbow"], k["el"])
                 S = j["S"]

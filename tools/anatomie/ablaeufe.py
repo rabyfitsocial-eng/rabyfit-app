@@ -25,6 +25,9 @@ VIER = dict(ax=54, shin=90, thigh=0, torso=82, neck=70, foot=250, toes=0, upperA
 # Eigene Haltungen, wo das gemeinsame Bewegungsmuster aus moves.ts nicht zur Übung passt.
 # boden = Hände flach auf den Boden, griff = Name eines Handziels (siehe ZIEL)
 EIGEN = {
+    'bw_squat': dict(a=P(upperArm=174, forearm=172, pron=80), b=P(shin=32, thigh=-80, torso=38, neck=18, upperArm=92, forearm=90, pron=150)),
+    'deadlift': dict(a=P(ax=110, pron=140), b=P(ax=110, shin=20, thigh=-74, torso=60, neck=36, upperArm=180, forearm=180, pron=140)),
+    'walking_lunge': dict(a=P(ax=120, thigh=-8, thigh2=200, shin2=200, foot2=110, upperArm=180, forearm=176, pron=75), b=P(ax=120, shin=12, thigh=-82, thigh2=175, shin2=285, foot2=150, upperArm=180, forearm=176, pron=75)),
     'back_squat': dict(griff='nacken'), 'goblet_squat': dict(griff='goblet', prop='goblet'),
     'leg_press': dict(a=P(px=60, torso=-45, thigh=-130, shin=-130, foot=-40, upperArm=165, forearm=140, neck=-25), b=P(px=60, torso=-45, thigh=-172, shin=-100, foot=-40, upperArm=165, forearm=140, neck=-25), prop='presse'),
     'glute_bridge': dict(),
@@ -179,7 +182,7 @@ def make_props(p, first):
     clear_props()
     if 'bar' in p:
         c = Vector(p['bar']); c.x = 0; cyl(c, .014, 1.9, STEEL)
-        for s in (1, -1): cyl(c + Vector((s * .72, 0, 0)), .20, .045, IRON, .008); cyl(c + Vector((s * .775, 0, 0)), .15, .035, IRON, .006)
+        for s in (1, -1): cyl(c + Vector((s * .72, 0, 0)), .225, .045, IRON, .008); cyl(c + Vector((s * .775, 0, 0)), .15, .035, IRON, .006)
     if 'db' in p:
         for c in p['db']:
             c = Vector(c); cyl(c, .014, .16, STEEL)

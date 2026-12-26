@@ -1,6 +1,12 @@
-# Menschliche Figur
+# MO und NIA
 
-Rendert den Mann, der in der App die Übungen zeigt und auf der Körperkarte steht. Kostenlos, ohne Online-Dienst. Die Figur ist erfunden und stellt keine echte Person dar.
+Rendert die beiden Trainingsfiguren MO und NIA für Übungen, Trainingsbilder und Körperkarte. Kostenlos, ohne Online-Dienst. Beide sind erfunden und stellen keine echten Personen dar.
+
+Beide nutzen dasselbe Skelett und dieselben Abläufe aus `tools/anatomie`. Eine neue Übung gilt damit sofort für beide. Welche Figur gerendert wird, steht in `MENSCH`, ohne Angabe ist es MO:
+
+```sh
+export MENSCH='{"figur":"nia"}'
+```
 
 - **Körper, Gesicht, Haut und Haare:** MakeHuman-Daten, Lizenz [CC0](https://creativecommons.org/publicdomain/zero/1.0/), aus dem npm-Paket `ara3d-data`. Keine Namensnennung nötig.
 - **Haltungen, Lage und Relief der Muskeln:** aus `tools/anatomie` (BodyParts3D, © The Database Center for Life Science, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Die Namensnennung steht in der App unten im Profil und muss dort bleiben.
@@ -9,8 +15,9 @@ Rendert den Mann, der in der App die Übungen zeigt und auf der Körperkarte ste
 | Datei | Aufgabe |
 | --- | --- |
 | `pk.py` | liest die MakeHuman-Daten |
+| `figuren.py` | Körperform, Haare, Haut und Kleidung von MO und NIA |
 | `mesh.py` | formt den Körper, ordnet jedem Hautpunkt einen Muskel zu, schließt die Hände |
-| `render.py` | überträgt die Haltung, Material, Hose, Bilder. Trainierte Muskeln sind rot |
+| `render.py` | überträgt die Haltung, Material, Kleidung, Schuhe, Bilder. Trainierte Muskeln sind rot |
 | `karte.py` | Körperkarte mit Muskelgruppe je Bildpunkt |
 
 ```sh
