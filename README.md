@@ -11,6 +11,7 @@ Gebaut mit Expo (SDK 58), React Native, TypeScript und Expo Router.
 - **Training**: Plan, aktives Workout mit Satz-Logger (letzte Werte vorausgefüllt) und Pausentimer
 - **Neu (+)**: Gewicht und Wasser eintragen; Foto-Scan und Barcode als Platzhalter
 - **Ernährung**: Kalorienzähler mit Mahlzeiten, Suche (7.137 Lebensmittel aus dem BLS 4.0), Barcode (Open Food Facts), Tagesziel, Wasser, Wochenübersicht nach Mahlzeiten mit Liste der gegessenen Lebensmittel. Tagebuch nur auf dem Handy
+- **Schlaf** (im Recovery-Bereich): Uhrzeiten oder Dauer, Wachphasen, Qualität, Mittagsschlaf und weitere Phasen, Verlauf für Woche, Monat und Jahr. Nur auf dem Handy. Schnittstelle für spätere Quellen: `src/lib/sleepSources.ts`
 - **Fortschritt**: Gewichtskurve, Anzahl Trainings, Volumen, Bestleistungen, Verlauf
 - **KI-Coach**: Chat mit Vorschlägen; läuft im Demo-Modus, bis Supabase verbunden ist
 - **Profil**: Sprache (DE/EN), Hell/Dunkel/System, Daten löschen

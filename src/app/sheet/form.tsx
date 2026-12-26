@@ -7,6 +7,7 @@ import { StepSlider } from '@/components/StepSlider';
 import { Button, T } from '@/components/ui';
 import { haptic } from '@/lib/haptic';
 import { checkInFor, localDay, readinessLevel, readinessScore, type CheckIn } from '@/lib/readiness';
+import { mainOn } from '@/lib/sleep';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
@@ -14,16 +15,21 @@ const KEYS = ['form', 'sleep', 'muscles', 'load'] as const;
 const STEPS = [1, 2, 3, 4, 5];
 
 /** Angefangene Angaben, falls die Seite versehentlich zugewischt wird. Nur bis die App schließt, nur für heute und dieselbe Einwilligung. */
-let unsaved: { key: string; d: Partial<CheckIn> } | null = null;
+let unsaved: { key: string; d: Partial<CheckIn>; rated?: number } | null = null;
 
-/** Tagesform eintragen oder ändern. Nichts ist vorausgewählt. */
+/** Tagesform eintragen oder ändern. Nichts ist vorausgewählt, nur die heute schon eingetragene Schlafqualität wird übernommen. */
 export default function FormSheet() {
-  const { t, checkins, profile, saveCheckIn } = useApp();
+  const { t, checkins, profile, sleep, saveCheckIn } = useApp();
   const key = `${localDay()} ${profile?.consentAt}`;
-  const [d, setD] = useState<Partial<CheckIn>>(() => (unsaved?.key === key ? unsaved.d : { ...checkInFor(checkins) }));
+  const rated = mainOn(sleep.entries, localDay())?.quality;
+  const [d, setD] = useState<Partial<CheckIn>>(() => {
+    if (unsaved?.key !== key) return { sleep: rated, ...checkInFor(checkins) };
+    // Seit dem Zuwischen den Schlaf neu bewertet: Die neuere Angabe gilt
+    return rated && rated !== unsaved.rated ? { ...unsaved.d, sleep: rated } : unsaved.d;
+  });
   const set = (k: (typeof KEYS)[number], v: number) => {
     const next = { ...d, [k]: v };
-    unsaved = { key, d: next };
+    unsaved = { key, d: next, rated };
     setD(next);
   };
   const complete = KEYS.every((k) => d[k]);
@@ -43,8 +49,8 @@ export default function FormSheet() {
           <View key={k}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <T variant="h3">{t(`recovery.${k}`)}</T>
-              <T variant="h3" muted>
-                {d[k] ? `${d[k]}/5` : ''}
+              <T variant="small" muted>
+                {k === 'sleep' && rated && d.sleep === rated ? `${t('sleep.fromEntry')}, ${rated}/5` : d[k] ? `${d[k]}/5` : ''}
               </T>
             </View>
             <StepSlider label={t(`recovery.${k}`)} values={STEPS} value={d[k]} onChange={(v) => set(k, v)} />

@@ -27,6 +27,20 @@ import {
 } from "@/lib/nutrition";
 import type { VisionSetRecord } from "@/lib/pose/summary";
 import { localDay, type CheckIn } from "@/lib/readiness";
+import {
+  checkInToQuality,
+  emptySleep,
+  putSleep,
+  qualityToCheckIns,
+  type SleepEntry,
+  type SleepState,
+} from "@/lib/sleep";
+import {
+  addWaterTo,
+  TREND_DAYS,
+  type WaterDays,
+  type WaterToday,
+} from "@/lib/trends";
 import type { Calibration } from "@/lib/vision/engine";
 import type { UserTargets } from "@/lib/vision/evaluate";
 import { supabase } from "@/lib/supabase";
@@ -81,9 +95,11 @@ type Persisted = {
   plan: Plan | null;
   logs: WorkoutLog[];
   weights: WeightEntry[];
-  water: { date: string; ml: number };
+  water: WaterToday;
+  /** Getrunken an früheren Tagen, für den Verlauf. Nur auf dem Handy. */
+  waterDays: WaterDays;
   chat: ChatMessage[];
-  /** Recovery-Tages-Checks, neueste zuerst, höchstens 90 */
+  /** Recovery-Tages-Checks, neueste zuerst, höchstens TREND_DAYS */
   checkins: CheckIn[];
   /** Level-Tests, neueste zuerst */
   levelTests: LevelTestRun[];
@@ -91,6 +107,8 @@ type Persisted = {
   visionSets: VisionSetRecord[];
   /** Ernährung: Tagebuch, Ziel, Körperdaten. Nur auf dem Handy, wird nicht online gesichert. */
   nutrition: NutritionState;
+  /** Schlaftagebuch. Nur auf dem Handy, wird nicht online gesichert. */
+  sleep: SleepState;
   /** Zeitpunkt der letzten Änderung an synchronisierten Daten (entscheidet beim Abgleich über Profil und Plan) */
   changedAt?: string;
   /** Konto, zu dem die Daten auf dem Handy gehören (gesetzt beim ersten Abgleich) */
@@ -104,11 +122,13 @@ const initial: Persisted = {
   logs: [],
   weights: [],
   water: { date: "", ml: 0 },
+  waterDays: {},
   chat: [],
   checkins: [],
   levelTests: [],
   visionSets: [],
   nutrition: emptyNutrition,
+  sleep: emptySleep,
 };
 
 const store = stateStoreFor<Persisted>();
@@ -148,6 +168,11 @@ type Ctx = Persisted & {
   setPhotoConsent: (on: boolean) => void;
   setChat: (c: ChatMessage[]) => void;
   saveCheckIn: (c: CheckIn) => void;
+  /** Neu eintragen oder (gleiche id) ändern. Beim ersten Mal wird die Einwilligung festgehalten. */
+  saveSleep: (e: SleepEntry) => void;
+  removeSleep: (id: string) => void;
+  /** Löscht alle Schlafdaten samt Einwilligung */
+  clearSleep: () => void;
   /** Speichert den Test, übernimmt das Level ins Profil und passt den Plan an */
   saveLevelTest: (r: LevelTestRun) => void;
   saveVisionSet: (r: VisionSetRecord) => void;
@@ -502,8 +527,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })),
     addWater: (ml) =>
       update((p) => {
-        const base = p.water.date === todayKey() ? p.water.ml : 0;
-        return { ...p, water: { date: todayKey(), ml: Math.max(0, base + ml) } };
+        const { water, days } = addWaterTo(p.water, p.waterDays, ml, todayKey());
+        return { ...p, water, waterDays: days };
       }),
     saveFood: (e) =>
       update((p) => ({
@@ -528,9 +553,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...p,
         checkins: [c, ...p.checkins.filter((x) => x.date !== c.date)].slice(
           0,
-          90,
+          TREND_DAYS,
         ),
+        sleep: { ...p.sleep, entries: checkInToQuality(p.sleep.entries, c) },
       })),
+    saveSleep: (e) =>
+      update((p) => ({
+        ...p,
+        sleep: {
+          consentAt: p.sleep.consentAt ?? new Date().toISOString(),
+          entries: putSleep(p.sleep.entries, e, todayKey()),
+        },
+        checkins: qualityToCheckIns(p.checkins, e),
+      })),
+    removeSleep: (id) =>
+      update((p) => ({
+        ...p,
+        sleep: { ...p.sleep, entries: p.sleep.entries.filter((e) => e.id !== id) },
+      })),
+    clearSleep: () => update((p) => ({ ...p, sleep: emptySleep })),
     resetAll: async () => {
       syncPaused.current = true;
       try {
