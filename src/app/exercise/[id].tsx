@@ -31,7 +31,7 @@ export default function ExerciseDetail() {
 
   return (
     <Screen onBack={() => router.back()} showHeaderActions={false}>
-      <MoveDemo exerciseId={e.id} height={340} />
+      <MoveDemo exerciseId={e.id} height={340} views />
       <View style={{ gap: spacing.xs }}>
         <T variant="display">{exerciseName(e, lang)}</T>
         <T muted>

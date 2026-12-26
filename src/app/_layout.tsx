@@ -77,9 +77,10 @@ function RootNavigator() {
             <Stack.Screen name="food/week" />
             <Stack.Screen name="trend/[metric]" />
             <Stack.Screen name="sleep/index" />
-            <Stack.Screen name="sleep/entry" />
             <Stack.Screen name="sheet/food" options={sheet} />
             <Stack.Screen name="sheet/form" options={sheet} />
+            <Stack.Screen name="sheet/sleep" options={sheet} />
+            <Stack.Screen name="sheet/week" options={sheet} />
             <Stack.Screen name="sheet/vision" options={sheet} />
             <Stack.Screen name="sheet/exercise" options={sheet} />
             <Stack.Screen name="sheet/log" options={sheet} />

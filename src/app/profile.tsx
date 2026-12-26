@@ -7,6 +7,7 @@ import { Segmented } from '@/components/kit';
 import { Logo } from '@/components/Logo';
 import { Button, Card, Chip, Metric, Row, Screen, Section, T } from '@/components/ui';
 import { APP_NAME } from '@/config/brand';
+import { FIGURE_IDS, FIGURE_NAMES } from '@/lib/figure';
 import { DEFAULT_WEIGHT_STEPS } from '@/lib/training';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
@@ -20,7 +21,7 @@ const STEP_OPTIONS: Record<(typeof STEP_EQUIPMENT)[number], number[]> = {
 };
 
 export default function Profile() {
-  const { t, lang, colors, profile, settings, setSettings, resetAll, deleteHealth, cloudAvailable, account, visionSets, clearVisionSets } = useApp();
+  const { t, lang, colors, figure, profile, settings, setSettings, resetAll, deleteHealth, cloudAvailable, account, visionSets, clearVisionSets } = useApp();
   const [confirm, setConfirm] = useState<null | 'revoke' | 'delete'>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -58,6 +59,11 @@ export default function Profile() {
 
       <Section title={t('profile.settings')}>
         <View style={{ gap: spacing.md }}>
+          <T variant="h3">{t('figure.title')}</T>
+          <Segmented items={FIGURE_IDS.map((key) => ({ key, label: FIGURE_NAMES[key] }))} value={figure} onChange={(f) => setSettings({ figure: f })} />
+          <T variant="small" muted>
+            {t('figure.same')}
+          </T>
           <T variant="h3">{t('profile.language')}</T>
           <Segmented
             items={[{ key: 'system', label: t('profile.system') }, { key: 'de', label: 'Deutsch' }, { key: 'en', label: 'English' }]}

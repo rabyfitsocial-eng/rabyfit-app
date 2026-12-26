@@ -5,10 +5,9 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Icon } from '@/components/Icon';
 import { T } from '@/components/ui';
-import { HEROES, THUMBS } from '@/lib/figures';
+import { FIGURE_IDS, FIGURE_NAMES, type Figure } from '@/lib/figure';
+import { FIGURES } from '@/lib/figures';
 import { haptic } from '@/lib/haptic';
-import { MOVE_SHEETS } from '@/lib/moveSheets';
-import { SHEET } from '@/lib/moves';
 import { useApp } from '@/state/AppState';
 import { SLANT } from '@/theme/colors';
 
@@ -96,10 +95,10 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
 
 /** Kleines Bild der Übung mit angeschnittener Ecke */
 export function ExerciseThumb({ id, width: fixed = 60, height = 60, raised, fluid }: { id: string; width?: number; height?: number; /** Auf einer Fläche oder in einer Seite von unten */ raised?: boolean; /** Nimmt die ganze verfügbare Breite */ fluid?: boolean }) {
-  const { colors } = useApp();
+  const { colors, figure } = useApp();
   const [measured, setMeasured] = useState(0);
   const width = fluid ? measured : fixed;
-  const img = THUMBS[id];
+  const img = FIGURES[figure].thumbs[id];
   const cut = 17;
   const box = { w: width - 8, h: height - 8 };
   const h = img ? Math.min(box.h, box.w / img.ratio) : 0;
@@ -116,27 +115,48 @@ export function ExerciseThumb({ id, width: fixed = 60, height = 60, raised, flui
 
 /** Große Figur zum Training. Aufrechte stehen angeschnitten im Bild, alle anderen passen ganz hinein. */
 export function HeroFigure({ ids, width, height }: { ids: string[]; width: number; height: number }) {
-  const id = ids.find((i) => HEROES[i]?.tall) ?? ids.find((i) => HEROES[i]) ?? ids.find((i) => MOVE_SHEETS[i]);
+  const { heroes, thumbs } = FIGURES[useApp().figure];
+  const id = ids.find((i) => heroes[i]?.tall) ?? ids.find((i) => heroes[i]) ?? ids.find((i) => thumbs[i]);
   if (!id) return null;
-  const hero = HEROES[id];
-  if (hero) {
-    const h = hero.tall ? Math.min(height * 1.95, (width * 0.8) / hero.ratio) : Math.min(height - 12, width / hero.ratio);
-    return (
-      <View pointerEvents="none" style={{ width, height, overflow: 'hidden' }}>
-        <Image source={hero.source} accessible={false} style={{ position: 'absolute', right: 0, top: hero.tall ? 10 : height - h, height: h, width: h * hero.ratio }} />
-      </View>
-    );
-  }
-  // Ohne großes Bild: letztes Feld aus dem Bewegungsablauf
-  const s = MOVE_SHEETS[id];
-  const k = Math.min((height - 24) / s.h, width / s.w);
-  const w = Math.floor(s.w * k);
-  const h = Math.floor(s.h * k);
+  // Ohne großes Bild: Endhaltung aus dem Bewegungsablauf
+  const { source, ratio, tall } = heroes[id] ?? { ...thumbs[id], tall: false };
+  const h = tall ? Math.min(height * 1.95, (width * 0.8) / ratio) : Math.min(height - 12, width / ratio);
   return (
-    <View pointerEvents="none" style={{ width, height, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
-      <View style={{ width: w, height: h, overflow: 'hidden' }}>
-        <Image source={s.source} accessible={false} style={{ position: 'absolute', width: w * SHEET.cols, height: h * (SHEET.frames / SHEET.cols), left: -(SHEET.cols - 1) * w, top: -(SHEET.frames / SHEET.cols - 1) * h }} />
-      </View>
+    <View pointerEvents="none" style={{ width, height, overflow: 'hidden' }}>
+      <Image source={source} accessible={false} style={{ position: 'absolute', right: 0, top: tall ? 10 : height - h, height: h, width: h * ratio }} />
+    </View>
+  );
+}
+
+/** Wahl der Trainingsfigur. Nichts ist vorausgewählt, solange value fehlt. */
+export function FigurePicker({ value, onChange, height }: { value: Figure | undefined; onChange: (f: Figure) => void; height: number }) {
+  const { colors } = useApp();
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
+      {FIGURE_IDS.map((f) => {
+        const on = f === value;
+        const { source, ratio } = FIGURES[f].standing;
+        const h = height - 62;
+        return (
+          <Pressable
+            key={f}
+            accessibilityRole="radio"
+            accessibilityLabel={FIGURE_NAMES[f]}
+            accessibilityState={{ selected: on }}
+            onPress={() => {
+              if (!on) haptic.tick();
+              onChange(f);
+            }}
+            style={({ pressed }) => ({ flex: 1, height, paddingTop: 12, alignItems: 'center', backgroundColor: colors.surface, borderBottomWidth: 3, borderBottomColor: on ? colors.accent : colors.surface, opacity: pressed ? 0.85 : 1 })}
+          >
+            <Image source={source} accessible={false} style={{ height: h, width: h * ratio }} />
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <T variant="h3">{FIGURE_NAMES[f]}</T>
+              {on && <Icon name="check" size={18} color={colors.accentText} />}
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

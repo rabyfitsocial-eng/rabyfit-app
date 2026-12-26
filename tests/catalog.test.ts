@@ -43,7 +43,7 @@ test('Filter: Suche, Kombination und Sortierung', () => {
 
 test('Körperkarte: jede Fläche hat eine gültige Muskel-Kennung mit Übungen', async () => {
   const fs = await import('node:fs');
-  const src = fs.readFileSync(require.resolve('../../src/components/BodyMap.tsx'), 'utf8');
+  const src = fs.readFileSync(require.resolve('../../src/lib/figures.ts'), 'utf8');
   const ids = [...src.matchAll(/karte\/(?:front|back)-([a-z_]+)\.webp/g)].map((m) => m[1]).filter((id) => id !== 'ruhig');
   assert.ok(ids.length >= 15, `zu wenige Flächen: ${ids.length}`);
   for (const id of ids) {

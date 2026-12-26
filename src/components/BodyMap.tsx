@@ -1,44 +1,14 @@
-import { Image, Pressable, View, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 
 import { muscleAt, type BodyView } from '@/lib/bodyMap';
+import { FIGURES } from '@/lib/figures';
 import { muscleById } from '@/lib/muscles';
 import { useApp } from '@/state/AppState';
 
 /**
  * Körperkarte. Die Bilder kommen aus tools/mensch und liegen genau übereinander:
- * Ohne Auswahl steht der Mensch in Hautfarbe da. Mit Auswahl wird er grau, und nur die gemeinten Muskeln leuchten rot.
+ * Ohne Auswahl steht die gewählte Trainingsfigur in Hautfarbe da. Mit Auswahl wird sie grau, und nur die gemeinten Muskeln leuchten rot.
  */
-const FIGURE: Record<BodyView, { color: ImageSourcePropType; calm: ImageSourcePropType; muscles: Record<string, ImageSourcePropType> }> = {
-  front: {
-    color: require('../../assets/figure/karte/front.webp'),
-    calm: require('../../assets/figure/karte/front-ruhig.webp'),
-    muscles: {
-      neck: require('../../assets/figure/karte/front-neck.webp'),
-      deltoids: require('../../assets/figure/karte/front-deltoids.webp'),
-      pectorals: require('../../assets/figure/karte/front-pectorals.webp'),
-      biceps: require('../../assets/figure/karte/front-biceps.webp'),
-      abdominals: require('../../assets/figure/karte/front-abdominals.webp'),
-      hip_flexors: require('../../assets/figure/karte/front-hip_flexors.webp'),
-      quadriceps: require('../../assets/figure/karte/front-quadriceps.webp'),
-    },
-  },
-  back: {
-    color: require('../../assets/figure/karte/back.webp'),
-    calm: require('../../assets/figure/karte/back-ruhig.webp'),
-    muscles: {
-      neck: require('../../assets/figure/karte/back-neck.webp'),
-      trapezius_rhomboids: require('../../assets/figure/karte/back-trapezius_rhomboids.webp'),
-      deltoids: require('../../assets/figure/karte/back-deltoids.webp'),
-      triceps: require('../../assets/figure/karte/back-triceps.webp'),
-      latissimus: require('../../assets/figure/karte/back-latissimus.webp'),
-      erector_spinae: require('../../assets/figure/karte/back-erector_spinae.webp'),
-      gluteals: require('../../assets/figure/karte/back-gluteals.webp'),
-      hamstrings: require('../../assets/figure/karte/back-hamstrings.webp'),
-      calves: require('../../assets/figure/karte/back-calves.webp'),
-    },
-  },
-};
-
 export function BodyMap({
   view,
   selected,
@@ -54,8 +24,8 @@ export function BodyMap({
   onSelect?: (muscle: string) => void;
   height?: number;
 }) {
-  const { lang, t } = useApp();
-  const { color, calm, muscles } = FIGURE[view];
+  const { lang, t, figure } = useApp();
+  const { color, calm, muscles } = FIGURES[figure].body[view];
   const width = (height * 480) / 1056;
   const layer = { position: 'absolute', width, height } as const;
   const strength = (id: string) => (selected === id ? 1 : Math.min(1, highlight?.[id] ?? 0));
@@ -70,7 +40,7 @@ export function BodyMap({
         onPress={(e) => {
           // Im Browser heißt die Stelle offsetX/offsetY, auf dem Handy locationX/locationY
           const at = e.nativeEvent as typeof e.nativeEvent & { offsetX?: number; offsetY?: number };
-          const muscle = muscleAt(view, (at.locationX ?? at.offsetX ?? -width) / width, (at.locationY ?? at.offsetY ?? -height) / height);
+          const muscle = muscleAt(figure, view, (at.locationX ?? at.offsetX ?? -width) / width, (at.locationY ?? at.offsetY ?? -height) / height);
           if (muscle) onSelect?.(muscle);
         }}
         style={{ width, height }}

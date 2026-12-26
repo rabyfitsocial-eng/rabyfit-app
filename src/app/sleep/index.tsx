@@ -87,7 +87,7 @@ export default function SleepHistory() {
             {t(period === 'year' ? 'sleep.tapMonth' : 'sleep.lineHint')}
           </T>
         </View>
-        <Button icon="plus" title={t(mainOn(all, target) ? 'sleep.addMore' : 'sleep.add')} onPress={() => router.push({ pathname: '/sleep/entry', params: { day: target } })} />
+        <Button icon="plus" title={t(mainOn(all, target) ? 'sleep.addMore' : 'sleep.add')} onPress={() => router.push({ pathname: '/sheet/sleep', params: { day: target } })} />
       </View>
 
       {period !== 'year' && (
@@ -133,5 +133,5 @@ export default function SleepHistory() {
 function EntryRow({ e, title }: { e: SleepEntry; title: string }) {
   const { t } = useApp();
   const hint = [e.from && e.to ? `${e.from} – ${e.to}` : null, e.quality ? t(`sleep.quality.${e.quality}`) : null, e.wakeups ? t('sleep.wokeUp', { n: e.wakeups }) : null, e.awakeMin ? t('sleep.awakeFor', { n: e.awakeMin }) : null];
-  return <Row title={title} hint={hint.filter(Boolean).join(', ') || undefined} value={formatSleep(e.minutes)} onPress={() => router.push({ pathname: '/sleep/entry', params: { id: e.id } })} />;
+  return <Row title={title} hint={hint.filter(Boolean).join(', ') || undefined} value={formatSleep(e.minutes)} onPress={() => router.push({ pathname: '/sheet/sleep', params: { id: e.id } })} />;
 }

@@ -14,6 +14,7 @@ import { AppState as NativeAppState, useColorScheme } from "react-native";
 import { de, type Dictionary } from "@/i18n/de";
 import { en } from "@/i18n/en";
 import { loadCachedCatalog, refreshCatalog } from "@/lib/exerciseStore";
+import { DEFAULT_FIGURE, FIGURE_IDS, type Figure } from "@/lib/figure";
 import { planBlock } from "@/lib/health";
 import { nextPlan, planHints, safePlan } from "@/lib/planGenerator";
 import { swapExercise } from "@/lib/schedule";
@@ -72,6 +73,8 @@ type Settings = {
   language: "system" | Lang;
   theme: "system" | ColorScheme;
   design?: number;
+  /** Gewählte Trainingsfigur. Fehlt, solange niemand gewählt hat. */
+  figure?: Figure;
   /** RABYFIT Vision: Kamera-Analyse anbieten (Standard an, jederzeit abschaltbar) */
   vision?: boolean;
   /** Sprachansagen während der Kamera-Analyse */
@@ -149,6 +152,8 @@ type Ctx = Persisted & {
   lang: Lang;
   scheme: ColorScheme;
   colors: Palette;
+  /** Figur für alle Bilder und Videos */
+  figure: Figure;
   t: (key: string, params?: Record<string, string | number>) => string;
   setSettings: (s: Partial<Settings>) => void;
   completeOnboarding: (p: Profile) => void;
@@ -444,6 +449,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     lang,
     scheme,
     colors: palettes[scheme],
+    figure: FIGURE_IDS.find((f) => f === state.settings.figure) ?? DEFAULT_FIGURE,
     t,
     loadFailed: phase === "failed",
     retryLoad: () => void load(),

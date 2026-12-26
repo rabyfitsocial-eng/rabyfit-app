@@ -60,17 +60,23 @@ def deform(P,W,T):
     B=W@D; n=np.linalg.norm(B[:,:4],axis=1)[:,None]; B=B/n; r,d=B[:,:4],B[:,4:]
     v=P; w=r[:,:1]; u=r[:,1:]; c=np.cross(u,v)+w*v; o=v+2*np.cross(u,c); t=2*(w*d[:,1:]-d[:,:1]*u+np.cross(u,d[:,1:])); return o+t
 # Stützhände liegen flach auf dem Boden (oder der Bank), auch wenn das Handgelenk etwas höher steht
-FLACH={'pushup','pike_pushup','sprawl_iv','burpee_iv','mob_cat_cow','bird_dog','mob_t_spine','mob_lunge_rot','three_point_start','mob_90_90','plank','glute_bridge','glute_bridge_single','side_plank','row_db'}
+SOHLE=.010; AUFLAGE=[]
+FLACH={'pushup','pike_pushup','sprawl_iv','burpee_iv','mob_cat_cow','bird_dog','mob_t_spine','mob_lunge_rot','three_point_start','mob_90_90','plank','glute_bridge','glute_bridge_single','side_plank','row_db','office_calf'}
+def aufsetzen(d,sh):
+    """Was von einer Stützhand noch unter der Fläche läge, liegt auf ihr auf"""
+    while AUFLAGE:
+        s,z=AUFLAGE.pop(); h=(wB[:,[SEG.index(k+s) for k in('hand','f1','f2')]].sum(1)>.5); d[0][h,2]=np.maximum(d[0][h,2],z+sh[2]+.002*np.clip(NB[h]@PALM[s]<0,0,1))
+    return d
 def flat_hands(mid,T,sh,props):
     if mid not in FLACH: return T
     from mathutils import Matrix
     T=list(T); P0,W0=PARTS[0][0],PARTS[0][2]; arm=wB[:,[SEG.index(k+s) for s in 'LR' for k in('ua','fa','hand','f1','f2')]].sum(1)<.05
-    floor=(deform(PH[arm],W0[arm],T)+sh)[:,2].min(); tu=T[4][0]@np.array([0,0,1.])
+    floor=(deform(PH[arm],W0[arm],T)+sh)[:,2].min()-SOHLE; tu=T[4][0]@np.array([0,0,1.])
     for s,sg in(('L',1),('R',-1)):
         if mid=='row_db':
             if sg==-1: continue
             c,z=props['box'][0]; fl_=c[2]+z[2]/2
-        else: fl_=floor
+        else: fl_=floor if mid!='office_calf' else max(c[2]+z[2]/2 for c,z in props['box'])
         k=NR.index('hand'+s); R,t=T[k]; W=JN[sg]['W']; w_=R@W+t; h=w_[2]+sh[2]-fl_; a=1-ss(.13,.24,np.float64(h))
         if a<=0: continue
         f0=ROLL[s][1]; d=R@f0; fw=np.array([tu[0],tu[1],0.]); fw/=max(np.linalg.norm(fw),1e-6); hz=np.array([d[0],d[1],0.])
@@ -79,6 +85,7 @@ def flat_hands(mid,T,sh,props):
         n0=PALM[s]; n1=np.array([0,0,-1.]); n1=n1-d1*(n1@d1); n1/=np.linalg.norm(n1)
         F=lambda x,y:np.stack([x,y,np.cross(x,y)],1); R1=F(d1,n1)@F(f0,n0).T
         q=Matrix(R.tolist()).to_quaternion().slerp(Matrix(R1.tolist()).to_quaternion(),float(a)); R2=np.array(q.to_matrix()); T[k]=(R2,w_-R2@W)
+        AUFLAGE.append((s,fl_-sh[2]))
         print('FLACH',mid,s,round(float(h),3),round(float(a),2))
     return T
 # ---------- Materialien ----------
@@ -209,9 +216,9 @@ for mid in CFG['only']:
     me.attributes['aktiv'].data.foreach_set('value',act.astype(np.float32)); [h_.attributes['aktiv'].data.foreach_set('value',(act[u_]*.8).astype(np.float32)) for h_,u_ in KLEIDER]
     built=[(lambda b_:(b_[0],b_[1],b_[2]))(build(m,t)) for t in CFG['frames']]; bpy.context.view_layer.update()
     right=np.array(cam.matrix_world.to_3x3()@Vector((1,0,0))); upv=np.array(cam.matrix_world.to_3x3()@Vector((0,1,0))); bk=np.array(cam.matrix_world.to_3x3()@Vector((0,0,1)))
-    pz=built[0][2]; em=EIGEN.get(mid,{}); hold=1. if any(k in pz for k in('bar','db','rack','dbv','kb')) or pz.get('cyl') or (pz.get('line') and mid!='pallof') else .22
+    pz=built[0][2]; em=EIGEN.get(mid,{}); hold=1. if any(k in pz for k in('bar','db','rack','dbv','kb')) or pz.get('cyl') or (pz.get('line') and mid!='pallof') or mid=='shadow_rounds' else .22
     if em.get('boden') or m.get('boden') or m['a'].get('boden'): hold=0.
-    am=(0. if 'db' in pz and len(pz['db'])==1 else hold,hold); PARTS[0]=(body,fist(PH,am),PARTS[0][2]); DP=[(lambda T:[deform(P,W,T)+sh for _,P,W in PARTS])(flat_hands(mid,transforms(q),sh,p_)) for q,sh,p_ in built]
+    am=(0. if 'db' in pz and len(pz['db'])==1 else hold,hold); PARTS[0]=(body,fist(PH,am),PARTS[0][2]); DP=[(lambda T:aufsetzen([deform(P,W,T)+sh for _,P,W in PARTS],sh))(flat_hands(mid,transforms(q),sh,p_)) for q,sh,p_ in built]
     al=np.concatenate([np.concatenate([x_[::9] for x_ in d_]+prop_points(p_)) for d_,(_,_,p_) in zip(DP,built)]); x0,x1=(al@right).min()-.04,(al@right).max()+.04; y0,y1=(al@upv).min()-.04,(al@upv).max()+.04
     if 'zoom' in O: h_=y1-y0; y0=y1-h_*O['zoom']
     wd,hg=x1-x0,y1-y0; px=CFG.get('px',400)/max(hg,wd*.72); sc.render.resolution_x=round(wd*px/2)*2; sc.render.resolution_y=round(hg*px/2)*2; cd.ortho_scale=hg; cam.location=Vector(right*(x0+x1)/2+upv*(y0+y1)/2+bk*6)

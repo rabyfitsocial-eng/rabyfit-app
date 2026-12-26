@@ -21,8 +21,4 @@ $R --out bilder/H_legs.png --w 1080 --h 1440 --cam=-1.5,-2.95,.75 --aim=0,0,.66
 
 `moves.json` ist eine Liste aus `{ ids, pat, mus: { id: Hauptmuskeln }, a, b, prop }`, erzeugt aus `moveFor()` und `CATALOG`.
 
-```sh
-BEWEGUNG='{"moves":"moves.json","dir":"ablauf","px":448,"frames":[0,0.0667,...,1],"only":["bw_squat"]}' \
-  $R --bewegung bewegung.py --out x --cam=-3.6,-2.3,1.15 --aim=0,0,.88 --ortho 2.2 --light map --samples 8
-python3 sheets.py ablauf   # 16 Bilder je Übung, 4 je Zeile
-```
+Gerendert werden die Abläufe mit MO und NIA, siehe [tools/mensch](../mensch/README.md).

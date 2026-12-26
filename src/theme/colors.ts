@@ -39,6 +39,9 @@ export type Palette = {
  */
 export const BRAND = { copper: '#B18362', brown: '#1C1511', cream: '#EEE6D6', stone: '#A99D90' } as const;
 
+/** Fläche hinter den Übungsvideos, in Hell und Dunkel gleich: Videos können nicht durchsichtig sein. Siehe tools/mensch/app.py. */
+export const STAGE = '#2A201A';
+
 export const palettes: Record<ColorScheme, Palette> = {
   dark: {
     bg: BRAND.brown,

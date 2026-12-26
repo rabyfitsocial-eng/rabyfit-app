@@ -1,42 +1,40 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 
 import { Icon, type Glyph } from '@/components/Icon';
 import { Ring } from '@/components/kit';
 import { NoPlanCard } from '@/components/NoPlanCard';
 import { NoticeCard } from '@/components/NoticeCard';
 import { OpenWorkoutCard } from '@/components/OpenWorkoutCard';
-import { Button, ProgressBar, Row, Screen, T } from '@/components/ui';
-import { WeekStrip, type DayMark } from '@/components/WeekStrip';
+import { Button, Row, Screen, T } from '@/components/ui';
 import { ThumbRow, WorkoutBand } from '@/components/WorkoutBand';
 import { FEATURES } from '@/config/features';
 import { exerciseById } from '@/lib/exercises';
+import { haptic } from '@/lib/haptic';
 import { entriesFor, targetsFor, total } from '@/lib/nutrition';
 import { isDeloadWeek, nextPlanDay } from '@/lib/planGenerator';
-import { checkInFor, readinessLevel, readinessScore } from '@/lib/readiness';
-import { isPlannedDay, logsOn, sessionOn } from '@/lib/schedule';
+import { checkInFor, readinessScore } from '@/lib/readiness';
+import { isPlannedDay, logsOn } from '@/lib/schedule';
+import { formatSleep, mainOn, totalOn } from '@/lib/sleep';
 import { lastSetsFor, logsThisWeek, weekStreak } from '@/lib/stats';
 import { suggestNext } from '@/lib/training';
 import type { PlanDay, WorkoutLog } from '@/lib/types';
 import { doneSets } from '@/lib/workoutDraft';
 import { todayKey, useApp } from '@/state/AppState';
 import { useWorkoutDraft } from '@/state/storage';
+import { useAdvice } from '@/state/useAdvice';
 import { spacing } from '@/theme/colors';
 
+/** Startseite: sofort trainieren, Essen erfassen oder Erholung eintragen. Alles andere liegt eine Ebene tiefer. */
 export default function Today() {
-  const { t, lang, plan, profile, logs, checkins, settings, nutrition } = useApp();
+  const { t, lang, plan, profile, logs, checkins, settings, nutrition, sleep } = useApp();
+  const adviceFor = useAdvice();
   const draft = useWorkoutDraft();
-  const today = todayKey();
-  // Ohne Auswahl gilt immer heute, auch nach Mitternacht
-  const [picked, setPicked] = useState<string | null>(null);
-  const mark = useCallback(
-    (d: string): DayMark => (logsOn(logs, d).length ? 'done' : isPlannedDay(plan, logs, d, today) ? 'planned' : undefined),
-    [logs, plan, today],
-  );
+  const reduced = useReducedMotion();
   if (!profile) return null;
 
-  const date = picked ?? today;
+  const today = todayKey();
   // Ein angefangenes Training hat Vorrang: Dann ist „Weitertrainieren“ der Hauptknopf
   const unfinished = !!draft && doneSets(draft) > 0 && !logs.some((l) => l.id === draft.id);
   const checkIn = checkInFor(checkins);
@@ -49,13 +47,13 @@ export default function Today() {
   const week = logsThisWeek(logs).length;
   const goal = plan?.days.length ?? 0;
   const streak = weekStreak(logs);
+  const slept = totalOn(sleep.entries, today).total;
+  const night = mainOn(sleep.entries, today);
 
   return (
     <Screen area={t('tabs.today')}>
-      <WeekStrip ahead value={date} onChange={(d) => setPicked(d === today ? null : d)} mark={mark} />
       <NoticeCard />
-      {date === today && <OpenWorkoutCard />}
-      {!plan ? <NoPlanCard /> : date === today && unfinished ? null : <DayBand date={date} today={today} toToday={() => setPicked(null)} />}
+      <Animated.View entering={reduced ? undefined : FadeInDown.duration(260)}>{unfinished ? <OpenWorkoutCard /> : plan ? <Training /> : <NoPlanCard />}</Animated.View>
 
       <View style={{ flexDirection: 'row' }}>
         {/* In den Einstellungen abschaltbar */}
@@ -65,7 +63,7 @@ export default function Today() {
           icon="pulse"
           progress={score === null ? undefined : score / 100}
           title={t('today.readinessTile')}
-          hint={score === null ? t('today.formHint') : `${score}, ${t(`recovery.levels.${readinessLevel(score)}`)}`}
+          hint={checkIn ? `${score}, ${t(`recovery.status.${adviceFor(checkIn).advice}`)}` : t('today.formHint')}
           onPress={() => router.push('/sheet/form')}
         />
       </View>
@@ -86,7 +84,13 @@ export default function Today() {
           ]
             .filter(Boolean)
             .join(' ')}
-          onPress={() => router.push('/progress')}
+          onPress={() => router.push('/sheet/week')}
+        />
+        <Row
+          lead={<Lead icon="moon" />}
+          title={slept ? `${t('sleep.title')} ${formatSleep(slept)}` : t('sleep.add')}
+          hint={night ? [night.from && night.to ? `${night.from} – ${night.to}` : null, night.quality ? t(`sleep.quality.${night.quality}`) : null].filter(Boolean).join(', ') || undefined : t('today.sleepHint')}
+          onPress={() => router.push(night ? '/sleep' : '/sheet/sleep')}
         />
         {FEATURES.nutrition && (
           <Row
@@ -111,136 +115,98 @@ export default function Today() {
   );
 }
 
-/** Was an diesem Tag ansteht: Training, erledigtes Training oder Lockerung */
-function DayBand({ date, today, toToday }: { date: string; today: string; toToday: () => void }) {
-  const { t, lang, plan, profile, logs } = useApp();
-  if (!plan || !profile) return null;
+const start = (day: PlanDay) => router.push({ pathname: '/workout/[day]', params: { day: day.id } });
+
+/** Dein Training heute: starten, erledigt oder Ruhetag. Der Hauptknopf steht immer frei unter der Fläche. */
+function Training() {
+  const { t, lang, plan, logs } = useApp();
+  if (!plan) return null;
+  const today = todayKey();
   const next = nextPlanDay(plan, logs);
-  const log = logsOn(logs, date)[0];
-  const weekFull = logsThisWeek(logs).length >= plan.days.length;
-  const start = (day: PlanDay) => router.push({ pathname: '/workout/[day]', params: { day: day.id } });
+  const log = logsOn(logs, today)[0];
+  const planned = isPlannedDay(plan, logs, today, today);
 
   if (log)
     return (
       <View style={{ gap: spacing.sm }}>
-        <DoneBand log={log} isToday={date === today} />
-        {date === today && <Row icon="training" title={next.title[lang]} hint={t('today.nextWorkout')} onPress={() => start(next)} />}
+        <Done log={log} />
+        <Row icon="training" title={next.title[lang]} hint={t('today.nextWorkout')} onPress={() => start(next)} />
       </View>
     );
-
-  if (date === today && (!weekFull || isPlannedDay(plan, logs, date, today))) return <NextBand day={next} onStart={() => start(next)} />;
-
-  const session = date > today ? sessionOn(plan, logs, date, today) : null;
-  if (session)
-    return (
-      <WorkoutBand label={t('today.planned')} title={session.title[lang]} meta={metaOf(session, t)} figure={session.exercises.map((e) => e.exerciseId)}>
-        <View style={{ gap: spacing.md }}>
-          <ThumbRow ids={session.exercises.map((e) => e.exerciseId)} onPress={(id) => router.push({ pathname: '/sheet/exercise', params: { id, day: session.id } })} />
-          <T variant="small" muted>
-            {t('today.plannedHint')}
-          </T>
-        </View>
-      </WorkoutBand>
-    );
-
+  if (planned || logsThisWeek(logs).length < plan.days.length) return <Next day={next} due={planned} />;
   return (
-    <View style={{ gap: spacing.sm }}>
-      <WorkoutBand
-        label={date < today ? t('today.noWorkout') : t('today.restDay')}
-        title={t('today.loosen')}
-        meta={[{ icon: 'clock', text: t('today.minutes', { n: 5 }) }]}
-        note={t('today.loosenText')}
-        figure={['mob_lunge_rot']}
-      >
-        {date === today ? (
-          <Button icon="play" title={t('today.loosenStart')} onPress={() => router.push('/office-break')} />
-        ) : (
-          <Button title={t('today.backToToday')} onPress={toToday} />
-        )}
-      </WorkoutBand>
-      {date === today && <Row icon="training" title={next.title[lang]} hint={t('today.extraWorkout')} onPress={() => start(next)} />}
+    <View style={{ gap: spacing.lg }}>
+      <WorkoutBand label={t('today.restDay')} title={t('today.loosen')} meta={[{ icon: 'clock', text: t('today.minutes', { n: 5 }) }]} note={t('today.loosenText')} figure={['mob_lunge_rot']} height={132} />
+      <View style={{ gap: spacing.sm }}>
+        <Button icon="play" title={t('today.loosenStart')} onPress={() => router.push('/office-break')} />
+        <Row icon="training" title={next.title[lang]} hint={t('today.extraWorkout')} onPress={() => start(next)} />
+      </View>
     </View>
   );
 }
 
-const metaOf = (day: PlanDay, t: (k: string, p?: Record<string, string | number>) => string) => [
-  { icon: 'clock' as Glyph, text: t('today.minutes', { n: day.minutes }) },
-  { icon: 'list' as Glyph, text: t('today.exercises', { count: day.exercises.length }) },
-];
-
-function NextBand({ day, onStart }: { day: PlanDay; onStart: () => void }) {
+function Next({ day, due }: { day: PlanDay; due: boolean }) {
   const { t, lang, plan, profile, logs } = useApp();
-  const sets = day.exercises.reduce((n, e) => n + e.sets, 0);
-  const due = isPlannedDay(plan, logs, todayKey(), todayKey());
-  // Begründete Steigerung: die erste Übung, die heute schwerer wird als letztes Mal
+  // Höchstens ein Hinweis: leichte Woche, Anpassung im Plan oder die erste Übung, die heute schwerer wird
   const step = day.exercises.map((e) => ({ e, s: suggestNext(e, lastSetsFor(logs, e.exerciseId)) })).find(({ s }) => s.reason !== 'first' && s.reason !== 'hold');
-  const hints = [
-    step ? t(`today.step.${step.s.reason}`, { name: exerciseById(step.e.exerciseId)?.name[lang] ?? '' }) : null,
-    logs.length > 0 && logsThisWeek(logs).length === 0 ? t('today.newWeek') : null,
-    day.note?.[lang],
-    plan && profile && isDeloadWeek(plan, profile) ? t('today.deload') : null,
-  ].filter((h) => !!h);
+  const hint =
+    plan && profile && isDeloadWeek(plan, profile)
+      ? t('today.deload')
+      : (day.note?.[lang] ?? (step ? t(`today.step.${step.s.reason}`, { name: exerciseById(step.e.exerciseId)?.name[lang] ?? '' }) : null));
   return (
-    <WorkoutBand
-      label={t(due ? 'today.todayWorkout' : 'today.nextWorkout')}
-      title={day.title[lang]}
-      meta={metaOf(day, t)}
-      figure={day.exercises.map((e) => e.exerciseId)}
-      height={196}
-      aside={
-        <View style={{ width: 130, gap: 6, marginTop: spacing.sm }}>
-          <T variant="label" muted>
-            {t('today.setsOf', { done: 0, total: sets })}
-          </T>
-          <ProgressBar progress={0} height={5} />
-        </View>
-      }
-    >
-      <View style={{ gap: spacing.md }}>
+    <View style={{ gap: spacing.lg }}>
+      <WorkoutBand
+        label={t(due ? 'today.todayWorkout' : 'today.nextWorkout')}
+        title={day.title[lang]}
+        meta={[{ icon: 'clock', text: `${t('today.minutes', { n: day.minutes })} · ${t('today.exercises', { count: day.exercises.length })}` }]}
+        note={hint ?? undefined}
+        figure={day.exercises.map((e) => e.exerciseId)}
+        height={164}
+      >
         <ThumbRow ids={day.exercises.map((e) => e.exerciseId)} onPress={(id) => router.push({ pathname: '/sheet/exercise', params: { id, day: day.id } })} />
-        {hints.map((h) => (
-          <T key={h} variant="small" muted>
-            {h}
-          </T>
-        ))}
-        <Button icon="play" title={t('today.start')} onPress={onStart} />
-      </View>
-    </WorkoutBand>
+      </WorkoutBand>
+      <Button icon="play" title={t('today.start')} onPress={() => start(day)} />
+    </View>
   );
 }
 
-function DoneBand({ log, isToday }: { log: WorkoutLog; isToday: boolean }) {
+function Done({ log }: { log: WorkoutLog }) {
   const { t, lang, plan } = useApp();
   const all = log.exercises.flatMap((e) => e.sets);
-  const done = all.filter((s) => s.done).length;
   const ids = log.exercises.filter((e) => e.sets.some((s) => s.done)).map((e) => e.exerciseId);
   return (
-    <WorkoutBand
-      label={isToday ? t('today.doneToday') : t('today.doneLabel')}
-      title={plan?.days.find((d) => d.id === log.dayId)?.title[lang] ?? t('tabs.training')}
-      meta={[{ icon: 'clock', text: t('today.minutes', { n: log.durationMin }) }]}
-      figure={ids}
-      aside={
-        <View style={{ width: 130, gap: 6, marginTop: spacing.sm }}>
-          <T variant="label" muted>
-            {t('today.setsOf', { done, total: all.length })}
-          </T>
-          <ProgressBar progress={done / Math.max(1, all.length)} height={5} />
-        </View>
-      }
-    >
-      <View style={{ gap: spacing.md }}>
-        <ThumbRow ids={ids} />
-        <Button icon="list" title={t('today.viewLog')} onPress={() => router.push({ pathname: '/sheet/log', params: { id: log.id } })} />
-      </View>
-    </WorkoutBand>
+    <View style={{ gap: spacing.lg }}>
+      <WorkoutBand
+        label={t('today.doneToday')}
+        title={plan?.days.find((d) => d.id === log.dayId)?.title[lang] ?? t('tabs.training')}
+        meta={[
+          { icon: 'clock', text: t('today.minutes', { n: log.durationMin }) },
+          { icon: 'check', text: t('today.setsOf', { done: all.filter((s) => s.done).length, total: all.length }) },
+        ]}
+        figure={ids}
+        height={132}
+      />
+      <Button icon="list" title={t('today.viewLog')} onPress={() => router.push({ pathname: '/sheet/log', params: { id: log.id } })} />
+    </View>
+  );
+}
+
+function Lead({ icon }: { icon: Glyph }) {
+  const { colors } = useApp();
+  return (
+    <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={27} color={colors.accentText} />
+    </View>
   );
 }
 
 function Quick({ icon, title, hint, progress, onPress }: { icon: Glyph; title: string; hint: string; progress?: number; onPress: () => void }) {
   const { colors } = useApp();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flex: 1, gap: 2, paddingRight: spacing.sm, opacity: pressed ? 0.6 : 1 })}>
+    <Pressable accessibilityRole="button" onPress={() => {
+        haptic.tick();
+        onPress();
+      }} style={({ pressed }) => ({ flex: 1, gap: 2, paddingRight: spacing.sm, opacity: pressed ? 0.6 : 1 })}>
       <View style={{ height: 34, justifyContent: 'center' }}>{progress === undefined ? <Icon name={icon} size={27} color={colors.accentText} /> : <Ring progress={progress} size={28} width={4} />}</View>
       <T variant="h3" numberOfLines={1}>
         {title}

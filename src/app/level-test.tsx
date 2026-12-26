@@ -97,9 +97,7 @@ export default function LevelTest() {
         title={t(`levelTest.tests.${id}.name`)}
       >
         {demo && (
-          <Card style={{ alignItems: 'center' }}>
-            <MoveDemo exerciseId={demo} height={240} caption={false} />
-          </Card>
+          <MoveDemo exerciseId={demo} height={240} caption={false} />
         )}
         <T>{t(`levelTest.tests.${id}.how`)}</T>
         {id === 'pushups' && sex === 'female' && (

@@ -6,12 +6,12 @@ import { closeSheet, Sheet } from '@/components/Sheet';
 import { StepSlider } from '@/components/StepSlider';
 import { Button, T } from '@/components/ui';
 import { haptic } from '@/lib/haptic';
-import { checkInFor, localDay, readinessLevel, readinessScore, type CheckIn } from '@/lib/readiness';
+import { checkInFor, localDay, RATINGS as KEYS, readinessScore, type CheckIn } from '@/lib/readiness';
 import { mainOn } from '@/lib/sleep';
 import { useApp } from '@/state/AppState';
+import { useAdvice } from '@/state/useAdvice';
 import { spacing } from '@/theme/colors';
 
-const KEYS = ['form', 'sleep', 'muscles', 'load'] as const;
 const STEPS = [1, 2, 3, 4, 5];
 
 /** Angefangene Angaben, falls die Seite versehentlich zugewischt wird. Nur bis die App schließt, nur für heute und dieselbe Einwilligung. */
@@ -34,10 +34,11 @@ export default function FormSheet() {
   };
   const complete = KEYS.every((k) => d[k]);
   const score = complete ? readinessScore(d as CheckIn) : null;
+  const adviceFor = useAdvice();
   return (
     <Sheet
       title={t('recovery.checkTitle')}
-      text={score === null ? t('recovery.checkShort') : t(`recovery.levels.${readinessLevel(score)}`)}
+      text={score === null ? t('recovery.checkShort') : t(`recovery.status.${adviceFor({ ...(d as CheckIn), date: localDay() }).advice}`)}
       aside={
         <Ring progress={(score ?? 0) / 100} size={70} width={7}>
           <T variant="numberSm">{score ?? '–'}</T>
@@ -50,7 +51,7 @@ export default function FormSheet() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <T variant="h3">{t(`recovery.${k}`)}</T>
               <T variant="small" muted>
-                {k === 'sleep' && rated && d.sleep === rated ? `${t('sleep.fromEntry')}, ${rated}/5` : d[k] ? `${d[k]}/5` : ''}
+                {k === 'sleep' && rated && d.sleep === rated ? `${t('sleep.fromEntry')}, ${t(`recovery.words.sleep.${rated}`)}` : d[k] ? t(`recovery.words.${k}.${d[k]}`) : ''}
               </T>
             </View>
             <StepSlider label={t(`recovery.${k}`)} values={STEPS} value={d[k]} onChange={(v) => set(k, v)} />

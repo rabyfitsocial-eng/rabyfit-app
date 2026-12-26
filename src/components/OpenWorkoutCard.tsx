@@ -2,7 +2,8 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { Band, Button, ProgressBar, T } from "@/components/ui";
+import { Button, ProgressBar, T } from "@/components/ui";
+import { WorkoutBand } from "@/components/WorkoutBand";
 import { planBlock } from "@/lib/health";
 import { doneSets, totalSets } from "@/lib/workoutDraft";
 import { useApp } from "@/state/AppState";
@@ -40,30 +41,27 @@ export function OpenWorkoutCard({
       params: { day: draft.day.id, resume: "1" },
     });
   return (
-    <Band>
-      <View style={{ gap: spacing.xs }}>
-        <T variant="label" accent>
-          {t("open.title")}
-        </T>
-        <T variant="h2">{draft.day.title[lang]}</T>
-        <T variant="small" muted>
-          {t("open.text", {
-            done: doneSets(draft),
-            total: totalSets(draft),
-            when,
-          })}
-        </T>
-      </View>
-      <ProgressBar progress={doneSets(draft) / Math.max(1, totalSets(draft))} height={5} />
+    <View style={{ gap: spacing.sm }}>
+      <WorkoutBand
+        label={t("open.title")}
+        title={draft.day.title[lang]}
+        meta={[{ icon: "clock", text: when }]}
+        figure={draft.day.exercises.map((e) => e.exerciseId)}
+        height={132}
+        aside={
+          <View style={{ width: 150, gap: 6, marginTop: spacing.sm }}>
+            <T variant="label" muted>
+              {t("today.setsOf", { done: doneSets(draft), total: totalSets(draft) })}
+            </T>
+            <ProgressBar progress={doneSets(draft) / Math.max(1, totalSets(draft))} height={5} />
+          </View>
+        }
+      />
       {confirm ? (
         <>
-          <T>{t("open.discardConfirm", { n: doneSets(draft) })}</T>
-          <View>
-            <Button
-              title={t("common.back")}
-              variant="secondary"
-              onPress={() => setConfirm(false)}
-            />
+          <T style={{ marginTop: spacing.sm }}>{t("open.discardConfirm", { n: doneSets(draft) })}</T>
+          <View style={{ flexDirection: "row", gap: spacing.xl }}>
+            <Button title={t("common.back")} variant="ghost" onPress={() => setConfirm(false)} />
             <Button
               title={t("open.discard")}
               variant="danger"
@@ -79,30 +77,22 @@ export function OpenWorkoutCard({
         <>
           {/* Nach neuen Warnzeichen nur noch speichern oder verwerfen */}
           {!planBlock(profile?.health) && (
-            <Button
-              icon="play"
-              title={t("open.continue")}
-              onPress={onContinue ?? resume}
-            />
+            <Button icon="play" title={t("open.continue")} onPress={onContinue ?? resume} style={{ marginTop: spacing.sm }} />
           )}
-          <View>
+          <View style={{ flexDirection: "row", gap: spacing.xl }}>
             <Button
               title={t("open.save")}
-              variant="secondary"
+              variant="ghost"
               onPress={async () => {
                 cancelRest();
                 await finishWorkout(draft);
                 onClosed?.();
               }}
             />
-            <Button
-              title={t("open.discard")}
-              variant="ghost"
-              onPress={() => setConfirm(true)}
-            />
+            <Button title={t("open.discard")} variant="ghost" onPress={() => setConfirm(true)} />
           </View>
         </>
       )}
-    </Band>
+    </View>
   );
 }

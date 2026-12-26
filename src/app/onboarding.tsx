@@ -5,7 +5,7 @@ import Animated, { FadeInLeft, FadeInRight, useReducedMotion } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type Glyph } from '@/components/Icon';
-import { ExerciseThumb, Segmented, Slant } from '@/components/kit';
+import { ExerciseThumb, FigurePicker, Segmented, Slant } from '@/components/kit';
 import { StepSlider } from '@/components/StepSlider';
 import { Button, Chip, Option, Row, T } from '@/components/ui';
 import { Wheel } from '@/components/Wheel';
@@ -14,9 +14,10 @@ import { HealthStep, healthComplete, healthDraftFrom, healthFromDraft, type Heal
 import { Logo } from '@/components/Logo';
 import { NoticeCard } from '@/components/NoticeCard';
 import type { Equipment } from '@/lib/exercises';
+import { FIGURES } from '@/lib/figures';
 import { haptic } from '@/lib/haptic';
 import { planBlock } from '@/lib/health';
-import { answeredStep, HEALTH, LAST, type Answers } from '@/lib/onboardingDraft';
+import { answeredStep, FIGURE, HEALTH, LAST, type Answers } from '@/lib/onboardingDraft';
 import { nextPlan, suggestedWeekdays } from '@/lib/planGenerator';
 import type {
   AgeGroup,
@@ -107,13 +108,14 @@ function toProfile(d: Answers): Profile | null {
 }
 
 export default function Onboarding() {
-  const { t, colors, lang, completeOnboarding, profile: current, plan } = useApp();
+  const { t, colors, lang, completeOnboarding, profile: current, plan, settings, setSettings } = useApp();
   // Stand beim Öffnen: Ein Abgleich im Hintergrund darf laufende Antworten nicht durcheinanderbringen
   const [existing] = useState(current);
   // Unterbrochene Einrichtung: dort weitermachen, wo man aufgehört hat
   const [saved] = useState(() => (current ? null : onboardingStore.get()));
   const params = useLocalSearchParams<{ step?: string }>();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const first = existing ? (params.step === 'health' ? HEALTH : 1) : 0;
   const [step, setStep] = useState(saved?.step ?? first);
@@ -285,7 +287,21 @@ export default function Onboarding() {
         </>
       );
       break;
-    case 5:
+    case FIGURE:
+      title = t('figure.question');
+      content = (
+        <>
+          <T muted style={{ marginTop: -spacing.md }}>
+            {t('figure.same')}
+          </T>
+          <FigurePicker value={settings.figure} onChange={(figure) => setSettings({ figure })} height={Math.min(380, height * 0.45)} />
+          <T variant="small" muted>
+            {t('figure.change')}
+          </T>
+        </>
+      );
+      break;
+    case 6:
       title = t('onboarding.aboutTitle');
       content = (
         <>
@@ -298,7 +314,7 @@ export default function Onboarding() {
         </>
       );
       break;
-    case 6:
+    case 7:
       title = t('onboarding.consentTitle');
       content = (
         <>
@@ -392,8 +408,8 @@ export default function Onboarding() {
         >
           <View style={{ width: `${(step / LAST) * 100}%`, height: 5, backgroundColor: colors.accent }} />
         </View>
-        {step === HEALTH && !hd.skip ? (
-          <Pressable accessibilityRole="button" onPress={() => setHd((h) => ({ ...h, skip: true }))} hitSlop={10}>
+        {(step === HEALTH && !hd.skip) || (step === FIGURE && !settings.figure) ? (
+          <Pressable accessibilityRole="button" onPress={() => (step === FIGURE ? next() : setHd((h) => ({ ...h, skip: true })))} hitSlop={10}>
             <T variant="small" muted>
               {t('common.skip')}
             </T>
@@ -422,13 +438,14 @@ export default function Onboarding() {
 
 /** Begrüßung: Figur, ein Satz, los. Die Sprache folgt dem Handy und lässt sich hier umstellen. */
 function Welcome({ onStart }: { onStart: () => void }) {
-  const { t, colors, lang, setSettings, cloudAvailable, account } = useApp();
+  const { t, colors, lang, setSettings, cloudAvailable, account, figure } = useApp();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const { source, ratio } = FIGURES[figure].welcome;
   const h = Math.min(height * 1.02, width * 2.1);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, overflow: 'hidden' }}>
-      <Image source={require('../../assets/figure/held/willkommen.webp')} accessible={false} style={{ position: 'absolute', height: h, width: (h * 711) / 1254, left: (width - (h * 711) / 1254) / 2, top: insets.top + 6 }} />
+      <Image source={source} accessible={false} style={{ position: 'absolute', height: h, width: h * ratio, left: (width - h * ratio) / 2, top: insets.top + 6 }} />
       <View style={[styles.head, { paddingTop: insets.top, minHeight: insets.top + 48, justifyContent: 'space-between' }]}>
         <Logo width={34} />
         <View style={{ width: 112 }} accessibilityLabel={t('onboarding.language')}>

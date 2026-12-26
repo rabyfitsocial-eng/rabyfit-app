@@ -9,9 +9,10 @@ import type { Profile } from './types';
 export type Answers = Partial<Omit<Profile, 'level' | 'consentAt' | 'health'>> & { consent?: boolean };
 export type OnboardingDraft = { step: number; answers: Answers };
 
-/** Schritte: 0 Begrüßung, 1 Ziel, 2 Alltag, 3 Rhythmus, 4 Ort, 5 Über dich, 6 Daten, 7 Gesundheit, 8 Plan */
-export const HEALTH = 7;
-export const LAST = 8;
+/** Schritte: 0 Begrüßung, 1 Ziel, 2 Alltag, 3 Rhythmus, 4 Ort, 5 Trainingsfigur (freiwillig), 6 Über dich, 7 Daten, 8 Gesundheit, 9 Plan */
+export const FIGURE = 5;
+export const HEALTH = 8;
+export const LAST = 9;
 
 export function answeredStep(step: number, a: Answers): boolean {
   switch (step) {
@@ -23,9 +24,9 @@ export function answeredStep(step: number, a: Answers): boolean {
       return !!a.experience && !!a.daysPerWeek && !!a.sessionMinutes;
     case 4:
       return !!a.location && (a.location === 'gym' || (a.equipment?.length ?? 0) > 0);
-    case 5:
-      return !!a.ageGroup && !!a.sex;
     case 6:
+      return !!a.ageGroup && !!a.sex;
+    case 7:
       return !!a.consent;
     default:
       return true;

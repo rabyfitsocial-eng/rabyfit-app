@@ -51,7 +51,7 @@ export function SleepSection() {
             <Icon name="forward" size={18} color={colors.textMuted} />
           </Pressable>
         )}
-        <Row icon={main ? 'plus' : 'moon'} title={t(main ? 'sleep.addMore' : 'sleep.add')} hint={t(main ? 'sleep.addMoreHint' : 'sleep.addHint')} onPress={() => router.push('/sleep/entry')} />
+        <Row icon={main ? 'plus' : 'moon'} title={t(main ? 'sleep.addMore' : 'sleep.add')} hint={t(main ? 'sleep.addMoreHint' : 'sleep.addHint')} onPress={() => router.push('/sheet/sleep')} />
       </View>
     </Section>
   );
