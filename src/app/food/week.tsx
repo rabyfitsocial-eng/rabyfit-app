@@ -81,7 +81,7 @@ export default function FoodWeek() {
           <Section title={t('nutrition.week.byMeal')}>
             <View>
               {MEALS.map((m, i) => (
-                <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, borderTopWidth: 1, borderTopColor: colors.line }}>
+                <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
                   <View style={{ width: 12, height: 12, backgroundColor: colors.meals[i] }} />
                   <T style={{ flex: 1 }}>{t(`nutrition.meals.${m}`)}</T>
                   <T variant="small" muted>

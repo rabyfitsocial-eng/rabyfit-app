@@ -2,16 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { catalogById } from '../src/lib/catalog';
-import { adviceFor, localDay, readinessLevel, readinessScore, recentMuscleLoad } from '../src/lib/readiness';
+import { adviceFor, limiting, localDay, readinessScore, recentMuscleLoad } from '../src/lib/readiness';
 
 test('Tages-Check: Zahl ist der Durchschnitt der 4 Angaben', () => {
   assert.equal(readinessScore({ form: 4, sleep: 3, muscles: 4, load: 4 }), 75);
   assert.equal(readinessScore({ form: 5, sleep: 5, muscles: 5, load: 5 }), 100);
   assert.equal(readinessScore({ form: 1, sleep: 1, muscles: 1, load: 1 }), 20);
-  assert.equal(readinessLevel(80), 'high');
-  assert.equal(readinessLevel(79), 'ok');
-  assert.equal(readinessLevel(40), 'low');
-  assert.equal(readinessLevel(39), 'rest');
 });
 
 test('Tages-Check: Empfehlung nach Regeln', () => {
@@ -20,6 +16,13 @@ test('Tages-Check: Empfehlung nach Regeln', () => {
   assert.equal(adviceFor({ form: 5, sleep: 1, muscles: 5, load: 5 }), 'recover', 'ein Wert 1 heißt Erholung');
   assert.equal(adviceFor({ form: 3, sleep: 3, muscles: 3, load: 3 }), 'trainLighter');
   assert.equal(adviceFor({ form: 2, sleep: 2, muscles: 3, load: 2 }), 'recover');
+});
+
+test('Tages-Check: Grund ist die niedrigste Angabe, aber nur bei 1 oder 2', () => {
+  const c = { form: 4, sleep: 3, muscles: 5, load: 4 };
+  assert.deepEqual(limiting(c), []);
+  assert.deepEqual(limiting({ ...c, load: 1, sleep: 2 }), ['load']);
+  assert.deepEqual(limiting({ ...c, form: 2, muscles: 2 }), ['form', 'muscles']);
 });
 
 test('Tages-Check: lokales Datum und Muskelbelastung', () => {

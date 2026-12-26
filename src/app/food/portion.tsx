@@ -75,7 +75,6 @@ export default function Portion() {
 
       <Button
         title={t(old ? 'nutrition.update' : 'nutrition.save')}
-        icon="checkmark"
         disabled={!ok}
         onPress={() => {
           if (!ok) return;

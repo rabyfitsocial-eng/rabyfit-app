@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,17 +15,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MoveDemo } from "@/components/MoveDemo";
 import { NoPlanCard } from "@/components/NoPlanCard";
 import { OpenWorkoutCard } from "@/components/OpenWorkoutCard";
-import { Button, IconButton, ProgressBar, Row, Screen, Slashes, T } from "@/components/ui";
+import { Button, Chip, IconButton, ProgressBar, Row, ScaleStep, Screen, Slashes, T } from "@/components/ui";
 import { exerciseById } from "@/lib/exercises";
 import {
   estimateMinutes,
   fitDayToMinutes,
   isDeloadWeek,
 } from "@/lib/planGenerator";
-import { lastSetsFor } from "@/lib/stats";
+import { recentSetsFor } from "@/lib/stats";
 import { visionKindFor } from "@/lib/pose/rules";
 import { onVision, takeVision, type VisionHandoff } from "@/lib/pose/visionBus";
-import { alternativesFor, RIR_OPTIONS, suggestNext } from "@/lib/training";
+import { alternativesFor, RIR_OPTIONS, rpeFromRir, suggestNext } from "@/lib/training";
 import type {
   LoggedSet,
   PlanDay,
@@ -47,7 +48,7 @@ import {
   useRestPermission,
 } from "@/state/restSignal";
 import { draftStore } from "@/state/storage";
-import { font, radius, spacing } from "@/theme/colors";
+import { font, noOutline, spacing } from "@/theme/colors";
 
 /**
  * Einstieg ins Training: nimmt ein angefangenes Training wieder auf oder startet ein neues.
@@ -114,6 +115,9 @@ function Session({
 }) {
   const { t, lang, colors, plan, logs, finishWorkout, settings } = useApp();
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  // Figur nur so hoch, dass Wiederholungen und Satz-Striche über dem Knopf sichtbar bleiben
+  const demoHeight = Math.max(68, Math.min(210, window.height - insets.top - insets.bottom - (window.height < 740 ? 572 : 634)));
   const [swapOpen, setSwapOpen] = useState<string | null>(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -135,8 +139,9 @@ function Session({
     light: boolean,
     deload: boolean,
   ): LoggedSet[] => {
-    const next = suggestNext(e, lastSetsFor(logs, e.exerciseId), {
+    const next = suggestNext(e, recentSetsFor(logs, e.exerciseId), {
       lowReadiness: light,
+      steps: settings.weightSteps,
     });
     return Array.from({ length: countFor(e, deload) }, () => ({
       reps: next.reps,
@@ -243,7 +248,9 @@ function Session({
         sets: {
           ...p.sets,
           [h.exerciseId]: p.sets[h.exerciseId].map((x, j) =>
-            j === h.setIndex ? { ...x, reps: h.reps, done: true } : x,
+            j === h.setIndex
+              ? { ...x, reps: h.reps, done: true, source: "camera" as const }
+              : x,
           ),
         },
       }));
@@ -351,8 +358,7 @@ function Session({
     return (
       <View
         style={{
-          paddingHorizontal: spacing.sm,
-          paddingTop: spacing.sm,
+          paddingVertical: spacing.sm,
           gap: spacing.sm,
         }}
       >
@@ -363,35 +369,17 @@ function Session({
           {RIR_OPTIONS.map((r) => {
             const active = list[i].rir === r;
             return (
-              <Pressable
+              <ScaleStep
                 key={r}
-                accessibilityRole="button"
-                accessibilityLabel={t("steer.rirLabel", { n: r })}
-                accessibilityState={{ selected: active }}
+                label={r === 4 ? "4+" : String(r)}
+                accessibilityLabel={t("steer.rirLabel", { n: r === 4 ? "4+" : r, rpe: r === 4 ? "≤ 6" : rpeFromRir(r) })}
+                selected={active}
                 onPress={() =>
                   update(id, i, {
                     rir: active ? undefined : r,
                   })
                 }
-                style={[
-                  styles.rir,
-                  {
-                    backgroundColor: active
-                      ? colors.accent
-                      : colors.surfaceAlt,
-                  },
-                ]}
-              >
-                <T
-                  variant="label"
-                  style={{
-                    color: active ? colors.onAccent : colors.text,
-                    letterSpacing: 0,
-                  }}
-                >
-                  {r === 4 ? "4+" : String(r)}
-                </T>
-              </Pressable>
+              />
             );
           })}
         </View>
@@ -456,29 +444,12 @@ function Session({
               .map((m) => {
                 const active = (minutes ?? null) === (m ?? null);
                 return (
-                  <Pressable
+                  <Chip
                     key={String(m)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
+                    label={m ? `${m}` : t("steer.full", { min: baseDay.minutes })}
+                    selected={active}
                     onPress={() => setMinutes(m ?? null)}
-                    style={[
-                      styles.chip,
-                      {
-                        borderColor: active ? colors.text : colors.line,
-                        backgroundColor: active ? colors.text : "transparent",
-                      },
-                    ]}
-                  >
-                    <T
-                      variant="label"
-                      style={{
-                        color: active ? colors.bg : colors.text,
-                        letterSpacing: 0,
-                      }}
-                    >
-                      {m ? `${m}` : t("steer.full", { min: baseDay.minutes })}
-                    </T>
-                  </Pressable>
+                  />
                 );
               })}
           </View>
@@ -580,8 +551,9 @@ function Session({
                   {t("workout.rest")} {e.restSec} s
                 </T>
                 {(() => {
-                  const sug = suggestNext(e, lastSetsFor(logs, e.exerciseId), {
+                  const sug = suggestNext(e, recentSetsFor(logs, e.exerciseId), {
                     lowReadiness: light,
+                    steps: settings.weightSteps,
                   });
                   if (sug.reason === "first") return null;
                   const val = timed
@@ -606,7 +578,7 @@ function Session({
                   {showDemo && (
                     <MoveDemo
                       exerciseId={e.exerciseId}
-                      height={210}
+                      height={demoHeight}
                       caption={false}
                     />
                   )}
@@ -623,11 +595,6 @@ function Session({
                       paddingVertical: spacing.sm,
                     }}
                   >
-                    <Ionicons
-                      name={showDemo ? "chevron-up" : "play-circle-outline"}
-                      size={18}
-                      color={colors.accentText}
-                    />
                     <T variant="label" accent>
                       {showDemo ? t("demo.hide") : t("demo.show")}
                     </T>
@@ -647,11 +614,6 @@ function Session({
                       paddingVertical: spacing.sm,
                     }}
                   >
-                    <Ionicons
-                      name="swap-horizontal"
-                      size={16}
-                      color={colors.textMuted}
-                    />
                     <T variant="label" muted>
                       {t("steer.swap")}
                     </T>
@@ -659,22 +621,15 @@ function Session({
                 )}
                   </View>
                 {swapOpen === e.exerciseId && (
-                  <View
-                    style={{
-                      backgroundColor: colors.surface,
-                      borderRadius: radius.md,
-                      padding: spacing.sm,
-                      gap: 2,
-                    }}
-                  >
+                  <View>
                     {alternativesFor(
                       e.exerciseId,
                       profile,
                       day.exercises.map((x) => x.exerciseId),
                     ).map((alt) => (
-                      <Pressable
+                      <Row
                         key={alt.id}
-                        accessibilityRole="button"
+                        title={alt.name[lang]}
                         onPress={() => {
                           const original =
                             Object.keys(swaps).find(
@@ -683,20 +638,14 @@ function Session({
                           reshape({ swaps: { ...swaps, [original]: alt.id } });
                           setSwapOpen(null);
                         }}
-                        style={{
-                          paddingVertical: spacing.sm,
-                          paddingHorizontal: spacing.sm,
-                        }}
-                      >
-                        <T>{alt.name[lang]}</T>
-                      </Pressable>
+                      />
                     ))}
                     {alternativesFor(
                       e.exerciseId,
                       profile,
                       day.exercises.map((x) => x.exerciseId),
                     ).length === 0 && (
-                      <T variant="small" muted style={{ padding: spacing.sm }}>
+                      <T variant="small" muted>
                         {t("steer.noAlt")}
                       </T>
                     )}
@@ -707,8 +656,8 @@ function Session({
               {visionKindFor(e.exerciseId) &&
                 settings.vision !== false &&
                 sets[e.exerciseId]?.some((x) => !x.done) && (
-                  <Pressable
-                    accessibilityRole="button"
+                  <Row
+                    title={t("vision.withCamera")}
                     onPress={() => {
                       const i = Math.max(
                         0,
@@ -725,22 +674,7 @@ function Session({
                         },
                       });
                     }}
-                    style={[
-                      styles.vision,
-                      {
-                        borderColor: colors.line,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name="scan-outline"
-                      size={18}
-                      color={colors.accentText}
-                    />
-                    <T variant="label" accent style={{ flex: 1 }}>
-                      {t("vision.withCamera")}
-                    </T>
-                  </Pressable>
+                  />
                 )}
               {/* Der nächste Satz groß: ein Tipp genügt */}
               {done < list.length &&
@@ -807,7 +741,7 @@ function Session({
                     style={[
                       styles.row,
                       styles.setRow,
-                      s.done && { backgroundColor: colors.accentSoft },
+                      { borderTopColor: colors.line },
                     ]}
                   >
                     <T
@@ -830,7 +764,7 @@ function Session({
                     )}
                     <NumberInput
                       value={s.reps}
-                      onChange={(n) => update(e.exerciseId, i, { reps: n })}
+                      onChange={(n) => update(e.exerciseId, i, { reps: n, source: undefined })}
                       label={`${t("workout.reps")} ${i + 1}`}
                     />
                     <Pressable
@@ -842,16 +776,15 @@ function Session({
                       style={[
                         styles.check,
                         {
-                          backgroundColor: s.done
-                            ? colors.accent
-                            : colors.surfaceAlt,
+                          backgroundColor: s.done ? colors.accent : "transparent",
+                          borderColor: s.done ? colors.accent : colors.rule,
                         },
                       ]}
                     >
                       <Ionicons
                         name="checkmark"
                         size={22}
-                        color={s.done ? colors.onAccent : colors.textFaint}
+                        color={s.done ? colors.bg : colors.textFaint}
                       />
                     </Pressable>
                   </View>
@@ -904,14 +837,9 @@ function Session({
             accessibilityRole="button"
             style={[
               styles.rest,
-              { backgroundColor: colors.surface, borderColor: colors.line },
+              { borderTopColor: colors.rule },
             ]}
           >
-            <Ionicons
-              name="timer-outline"
-              size={18}
-              color={colors.accentText}
-            />
             <T variant="label" muted style={{ flex: 1 }}>
               {t("workout.rest")}
             </T>
@@ -941,11 +869,6 @@ function Session({
               gap: spacing.sm,
             }}
           >
-            <Ionicons
-              name="notifications-outline"
-              size={16}
-              color={colors.accentText}
-            />
             <T variant="small" accent>
               {t("workout.restSignal")}
             </T>
@@ -964,35 +887,31 @@ function Session({
                 : t("open.leaveTitle")}
             </T>
             {discard ? (
-              <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <View>
                 <Button
                   title={t("common.back")}
                   variant="secondary"
                   onPress={() => setDiscard(false)}
-                  style={{ flex: 1 }}
                 />
                 <Button
                   title={t("open.discard")}
                   variant="danger"
                   onPress={drop}
-                  style={{ flex: 1 }}
                 />
               </View>
             ) : (
               <>
                 <Button title={t("open.later")} onPress={() => router.back()} />
-                <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                <View>
                   <Button
                     title={t("open.save")}
                     variant="secondary"
                     onPress={finish}
-                    style={{ flex: 1 }}
                   />
                   <Button
                     title={t("open.discard")}
                     variant="ghost"
                     onPress={() => setDiscard(true)}
-                    style={{ flex: 1 }}
                   />
                 </View>
                 <Button
@@ -1006,18 +925,16 @@ function Session({
         ) : confirmEmpty && doneCount === 0 ? (
           <View style={{ gap: spacing.sm }}>
             <T muted>{t("workout.emptyConfirm")}</T>
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            <View>
               <Button
                 title={t("workout.keepGoing")}
                 variant="secondary"
                 onPress={() => setConfirmEmpty(false)}
-                style={{ flex: 1 }}
               />
               <Button
                 title={t("workout.leaveWithoutSaving")}
                 variant="ghost"
                 onPress={drop}
-                style={{ flex: 1 }}
               />
             </View>
           </View>
@@ -1101,7 +1018,7 @@ function NumberInput({
         font.numberSm,
         styles.col,
         styles.input,
-        { color: colors.text, backgroundColor: colors.surfaceAlt },
+        { color: colors.text },
       ]}
     />
   );
@@ -1114,22 +1031,21 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   focus: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
-  table: { gap: 2, marginHorizontal: -spacing.sm },
+  table: {},
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
   },
-  setRow: { paddingVertical: 6, borderRadius: radius.md },
-  colSet: { width: 36, textAlign: "center" },
+  setRow: { paddingVertical: 4, borderTopWidth: 1 },
+  colSet: { width: 28 },
   col: { flex: 1, flexBasis: 0, minWidth: 0, textAlign: "center" },
   colCheck: { width: 48 },
-  input: { height: 48, borderRadius: radius.sm },
+  input: { height: 48, ...noOutline },
   check: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.sm,
+    width: 44,
+    height: 44,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1142,29 +1058,11 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     gap: spacing.md,
   },
-  vision: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.sm, borderWidth: 1 },
-  rir: {
-    flex: 1,
-    height: 40,
-    borderRadius: radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   rest: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
   },
 });

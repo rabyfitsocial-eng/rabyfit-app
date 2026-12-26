@@ -1,16 +1,27 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import { Segmented } from '@/components/kit';
 import { Logo } from '@/components/Logo';
-import { Button, Card, Chip, Divider, Metric, Screen, Section, T } from '@/components/ui';
+import { Button, Card, Chip, Metric, Row, Screen, Section, T } from '@/components/ui';
 import { APP_NAME } from '@/config/brand';
+import { FIGURE_IDS, FIGURE_NAMES } from '@/lib/figure';
+import { DEFAULT_WEIGHT_STEPS } from '@/lib/training';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
 
+const STEP_EQUIPMENT = ['barbell', 'machines', 'dumbbells', 'kettlebell'] as const;
+const STEP_OPTIONS: Record<(typeof STEP_EQUIPMENT)[number], number[]> = {
+  barbell: [1, 2.5, 5],
+  machines: [1, 2.5, 5, 10],
+  dumbbells: [1, 2, 2.5],
+  kettlebell: [2, 4, 8],
+};
+
 export default function Profile() {
-  const { t, lang, colors, profile, settings, setSettings, resetAll, deleteHealth, cloudAvailable, account, visionSets, clearVisionSets } = useApp();
+  const { t, lang, colors, figure, profile, settings, setSettings, resetAll, deleteHealth, cloudAvailable, account, visionSets, clearVisionSets } = useApp();
   const [confirm, setConfirm] = useState<null | 'revoke' | 'delete'>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -34,7 +45,6 @@ export default function Profile() {
         <Card>
           <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
             <Metric small label={t('profile.perWeek')} value={`${profile.daysPerWeek}×`} />
-            <Divider vertical />
             <Metric small label={t('profile.perSession')} value={String(profile.sessionMinutes)} unit={t('common.min')} />
           </View>
           <T muted>
@@ -43,60 +53,83 @@ export default function Profile() {
               ? ` · ${profile.sportDetail ? t(`sportDetails.${profile.sportDetail}`) : t(`sportCategories.${profile.sportCategory}`)}`
               : ''}
           </T>
-          <Button title={t('profile.editProfile')} variant="ghost" onPress={() => router.push('/onboarding')} />
+          <Button title={t('profile.editProfile')} variant="secondary" icon="person" onPress={() => router.push('/onboarding')} />
         </Card>
       )}
 
       <Section title={t('profile.settings')}>
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
+          <T variant="h3">{t('figure.title')}</T>
+          <Segmented items={FIGURE_IDS.map((key) => ({ key, label: FIGURE_NAMES[key] }))} value={figure} onChange={(f) => setSettings({ figure: f })} />
+          <T variant="small" muted>
+            {t('figure.same')}
+          </T>
           <T variant="h3">{t('profile.language')}</T>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-            <Chip label={t('profile.system')} selected={settings.language === 'system'} onPress={() => setSettings({ language: 'system' })} />
-            <Chip label="Deutsch" selected={settings.language === 'de'} onPress={() => setSettings({ language: 'de' })} />
-            <Chip label="English" selected={settings.language === 'en'} onPress={() => setSettings({ language: 'en' })} />
-          </View>
-          <Divider />
+          <Segmented
+            items={[{ key: 'system', label: t('profile.system') }, { key: 'de', label: 'Deutsch' }, { key: 'en', label: 'English' }]}
+            value={settings.language}
+            onChange={(language) => setSettings({ language })}
+          />
           <T variant="h3">{t('profile.theme')}</T>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-            <Chip label={t('profile.system')} selected={settings.theme === 'system'} onPress={() => setSettings({ theme: 'system' })} />
-            <Chip label={t('profile.dark')} selected={settings.theme === 'dark'} onPress={() => setSettings({ theme: 'dark' })} />
-            <Chip label={t('profile.light')} selected={settings.theme === 'light'} onPress={() => setSettings({ theme: 'light' })} />
-          </View>
-          <Divider />
-          <Pressable accessibilityRole="switch" accessibilityState={{ checked: settings.vision !== false }} onPress={() => setSettings({ vision: settings.vision === false })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T variant="h3">{t('vision.settingTitle')}</T>
-                <T variant="small" muted>
-                  {t('vision.settingText')}
-                </T>
-              </View>
-              <T variant="label" accent>
-                {settings.vision !== false ? t('vision.on') : t('vision.off')}
-              </T>
-            </View>
-          </Pressable>
+          <Segmented
+            items={[{ key: 'system', label: t('profile.system') }, { key: 'dark', label: t('profile.dark') }, { key: 'light', label: t('profile.light') }]}
+            value={settings.theme}
+            onChange={(theme) => setSettings({ theme })}
+          />
+          <Row
+            title={t('vision.settingTitle')}
+            hint={t('vision.settingText')}
+            value={settings.vision !== false ? t('vision.on') : t('vision.off')}
+            checked={settings.vision !== false}
+            onPress={() => setSettings({ vision: settings.vision === false })}
+          />
           {visionSets.length > 0 && <Button title={t('vision.clearData', { n: visionSets.length })} variant="ghost" onPress={clearVisionSets} />}
-        </Card>
+          {STEP_EQUIPMENT.some((q) => profile?.equipment.includes(q)) && (
+            <>
+              <T variant="h3">{t('steer.weightSteps')}</T>
+              <T variant="small" muted>
+                {t('steer.weightStepsHint')}
+              </T>
+              {STEP_EQUIPMENT.filter((q) => profile?.equipment.includes(q)).map((q) => {
+                const cur = settings.weightSteps?.[q] ?? DEFAULT_WEIGHT_STEPS[q];
+                return (
+                  <View key={q} style={{ gap: spacing.xs }}>
+                    <T variant="small">{t(`equipment.${q}`)}</T>
+                    <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+                      {STEP_OPTIONS[q].map((v) => (
+                        <Chip
+                          key={v}
+                          label={`${v.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB')} kg`}
+                          selected={cur === v}
+                          onPress={() => setSettings({ weightSteps: { ...(settings.weightSteps ?? {}), [q]: v } })}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </View>
       </Section>
 
       {cloudAvailable && (
         <Section title={t('account.title')}>
-          <Card style={{ gap: spacing.md }}>
+          <View style={{ gap: spacing.md }}>
             <T muted>{account ? `${t('account.signedInAs')} ${account.email}` : t('account.profileNone')}</T>
             <Button title={account ? t('account.manage') : t('account.create')} variant="secondary" onPress={() => router.push('/account')} />
-          </Card>
+          </View>
         </Section>
       )}
 
       <Section title={t('health.profileTitle')}>
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <T muted>
             {profile?.health
               ? t('health.profileSaved', { date: new Date(profile.health.consentAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })
               : t('health.profileNone')}
           </T>
-          <Button title={t('health.edit')} variant="secondary" onPress={() => router.push({ pathname: '/onboarding', params: { step: 'health' } })} />
+          <Button title={t('health.edit')} variant="secondary" icon="heart" onPress={() => router.push({ pathname: '/onboarding', params: { step: 'health' } })} />
           {profile?.health ? (
             <Button
               title={t('health.delete')}
@@ -104,11 +137,11 @@ export default function Profile() {
               onPress={deleteHealth}
             />
           ) : null}
-        </Card>
+        </View>
       </Section>
 
       <Section title={t('profile.data')}>
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           {profile?.consentAt ? (
             <T muted>{t('profile.consentGiven', { date: new Date(profile.consentAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })}</T>
           ) : null}
@@ -116,26 +149,26 @@ export default function Profile() {
             <>
               <T>{t(account ? 'profile.revokeConfirmCloud' : 'profile.revokeConfirm')}</T>
               {failedText}
-              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
-                <Button title={t('profile.revokeConsent')} variant="danger" disabled={busy} onPress={wipe} style={{ flex: 1 }} />
+              <View>
+                <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} />
+                <Button title={t('profile.revokeConsent')} variant="danger" disabled={busy} onPress={wipe} />
               </View>
             </>
           ) : (
             <Button title={t('profile.revokeConsent')} variant="secondary" onPress={() => setConfirm('revoke')} />
           )}
-        </Card>
+        </View>
       </Section>
 
       {confirm === 'delete' ? (
-        <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <T>{account ? t('profile.deleteConfirmCloud', { email: account.email }) : t('profile.deleteConfirm')}</T>
           {failedText}
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} style={{ flex: 1 }} />
-            <Button title={t('profile.deleteData')} variant="danger" disabled={busy} onPress={wipe} style={{ flex: 1 }} />
+          <View>
+            <Button title={t('common.cancel')} variant="ghost" onPress={() => setConfirm(null)} />
+            <Button title={t('profile.deleteData')} variant="danger" disabled={busy} onPress={wipe} />
           </View>
-        </Card>
+        </View>
       ) : (
         <Button title={t('profile.deleteData')} variant="danger" onPress={() => setConfirm('delete')} />
       )}

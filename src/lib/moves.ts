@@ -279,18 +279,12 @@ function fallback(p: Pose, k: keyof Pose): number {
   }
 }
 
-/** Aufbau der Sammelbilder aus tools/anatomie: Felder je Zeile und insgesamt, von Pose A nach Pose B */
-export const SHEET = { cols: 4, frames: 16 } as const;
-
 /** Fortschritt 0..1 zwischen Pose A und B. Hin und zurück mit sanftem Ein- und Auslaufen. */
 function progressAt(m: Move, ms: number): number {
   const phase = (ms % m.cycleMs) / m.cycleMs;
   if (m.hold) return 0.5 + 0.5 * Math.sin(phase * 2 * Math.PI);
   return ease(phase < 0.5 ? phase * 2 : (1 - phase) * 2);
 }
-
-/** Feld des Sammelbilds zum Zeitpunkt ms */
-export const frameAt = (m: Move, ms: number) => Math.round(progressAt(m, ms) * (SHEET.frames - 1));
 
 /** Pose zum Zeitpunkt ms. Hin und zurück mit sanftem Ein- und Auslaufen. */
 export function poseAt(m: Move, ms: number): Pose {

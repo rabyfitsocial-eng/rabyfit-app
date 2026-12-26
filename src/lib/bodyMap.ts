@@ -1,4 +1,5 @@
 import { HIT_KEYS, HIT_ROWS } from './bodyMapHits';
+import type { Figure } from './figure';
 
 export type BodyView = 'front' | 'back';
 
@@ -6,8 +7,8 @@ export type BodyView = 'front' | 'back';
 const REACH = 3;
 
 /** Welche Muskelgruppe liegt an dieser Stelle? x und y von 0 bis 1, bezogen auf das ganze Bild. */
-export function muscleAt(view: BodyView, x: number, y: number): string | null {
-  const rows = HIT_ROWS[view];
+export function muscleAt(figure: Figure, view: BodyView, x: number, y: number): string | null {
+  const rows = HIT_ROWS[figure][view];
   const col = Math.floor(x * rows[0].length);
   const row = Math.floor(y * rows.length);
   let best: string | null = null;

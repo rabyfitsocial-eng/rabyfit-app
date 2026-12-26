@@ -1,95 +1,89 @@
+import { Platform, type TextStyle } from 'react-native';
+
 export type ColorScheme = 'light' | 'dark';
 
 export type Palette = {
   bg: string;
+  /** Trainingsband, Auswahlfelder und Eingaben */
   surface: string;
-  surfaceAlt: string;
-  /** Haarlinien und Trenner */
+  /** Eine Stufe heller: Vorschaubilder, Regler und Schalter auf einer Fläche */
+  raised: string;
+  /** Seiten, die von unten hereinkommen */
+  sheet: string;
+  /** Feine Linie zwischen Zeilen */
   line: string;
-  /** Rückwärtskompatibel: entspricht line */
-  border: string;
+  /** Kräftige Linie über jedem Abschnitt */
+  rule: string;
   text: string;
   textMuted: string;
   textFaint: string;
-  /** Hauptaktion. Entspricht der Fitness-Farbe (Orange). */
+  /** Aktiv oder erledigt */
   accent: string;
-  onAccent: string;
-  /** Akzent als Textfarbe (im Light Mode dunkler für Kontrast) */
+  /** Akzent als Textfarbe */
   accentText: string;
-  /** Sehr dezente Akzentfläche */
-  accentSoft: string;
+  /** Hinweis zur Technik in der Live-Analyse, auf dem Kamerabild gut zu sehen */
+  hint: string;
   danger: string;
-  success: string;
-  /** Bereichsfarben: Fitness, Recovery, Health & Prevention */
+  /** Bereiche: Fitness, Recovery, Prevention */
   fitness: string;
   recovery: string;
   prevention: string;
-  fitnessSoft: string;
-  recoverySoft: string;
-  preventionSoft: string;
-  /** Mahlzeiten im Wochendiagramm: Frühstück, Mittag, Abend, Snacks. Auch bei Farbsehschwäche unterscheidbar (geprüft), nicht für Text. */
+  /** Mahlzeiten im Wochendiagramm: Frühstück, Mittag, Abend, Snacks. Unterscheiden sich in der Helligkeit, nicht für Text. */
   meals: readonly [string, string, string, string];
 };
 
 /**
- * Stil B „Bronze“ (Ramy, 22.12.2026): fast schwarzes Braun, Creme und Kupfer. Keine Leuchtfarben.
- * Die drei Bereiche unterscheiden sich gedämpft: Fitness Kupfer, Recovery Salbei, Prevention Sand.
+ * Farben nach Ramys Vorgabe vom 25.12.2026: Espresso, Creme, dezentes Kupfer und Steingrau. Nichts leuchtet.
+ * Kupfer steht nur für „aktiv“ und „erledigt“. Die drei Bereiche sind Abstufungen derselben Palette.
  * Alle Textfarben haben mindestens 4,5 : 1 Kontrast zu ihren Hintergründen.
  */
-export const BRAND = { copper: '#C9743C', brown: '#17100C', cream: '#EFE6D8' } as const;
+export const BRAND = { copper: '#B18362', brown: '#1C1511', cream: '#EEE6D6', stone: '#A99D90' } as const;
+
+/** Fläche hinter den Übungsvideos, in Hell und Dunkel gleich: Videos können nicht durchsichtig sein. Siehe tools/mensch/app.py. */
+export const STAGE = '#2A201A';
 
 export const palettes: Record<ColorScheme, Palette> = {
   dark: {
     bg: BRAND.brown,
-    surface: '#211812',
-    surfaceAlt: '#2B2019',
-    line: '#3B2E25',
-    border: '#3B2E25',
+    surface: '#2A201A',
+    raised: '#3A2D24',
+    sheet: '#241B16',
+    line: '#3A2F28',
+    rule: '#7D7167',
     text: BRAND.cream,
-    textMuted: '#C3B4A1',
-    textFaint: '#A08F7D',
+    textMuted: BRAND.stone,
+    textFaint: '#968A7E',
     accent: BRAND.copper,
-    onAccent: BRAND.brown,
-    accentText: '#D98A55',
-    accentSoft: 'rgba(201,116,60,0.18)',
-    danger: '#E58371',
-    success: '#A3AE8E',
+    accentText: BRAND.copper,
+    hint: '#D6A27C',
+    danger: '#D98C7A',
     fitness: BRAND.copper,
-    recovery: '#A3AE8E',
-    prevention: '#D6BF98',
-    fitnessSoft: 'rgba(201,116,60,0.18)',
-    recoverySoft: 'rgba(163,174,142,0.16)',
-    preventionSoft: 'rgba(214,191,152,0.16)',
-    meals: ['#806202', BRAND.copper, '#0F8D75', '#B87DC1'],
+    recovery: BRAND.stone,
+    prevention: BRAND.cream,
+    meals: [BRAND.cream, BRAND.copper, BRAND.stone, '#7A5B45'],
   },
   light: {
     bg: BRAND.cream,
-    surface: '#E7DCCB',
-    surfaceAlt: '#DED1BD',
-    line: '#CDBDA7',
-    border: '#CDBDA7',
+    surface: '#E2D8C6',
+    raised: '#D0C4AF',
+    sheet: '#F4EEE2',
+    line: '#CBBFAD',
+    rule: '#8C7F72',
     text: BRAND.brown,
-    textMuted: '#55463A',
-    textFaint: '#66574A',
-    accent: '#98481B',
-    onAccent: '#FFF8EE',
-    accentText: '#8A3F15',
-    accentSoft: 'rgba(152,72,27,0.14)',
-    danger: '#A5301F',
-    success: '#4C5A38',
-    fitness: '#98481B',
-    recovery: '#5A6845',
-    prevention: '#7D6238',
-    fitnessSoft: 'rgba(152,72,27,0.14)',
-    recoverySoft: 'rgba(90,104,69,0.16)',
-    preventionSoft: 'rgba(125,98,56,0.16)',
-    meals: ['#9E8218', '#98481B', '#1C7D56', '#7A5592'],
+    textMuted: '#5F544A',
+    textFaint: '#695D52',
+    accent: '#83532F',
+    accentText: '#83532F',
+    hint: '#83532F',
+    danger: '#9C3A28',
+    fitness: '#83532F',
+    recovery: '#8C7F72',
+    prevention: BRAND.brown,
+    meals: [BRAND.brown, '#83532F', '#8C7F72', '#B99A80'],
   },
 };
 
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
-/** Kanten statt runder Kacheln. Nur echte Kreise (Knöpfe mit Symbol) nutzen `pill`. */
-export const radius = { sm: 2, md: 2, lg: 2, pill: 999 } as const;
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 26, xxxl: 48 } as const;
 
 /** Schräge des R-Logos (18,5°) als Breite je Höhe. Knöpfe, Balken und Satz-Striche nutzen sie. */
 export const SLANT = 0.3346;
@@ -104,16 +98,20 @@ export const fonts = {
 };
 
 export const font = {
-  giant: { fontFamily: fonts.display, fontSize: 112, lineHeight: 116, letterSpacing: -5 },
-  hero: { fontFamily: fonts.display, fontSize: 42, lineHeight: 43, letterSpacing: -1.2 },
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 33, letterSpacing: -0.8 },
-  h1: { fontFamily: fonts.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.6 },
-  h2: { fontFamily: fonts.bodyBold, fontSize: 20, lineHeight: 26, letterSpacing: -0.2 },
-  h3: { fontFamily: fonts.bodySemi, fontSize: 17, lineHeight: 23 },
-  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
-  small: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21 },
-  label: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 19 },
-  number: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, letterSpacing: -1 },
-  numberSm: { fontFamily: fonts.bodyBold, fontSize: 21, lineHeight: 26 },
-  button: { fontFamily: fonts.bodyBold, fontSize: 17, lineHeight: 22 },
+  giant: { fontFamily: fonts.display, fontSize: 92, lineHeight: 96, letterSpacing: -4 },
+  hero: { fontFamily: fonts.display, fontSize: 27, lineHeight: 32, letterSpacing: -0.5 },
+  display: { fontFamily: fonts.display, fontSize: 24, lineHeight: 29, letterSpacing: -0.4 },
+  h1: { fontFamily: fonts.display, fontSize: 22, lineHeight: 27, letterSpacing: -0.3 },
+  h2: { fontFamily: fonts.bodySemi, fontSize: 18, lineHeight: 23 },
+  h3: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 21 },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
+  small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19 },
+  chip: { fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 20 },
+  label: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
+  number: { fontFamily: fonts.display, fontSize: 27, lineHeight: 32, letterSpacing: -0.6 },
+  numberSm: { fontFamily: fonts.display, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  button: { fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 21 },
 };
+
+/** Eingabefelder haben eine eigene Linie. Der Browser soll keinen zweiten Rahmen darum zeichnen. */
+export const noOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as TextStyle;

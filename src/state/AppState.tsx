@@ -14,8 +14,10 @@ import { AppState as NativeAppState, useColorScheme } from "react-native";
 import { de, type Dictionary } from "@/i18n/de";
 import { en } from "@/i18n/en";
 import { loadCachedCatalog, refreshCatalog } from "@/lib/exerciseStore";
+import { DEFAULT_FIGURE, FIGURE_IDS, type Figure } from "@/lib/figure";
 import { planBlock } from "@/lib/health";
 import { nextPlan, planHints, safePlan } from "@/lib/planGenerator";
+import { swapExercise } from "@/lib/schedule";
 import type { LevelTestRun } from "@/lib/levelTest";
 import {
   emptyNutrition,
@@ -26,6 +28,22 @@ import {
 } from "@/lib/nutrition";
 import type { VisionSetRecord } from "@/lib/pose/summary";
 import { localDay, type CheckIn } from "@/lib/readiness";
+import {
+  checkInToQuality,
+  emptySleep,
+  putSleep,
+  qualityToCheckIns,
+  type SleepEntry,
+  type SleepState,
+} from "@/lib/sleep";
+import {
+  addWaterTo,
+  TREND_DAYS,
+  type WaterDays,
+  type WaterToday,
+} from "@/lib/trends";
+import type { Calibration } from "@/lib/vision/engine";
+import type { UserTargets } from "@/lib/vision/evaluate";
 import { supabase } from "@/lib/supabase";
 import {
   belongsToOther,
@@ -48,19 +66,29 @@ import type {
 import { draftToLog, type WorkoutDraft } from "@/lib/workoutDraft";
 import { palettes, type ColorScheme, type Palette } from "@/theme/colors";
 import { APP_NAME } from "@/config/brand";
-import { draftStore, stateStoreFor } from "@/state/storage";
+import { draftStore, onboardingStore, stateStoreFor } from "@/state/storage";
 
 /** design: Version des Looks. Bei einem neuen Look wird einmalig auf das dunkle Markendesign umgestellt. */
 type Settings = {
   language: "system" | Lang;
   theme: "system" | ColorScheme;
   design?: number;
+  /** Gewählte Trainingsfigur. Fehlt, solange niemand gewählt hat. */
+  figure?: Figure;
   /** RABYFIT Vision: Kamera-Analyse anbieten (Standard an, jederzeit abschaltbar) */
   vision?: boolean;
   /** Sprachansagen während der Kamera-Analyse */
   visionVoice?: boolean;
   /** Einführung schon gesehen: aus dem Training direkt live starten */
   visionIntroSeen?: boolean;
+  /** Gewählte Variante je Übungsfamilie (z. B. squat → squat_lowbar) */
+  visionProfile?: Record<string, string>;
+  /** Persönliche Kalibrierung je Variante (nur auf dem Handy) */
+  visionCalibrations?: Record<string, Calibration>;
+  /** Verfügbare Gewichtsstufen je Gerät (kg) */
+  weightSteps?: Partial<Record<string, number>>;
+  /** Eigene Zielbereiche je Variante */
+  visionTargets?: Record<string, UserTargets>;
 };
 const DESIGN_VERSION = 2;
 
@@ -70,9 +98,11 @@ type Persisted = {
   plan: Plan | null;
   logs: WorkoutLog[];
   weights: WeightEntry[];
-  water: { date: string; ml: number };
+  water: WaterToday;
+  /** Getrunken an früheren Tagen, für den Verlauf. Nur auf dem Handy. */
+  waterDays: WaterDays;
   chat: ChatMessage[];
-  /** Recovery-Tages-Checks, neueste zuerst, höchstens 90 */
+  /** Recovery-Tages-Checks, neueste zuerst, höchstens TREND_DAYS */
   checkins: CheckIn[];
   /** Level-Tests, neueste zuerst */
   levelTests: LevelTestRun[];
@@ -80,6 +110,8 @@ type Persisted = {
   visionSets: VisionSetRecord[];
   /** Ernährung: Tagebuch, Ziel, Körperdaten. Nur auf dem Handy, wird nicht online gesichert. */
   nutrition: NutritionState;
+  /** Schlaftagebuch. Nur auf dem Handy, wird nicht online gesichert. */
+  sleep: SleepState;
   /** Zeitpunkt der letzten Änderung an synchronisierten Daten (entscheidet beim Abgleich über Profil und Plan) */
   changedAt?: string;
   /** Konto, zu dem die Daten auf dem Handy gehören (gesetzt beim ersten Abgleich) */
@@ -93,11 +125,13 @@ const initial: Persisted = {
   logs: [],
   weights: [],
   water: { date: "", ml: 0 },
+  waterDays: {},
   chat: [],
   checkins: [],
   levelTests: [],
   visionSets: [],
   nutrition: emptyNutrition,
+  sleep: emptySleep,
 };
 
 const store = stateStoreFor<Persisted>();
@@ -118,10 +152,14 @@ type Ctx = Persisted & {
   lang: Lang;
   scheme: ColorScheme;
   colors: Palette;
+  /** Figur für alle Bilder und Videos */
+  figure: Figure;
   t: (key: string, params?: Record<string, string | number>) => string;
   setSettings: (s: Partial<Settings>) => void;
   completeOnboarding: (p: Profile) => void;
   regeneratePlan: () => void;
+  /** Tauscht eine Übung dauerhaft in einer Einheit des Plans */
+  swapInPlan: (dayId: string, from: string, to: string) => void;
   /** Gesundheitsangaben löschen. War deswegen kein Plan erlaubt, bleibt es ohne Plan, bis der Check neu ausgefüllt ist. */
   deleteHealth: () => void;
   /** Speichert das Training und löscht erst danach die Sicherung des laufenden Trainings */
@@ -135,6 +173,11 @@ type Ctx = Persisted & {
   setPhotoConsent: (on: boolean) => void;
   setChat: (c: ChatMessage[]) => void;
   saveCheckIn: (c: CheckIn) => void;
+  /** Neu eintragen oder (gleiche id) ändern. Beim ersten Mal wird die Einwilligung festgehalten. */
+  saveSleep: (e: SleepEntry) => void;
+  removeSleep: (id: string) => void;
+  /** Löscht alle Schlafdaten samt Einwilligung */
+  clearSleep: () => void;
   /** Speichert den Test, übernimmt das Level ins Profil und passt den Plan an */
   saveLevelTest: (r: LevelTestRun) => void;
   saveVisionSet: (r: VisionSetRecord) => void;
@@ -206,7 +249,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async () => {
     setPhase("loading");
     try {
-      const [res] = await Promise.all([store.load(), draftStore.load()]);
+      const [res] = await Promise.all([
+        store.load(),
+        draftStore.load(),
+        // Ein unlesbarer Zwischenstand der Einrichtung darf den Start nicht aufhalten
+        onboardingStore.load().catch(() => undefined),
+      ]);
       if (res.status === "broken") setNotice("broken");
       if (res.status === "ok") {
         const saved = res.data;
@@ -367,6 +415,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /** Löscht alles auf dem Handy: Daten, Kopien, verschlüsselte Angaben, laufendes Training */
   const wipeLocal = async () => {
     await draftStore.set(null);
+    await onboardingStore.set(null);
     await store.wipe();
     setNotice(null);
     update((p) => ({ ...initial, settings: p.settings }));
@@ -400,6 +449,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     lang,
     scheme,
     colors: palettes[scheme],
+    figure: FIGURE_IDS.find((f) => f === state.settings.figure) ?? DEFAULT_FIGURE,
     t,
     loadFailed: phase === "failed",
     retryLoad: () => void load(),
@@ -448,6 +498,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       change((p) =>
         p.profile ? { ...p, plan: nextPlan(p, p.profile) } : p,
       ),
+    swapInPlan: (dayId, from, to) =>
+      change((p) =>
+        p.plan
+          ? {
+              ...p,
+              plan: {
+                ...p.plan,
+                days: p.plan.days.map((day) =>
+                  day.id === dayId ? swapExercise(day, from, to) : day,
+                ),
+              },
+            }
+          : p,
+      ),
     finishWorkout: async (d) => {
       const log = draftToLog(d);
       change((p) => ({
@@ -469,8 +533,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })),
     addWater: (ml) =>
       update((p) => {
-        const base = p.water.date === todayKey() ? p.water.ml : 0;
-        return { ...p, water: { date: todayKey(), ml: Math.max(0, base + ml) } };
+        const { water, days } = addWaterTo(p.water, p.waterDays, ml, todayKey());
+        return { ...p, water, waterDays: days };
       }),
     saveFood: (e) =>
       update((p) => ({
@@ -495,9 +559,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...p,
         checkins: [c, ...p.checkins.filter((x) => x.date !== c.date)].slice(
           0,
-          90,
+          TREND_DAYS,
         ),
+        sleep: { ...p.sleep, entries: checkInToQuality(p.sleep.entries, c) },
       })),
+    saveSleep: (e) =>
+      update((p) => ({
+        ...p,
+        sleep: {
+          consentAt: p.sleep.consentAt ?? new Date().toISOString(),
+          entries: putSleep(p.sleep.entries, e, todayKey()),
+        },
+        checkins: qualityToCheckIns(p.checkins, e),
+      })),
+    removeSleep: (id) =>
+      update((p) => ({
+        ...p,
+        sleep: { ...p.sleep, entries: p.sleep.entries.filter((e) => e.id !== id) },
+      })),
+    clearSleep: () => update((p) => ({ ...p, sleep: emptySleep })),
     resetAll: async () => {
       syncPaused.current = true;
       try {

@@ -193,3 +193,27 @@ export function bestGain(logs: WorkoutLog[], now = new Date()): Gain | null {
   const { rel: _rel, ...gain } = result;
   return gain;
 }
+
+/** Verlauf zur größten Steigerung: bester Satz je Einheit der letzten 8 Wochen, älteste zuerst */
+export function gainSeries(logs: WorkoutLog[], gain: Gain, now = new Date()): number[] {
+  const from = new Date(now);
+  from.setDate(from.getDate() - 56);
+  return logs
+    .filter((l) => new Date(l.date) >= from && new Date(l.date) <= now)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .flatMap((l) => {
+      const done = l.exercises.find((e) => e.exerciseId === gain.exerciseId)?.sets.filter((s) => s.done && s.reps > 0) ?? [];
+      return done.length ? [Math.max(...done.map((s) => (gain.kind === 'weight' ? s.weight : s.reps)))] : [];
+    });
+}
+
+/** Trainings je Kalenderwoche, die laufende Woche zuletzt */
+export function workoutsPerWeek(logs: WorkoutLog[], weeks = 8, now = new Date()): { start: Date; n: number }[] {
+  return Array.from({ length: weeks }, (_, i) => {
+    const start = startOfWeek(now);
+    start.setDate(start.getDate() - 7 * (weeks - 1 - i));
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+    return { start, n: logs.filter((l) => new Date(l.date) >= start && new Date(l.date) < end).length };
+  });
+}

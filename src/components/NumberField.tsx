@@ -2,7 +2,7 @@ import { TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
 import { T } from '@/components/ui';
 import { useApp } from '@/state/AppState';
-import { font, spacing } from '@/theme/colors';
+import { font, noOutline, spacing } from '@/theme/colors';
 
 /** Eingabezeile mit feiner Linie: links Bezeichnung, rechts Wert */
 export function Field({
@@ -46,7 +46,7 @@ export function Field({
         maxLength={maxLength}
         placeholder={placeholder ?? (text ? undefined : '0')}
         placeholderTextColor={colors.textFaint}
-        style={[text ? font.h3 : font.numberSm, { color: colors.text, textAlign: 'right', paddingVertical: spacing.md, minWidth: 96, flex: text ? 1 : undefined, width: text ? undefined : maxLength > 8 ? 176 : 120 }]}
+        style={[text ? font.h3 : font.numberSm, { color: colors.text, textAlign: 'right', paddingVertical: spacing.md, ...noOutline, minWidth: 96, flex: text ? 1 : undefined, width: text ? undefined : maxLength > 8 ? 176 : 120 }]}
       />
     </View>
   );

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ProgressBar, Screen, T } from '@/components/ui';
+import { Button, ProgressBar, Row, Screen, T } from '@/components/ui';
 import { exerciseById } from '@/lib/exercises';
 import { useApp } from '@/state/AppState';
 import { spacing } from '@/theme/colors';
@@ -43,17 +43,12 @@ export default function OfficeBreak() {
       {index < 0 && (
         <View style={{ gap: spacing.lg }}>
           <T muted>{t('office.intro')}</T>
-          {OFFICE_BREAK.map((o, i) => (
-            <View key={o.id} style={{ gap: 2 }}>
-              <T variant="h3">
-                {i + 1}. {exerciseById(o.id)?.name[lang]}
-              </T>
-              <T variant="small" muted>
-                {o.dose[lang]}
-              </T>
-            </View>
-          ))}
-          <Button title={t('office.start')} icon="play" onPress={() => setIndex(0)} />
+          <View>
+            {OFFICE_BREAK.map((o) => (
+              <Row key={o.id} title={exerciseById(o.id)?.name[lang] ?? ''} hint={o.dose[lang]} />
+            ))}
+          </View>
+          <Button title={t('office.start')} onPress={() => setIndex(0)} />
         </View>
       )}
 
@@ -85,7 +80,7 @@ export default function OfficeBreak() {
       {done && (
         <View style={{ gap: spacing.lg }}>
           <T variant="display">{t('office.done')}</T>
-          <Button title={t('office.close')} icon="checkmark" onPress={() => router.back()} />
+          <Button title={t('office.close')} onPress={() => router.back()} />
         </View>
       )}
     </Screen>

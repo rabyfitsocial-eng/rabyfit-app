@@ -10,7 +10,7 @@ export default function TabsLayout() {
   if (!profile) return <Redirect href="/onboarding" />;
 
   return (
-    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
       <Tabs.Screen name="training" options={{ title: t('tabs.training') }} />
       <Tabs.Screen name="nutrition" options={{ title: t('tabs.nutrition'), href: FEATURES.nutrition ? undefined : null }} />

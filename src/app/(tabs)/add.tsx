@@ -1,10 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
-import { Button, Card, Screen, Section, T, type IconName } from '@/components/ui';
+import { Button, Card, Row, Screen, Section, T } from '@/components/ui';
 import { todayKey, useApp } from '@/state/AppState';
-import { font, radius, spacing } from '@/theme/colors';
+import { font, spacing } from '@/theme/colors';
 
 export default function Add() {
   const { t, colors, weights, addWeight, addWater, water } = useApp();
@@ -32,7 +31,6 @@ export default function Add() {
           </View>
           <Button
             title={saved ? t('add.saved') : t('common.save')}
-            icon={saved ? 'checkmark' : undefined}
             variant={saved ? 'secondary' : 'primary'}
             onPress={() => {
               const kg = Number(weight.replace(',', '.'));
@@ -45,39 +43,12 @@ export default function Add() {
         </Card>
       </Section>
 
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <Tile icon="water-outline" title={t('add.water')} sub={t('add.waterToday', { ml: waterMl })} onPress={() => addWater(250)} />
-        <Tile icon="camera-outline" title={t('add.scanMeal')} sub={t('common.comingSoon')} disabled />
-      </View>
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <Tile icon="barcode-outline" title={t('add.scanBarcode')} sub={t('common.comingSoon')} disabled />
-        <Tile icon="stopwatch-outline" title={t('add.freeWorkout')} sub={t('common.comingSoon')} disabled />
+      <View>
+        <Row title={t('add.water')} value={t('add.waterToday', { ml: waterMl })} onPress={() => addWater(250)} />
+        <Row title={t('add.scanMeal')} value={t('common.comingSoon')} />
+        <Row title={t('add.scanBarcode')} value={t('common.comingSoon')} />
+        <Row title={t('add.freeWorkout')} value={t('common.comingSoon')} />
       </View>
     </Screen>
   );
 }
-
-function Tile({ icon, title, sub, onPress, disabled }: { icon: IconName; title: string; sub: string; onPress?: () => void; disabled?: boolean }) {
-  const { colors } = useApp();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.tile, { backgroundColor: colors.surface, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }]}
-    >
-      <View style={[styles.tileIcon, { backgroundColor: disabled ? colors.surfaceAlt : colors.accent }]}>
-        <Ionicons name={icon} size={20} color={disabled ? colors.textMuted : colors.onAccent} />
-      </View>
-      <T variant="h3">{title}</T>
-      <T variant="small" muted>
-        {sub}
-      </T>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  tile: { flex: 1, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, minHeight: 140 },
-  tileIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-});

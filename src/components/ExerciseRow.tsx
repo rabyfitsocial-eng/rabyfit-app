@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { areaOfPattern } from '@/lib/areas';
 
+import { ExerciseThumb } from '@/components/kit';
 import { Row, Slashes } from '@/components/ui';
 import { exerciseName, type CatalogExercise } from '@/lib/catalog';
 import { muscleById } from '@/lib/muscles';
@@ -17,6 +18,7 @@ export function ExerciseRow({ exercise: e, onPress }: { exercise: CatalogExercis
   const equip = e.equipment.length ? e.equipment.map((q) => t(`equipment.${q}`)).join(', ') : t('library.noEquipment');
   return (
     <Row
+      lead={<ExerciseThumb id={e.id} />}
       title={exerciseName(e, lang)}
       hint={`${muscles} · ${equip}`}
       onPress={onPress}

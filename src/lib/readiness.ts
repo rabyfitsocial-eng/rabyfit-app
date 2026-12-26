@@ -18,19 +18,11 @@ export type CheckIn = {
   load: number;
 };
 
-export type ReadinessLevel = 'high' | 'ok' | 'low' | 'rest';
 export type Advice = 'train' | 'trainLighter' | 'recover';
 
 export function readinessScore(c: Pick<CheckIn, 'form' | 'sleep' | 'muscles' | 'load'>): number {
   const avg = (c.form + c.sleep + c.muscles + c.load) / 4;
   return Math.round(avg * 20);
-}
-
-export function readinessLevel(score: number): ReadinessLevel {
-  if (score >= 80) return 'high';
-  if (score >= 60) return 'ok';
-  if (score >= 40) return 'low';
-  return 'rest';
 }
 
 /** Empfehlung nach festen Regeln. Ein einzelner sehr niedriger Wert (1) bremst immer. */
@@ -40,6 +32,34 @@ export function adviceFor(c: Pick<CheckIn, 'form' | 'sleep' | 'muscles' | 'load'
   if (score < 50 || min === 1) return 'recover';
   if (score < 70 || min === 2) return 'trainLighter';
   return 'train';
+}
+
+export const RATINGS = ['form', 'sleep', 'muscles', 'load'] as const;
+export type Rating = (typeof RATINGS)[number];
+
+/** Welche Angaben heute bremsen: die niedrigsten, sofern sie bei 1 oder 2 liegen. Leer heißt: keine einzelne Angabe ist der Grund. */
+export function limiting(c: Pick<CheckIn, Rating>): Rating[] {
+  const min = Math.min(...RATINGS.map((k) => c[k]));
+  return min <= 2 ? RATINGS.filter((k) => c[k] === min) : [];
+}
+
+export type AdviceReason = 'shortSleepAndForm' | 'shortSleepAndLoad';
+
+/**
+ * Empfehlung für heute aus Tagesform, Schlaf und Trainingsbelastung zusammen.
+ * Kurzer Schlaf allein ändert nichts. Nur wenn zusätzlich das eigene Befinden oder die Belastung
+ * nicht gut ist, wird aus „wie geplant“ ein „etwas leichter“. Mehr als das bewirkt er nie.
+ * Regel von Ramy am 25.12.2026 freigegeben.
+ */
+export function adviceToday(
+  c: Pick<CheckIn, 'form' | 'sleep' | 'muscles' | 'load'>,
+  ctx: { shortSleep: boolean; loadJump: boolean },
+): { advice: Advice; reason?: AdviceReason } {
+  const advice = adviceFor(c);
+  if (advice !== 'train' || !ctx.shortSleep) return { advice };
+  if (c.form <= 3 || c.muscles <= 3) return { advice: 'trainLighter', reason: 'shortSleepAndForm' };
+  if (c.load <= 3 || ctx.loadJump) return { advice: 'trainLighter', reason: 'shortSleepAndLoad' };
+  return { advice };
 }
 
 /** Lokales Datum als YYYY-MM-DD (nicht UTC, damit der Check um Mitternacht wechselt) */
